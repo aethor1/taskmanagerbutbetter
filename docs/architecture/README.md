@@ -1,30 +1,29 @@
-# 架构
+# Architecture
 
-本页概述 Argus 的分层、各目录的职责与数据流。
+This page outlines Argus's layers, directory responsibilities, and data flow.
 
-Argus 是 Windows（x64 与 ARM64）原生应用。`argus-core` 读取系统数据，`argus-app` 调度采样和管理设置，`src-gpui` 在桌面进程内以 GPUI Kit 绘制界面。GPUI 的平台边界见开发指南的 [GPUI 开发](../development/gpui.md)。
+Argus is a native Windows (x64 and ARM64) application. `argus-core` reads system data, `argus-app` schedules sampling and manages settings, and `src-gpui` renders the interface inside the desktop process with GPUI Kit. For GPUI platform boundaries, see [GPUI Development](../development/gpui.md).
 
-## 目录与职责
+## Directories and Responsibilities
 
-各目录的职责如下：
+Each directory has the following responsibilities:
 
-| 目录 | 职责 |
+| Directory | Responsibility |
 | --- | --- |
-| `crates/argus-core` | 领域模型、Windows 原生采集、历史记录与系统操作 |
-| `crates/argus-service` | 可选特权服务、固定传感器模块与任务管理器辅助程序 |
-| `crates/argus-app` | 用例编排、端口边界、采样调度、设置、界面偏好、任务启动和安装辅助 |
-| `crates/argus-view-logic` | 不依赖 GPUI、操作系统接口与 `argus-app` 的纯界面逻辑 |
-| `crates/argus-update-signature` | 更新的 ML-DSA-65 后量子签名：客户端校验，签名工具生成 |
-| `src-gpui` | GPUI 视图、窗口生命周期、托盘、快捷键、平台适配和更新 |
-| `resources` | 应用元数据、图标、主题、动画参数与硬件指标定义 |
-| `tools` | 独立窗口捕获探针和发布签名工具 |
+| `crates/argus-core` | Domain models, native Windows data collection, history recording, and system actions |
+| `crates/argus-service` | Optional privileged service, fixed sensor modules, and Task Manager helper executables |
+| `crates/argus-app` | Use-case orchestration, port boundaries, sampling scheduling, settings, UI preferences, task launching, and installer helpers |
+| `crates/argus-view-logic` | Pure UI logic independent of GPUI, OS interfaces, and `argus-app` |
+| `src-gpui` | GPUI views, window lifecycle, system tray, shortcuts, and platform adapters |
+| `resources` | Application metadata, icons, themes, animation parameters, and hardware metric definitions |
+| `tools` | Standalone window-capture probe |
 
-`crates/argus-view-logic` 包含进程行与分组、进程列、显示筛选、界面偏好、区域格式、历史曲线分桶、磁盘健康排表、监控投影与任务栏监控排版。`argus-core` 领域层、`argus-view-logic` 与 `argus-app` 构成跨平台整洁依赖闭包，通过 `aarch64-apple-darwin` 目标编译检查。
+`crates/argus-view-logic` contains process rows and grouping, process columns, visibility filters, UI preferences, regional formatting, history series bucketing, disk health sheet layout, monitor projections, and taskbar monitor layout. The `argus-core` domain layer, `argus-view-logic`, and `argus-app` form a cross-platform clean dependency closure verified by compilation checks against the `aarch64-apple-darwin` target.
 
-## 数据流
+## Data Flow
 
-采样线程按前台、最小化或托盘状态选择间隔，产出不可变的 `Arc<Snapshot>` 直接交给界面层。视图模型以零拷贝索引组织进程分组与树结构，不逐拍序列化 JSON 或逐行克隆进程，同时保留当前排序和行选择；连接列表与自动列宽的完整行在后台线程准备。曲线使用采样时间戳，动画按显示节拍绘制。
+The sampling thread chooses its interval based on foreground, minimized, or tray state and produces an immutable `Arc<Snapshot>` passed directly to the UI layer. The view model organizes process groups and trees with zero-copy indices rather than serializing JSON or cloning process rows on every tick, while preserving the current sort order and row selection; connection lists and full rows for automatic column width measurement are prepared on background threads. Charts use sample timestamps, and animations render on the display cadence.
 
-## 系统操作与权限
+## System Operations and Permissions
 
-文件占用查询和进程操作由宿主分配给工作线程。修改进程前核对 PID 和创建时间。需要内核权限的传感器读数经特权服务和固定的 PawnIO 模块获取，缺失值标为未知。
+File-lock queries and process actions are dispatched by the host to worker threads. Process actions verify both PID and creation time before modifying a process. Sensor readings that require kernel privileges are obtained through the privileged service and fixed PawnIO modules, with missing values marked as unknown.

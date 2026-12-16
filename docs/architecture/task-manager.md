@@ -1,239 +1,234 @@
-# 系统任务管理器替换
+# System Task Manager Replacement
 
-Argus 提供默认关闭的系统任务管理器替换，入口在**设置 → 权限**。本页说明替换的启动路径、开启与恢复记录、原生回退与应急恢复、更新和卸载，以及代码、验证与错误记录。
+Argus provides an opt-in system Task Manager replacement (off by default) under **Settings → Permissions**. This page describes the launch path, enabling and recovery records, native fallback and emergency recovery, updates and uninstallation, and code, verification, and error logging.
 
-替换只在发布版、且特权服务授权给当前账户时允许开启。开启需要管理员授权；关闭优先使用特权服务，服务不可用时使用管理员维护助手。
+Replacement can be enabled only in release builds when the privileged service is authorized for the current account. Enabling requires administrator permission; turning it off prefers the privileged service and falls back to the administrator maintenance helper if the service is unavailable.
 
-## 启动路径
+## Launch Path
 
-替换基于 IFEO：IFEO 将调试器前缀加到以 `taskmgr.exe` 为目标的启动命令上，影响整台电脑的所有入口，包括快捷键与直接运行。Windows 11 在 WOW64 视图间共享该注册表分支。见 [IFEO 启动说明](https://devblogs.microsoft.com/oldnewthing/20070702-00/?p=26193/)和 [WOW64 注册表规则](https://learn.microsoft.com/en-us/windows/win32/winprog64/shared-registry-keys)。
+Replacement uses IFEO: IFEO prepends a debugger command to launches targeting `taskmgr.exe`, covering every entry point machine-wide including keyboard shortcuts and direct execution. Windows 11 shares this registry branch across WOW64 views. See [How IFEO Launches Work](https://devblogs.microsoft.com/oldnewthing/20070702-00/?p=26193/) and [Shared Registry Keys](https://learn.microsoft.com/en-us/windows/win32/winprog64/shared-registry-keys).
 
-### IFEO 的 Debugger 值
+### The IFEO Debugger Value
 
-替换固定修改 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe` 的 `Debugger` 值。该值的类型为 `REG_SZ`，内容是带引号的独立启动器绝对路径及 `--task-manager`。替换不修改其他值、键权限或系统可执行文件。
+Replacement modifies only the `Debugger` value under `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe`. The value is `REG_SZ`, containing the quoted absolute path to the standalone launcher followed by `--task-manager`. No other values, key permissions, or system binaries are modified.
 
-发现已有 Debugger（包括空值）、UseFilter 或子项时，拒绝启用。此时状态说明写明发现的是哪一项：Debugger 的值、UseFilter，或前几个子项的名称及总数。
+If an existing `Debugger` (including an empty string), `UseFilter`, or any subkey is found, enabling is refused. The status description states what was found: the `Debugger` value, `UseFilter`, or the first few subkey names and total count.
 
-诊断日志只记以下类别，不记值：
+Diagnostic logs record only categories, never raw values:
 
-- Debugger 指向 Argus 的启动器、指向其他程序、为空或为非文本类型
-- UseFilter
-- 子项数量，以及其中是否有 `PerfOptions`
+- Whether `Debugger` points to Argus's launcher, points to another program, is empty, or has a non-string type
+- Presence of `UseFilter`
+- Subkey count and whether `PerfOptions` is among them
 
-### 启动器与界面副本
+### Launcher and UI Copy
 
-启动器与独立恢复程序从 Argus 发布程序中提取，安装到仅限管理员和 SYSTEM 写入的 `Argus Privileged` 目录。通过 IFEO 自检后，将界面程序复制为同一目录中的 `argus-taskmgr-ui.exe`。启用失败时清理本次副本，后续维护仅清理已退出且未被恢复记录引用的副本。各文件的位置见[特权服务的受保护目录](privileged-service.md#受保护目录)。
+The launcher and standalone recovery tool are extracted from the Argus release binary and installed into `Argus Privileged`, writable only by Administrators and SYSTEM. After passing the IFEO self-test, the UI executable is copied to `argus-taskmgr-ui.exe` in the same directory. On enable failure, that copy is removed; later maintenance removes only exited copies not referenced by the recovery record. For file locations, see [Protected Directory](privileged-service.md#protected-directory).
 
-启动器入口先将自身进程优先级提升至 `HIGH_PRIORITY_CLASS`，以便在高 CPU 负载下及时响应。检测到 Windows 处于安全模式（`GetSystemMetrics(SM_CLEANBOOT) != 0`）时，启动器不唤起 Argus，直接回退到原生任务管理器。
+The sign-in startup entry continues pointing to the installed `argus.exe`.
 
-登录启动项指向已安装的 `argus.exe`。
+### UI Process Token
 
-### 界面的令牌
+The launcher attempts to start Argus only for the authorized account; all other accounts go straight to native Windows Task Manager. The launch entry point first runs in the caller's session with standard permissions. When [Run as administrator](administrator-startup.md) is enabled, it hands off to the same-account, same-session administrator task before creating the single-instance lock and main window.
 
-启动器只为授权账户尝试启动 Argus，其他账户直接尝试原生任务管理器。启动入口先在调用者会话中以标准权限运行。已开启[管理员运行](administrator-startup.md)时，入口在创建单实例和主窗口之前，转交同账户、同会话的管理员任务。
+When **Run as administrator** is off, standard permissions are preserved:
 
-未开启管理员运行时沿用普通权限：
+- An unelevated launcher creates the UI directly.
+- An elevated launcher (for example, running `taskmgr` from an administrator Command Prompt) creates the UI as a child of the desktop shell (Explorer) via `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` so the UI inherits the shell's standard token. If no shell is found, the shell belongs to a different account, or the shell is elevated, the launcher falls back to the native path.
 
-- 未提升的启动器直接创建界面。
-- 提升后的启动器（例如从管理员身份的命令提示符运行 `taskmgr`）把界面创建为桌面外壳（资源管理器）的子进程（`PROC_THREAD_ATTRIBUTE_PARENT_PROCESS`），界面继承外壳的标准令牌。找不到外壳、外壳不属于同一账户或外壳已提升时，回到原生路径。
+Elevation is checked via the token itself (`TokenElevation`), not just the token elevation type. When an elevated program starts a task with standard permissions without a desktop shell, it uses a token filtered from its own token (`LUA_TOKEN` from `CreateRestrictedToken`, as Argus's **Run new task** does). That token still reports `TokenElevationTypeFull`, yet is not elevated. A launcher carrying such a token creates the UI directly, and an elevated launcher accepts a shell carrying such a token so the UI runs with the same filtered token as other apps started from that desktop.
 
-是否提升按令牌本身判断（`TokenElevation`），不只看令牌类型。提升的程序在没有桌面外壳时以标准权限启动任务，使用从自身令牌过滤出的令牌（`CreateRestrictedToken` 的 `LUA_TOKEN`，Argus 的运行新任务即如此）。这种令牌的类型仍是 `TokenElevationTypeFull`，但未提升。带着这种令牌的启动器直接创建界面，提升后的启动器也接受带着这种令牌的外壳，界面与该桌面启动的其他程序一样以过滤令牌运行。
+After Explorer starts with a filtered token, it normally swaps itself via a scheduled task using `/NoUACCheck` for a standard-token copy; if it does not, it runs as the shell with the filtered token, and Task Manager opened from its menu carries that token as well. Ctrl+Shift+Esc is launched by `winlogon` through `LaunchTM.exe` using the account's standard token, unaffected by the shell's token.
 
-资源管理器以过滤令牌启动后，通常经计划任务以 `/NoUACCheck` 换成标准令牌的副本；没有换成时，它以过滤令牌作为外壳运行，从它的菜单打开的任务管理器也带着这种令牌。Ctrl+Shift+Esc 由 winlogon 经 `LaunchTM.exe` 启动任务管理器，使用账户的标准令牌，不受外壳令牌影响。
+Accounts without a split token (UAC disabled or built-in Administrator) have only one token, and the UI runs under that token as usual. The UI's environment variables are rebuilt for the current account rather than inherited from the creator.
 
-账户没有拆分令牌（关闭 UAC、内置 Administrator 账户）时只有一种令牌，界面与平时一样以该令牌运行。界面的环境变量按当前账户重新生成，不沿用创建者的环境。
+Fetching an elevated token's linked token (`TokenLinkedToken`) is gated by `SeTcbPrivilege`. Without that privilege, Windows returns an Identification-level token and refuses to create a primary token from it (`ERROR_BAD_IMPERSONATION_LEVEL`), verified under standard permissions against a restricted token's linked token. Accounts without split tokens have no linked token at all.
 
-提升令牌的关联令牌（`TokenLinkedToken`）受 SeTcbPrivilege 限制。缺少该权限时取得的是识别级令牌，Windows 拒绝据此创建主令牌（`ERROR_BAD_IMPERSONATION_LEVEL`）；该结果在普通权限下对受限令牌的关联令牌实测得到。没有拆分令牌的账户则没有关联令牌可取。
+The UI self-test verifies the initiating process by PID, creation time, account, and session, then spawns the self-test instance parented to that process to inherit its token. Even if UAC used another account's credentials, the interactive UI runs under the original account. The maintenance helper enables `SeDebugPrivilege` as needed to open the initiating process and inspect its token for account verification.
 
-界面自检按 PID、创建时间、账户与会话验证发起进程，再以该进程为父进程创建自检实例并继承令牌。即使 UAC 使用另一账户的凭据，交互界面也在原账户运行。维护助手按需启用 `SeDebugPrivilege` 打开发起进程，查询令牌以核对账户。
+### Readiness Handshake and Single-Instance Handoff
 
-### 就绪握手与单实例交接
+UI activation uses an explicit readiness handshake—creating the process does not count as success. The UI confirms once it paints initial data or receives an activation event; the launcher waits 10 seconds, plus 2 seconds for display confirmation. The handshake uses a random name, account ACL, parent creation time, and fixed launcher path; if the parent exits, a late request does not show the window. Single-instance handoff always shows the existing window rather than toggling it hidden, and timeouts never terminate an already running Argus. A UI instance spawned solely for the request that never becomes visible exits after 15 seconds.
 
-界面收到首份快照后，在后台核验启动器身份并等待显示许可。启动器等待直接启动的界面就绪最多 7 秒，开启替换时的自检和交接进程成功退出后的等待上限为 10 秒，均从创建界面进程后开始计时。启动器发出显示许可后再等 2 秒。握手使用随机名称、账户 ACL、父进程创建时间及固定启动器路径。父进程退出后，迟到的请求不显示窗口。
+Single-instance handoff allows a standard-permission process to reach an already running administrator instance: the mutex requests only `SYNCHRONIZE`, and the dedicated message window allows only `WM_COPYDATA` across UIPI while still validating argument length, format, and handshake identity. Once the handoff process exits with 0, the launcher keeps waiting for confirmation from the original window; a non-zero exit reports the exit code immediately, and a handshake process whose handoff fails logs the reason and exits without popping up a dialog that would block the self-test.
 
-实际唤起时，界面直接显示不透明的主窗口，打断尚未完成的淡入淡出。经过一次重绘且窗口可见、未最小化后，界面才向启动器确认显示。自检只验证握手，保持窗口隐藏。超时后启动器尝试打开 Windows 任务管理器，并保留已有的 Argus 进程。专为此次请求创建、始终未完成显示的界面实例在 15 秒后退出，关闭阻塞时再等 2 秒强制退出。
+## Enabling and Recovery Records
 
-单实例交接支持标准权限进程连接已运行的管理员实例：互斥锁仅申请 `SYNCHRONIZE`，专用消息窗口仅允许 `WM_COPYDATA` 穿过 UIPI；参数长度、格式和握手身份仍需校验。交接进程以 0 退出后继续等待原窗口确认，非零退出立即报告退出码；交接失败的握手进程记录原因并退出，不另弹出阻塞自检的对话框。
+Registry values and record files are written in stages, bridging recovery with `Prepared` / `Restoring` records so that after power loss at any stage, the next service startup or recovery run can finish restoring.
 
-## 开启与恢复记录
+### Steps to Enable
 
-注册表值与记录文件分阶段写入，通过 Prepared / Restoring 记录衔接恢复流程。任意阶段断电后，下次服务启动或恢复操作可继续还原。
+Enabling follows this sequence:
 
-### 开启的步骤
+1. Lock the dedicated install directory and verify the authorized account and current IFEO state.
+2. Delete unused UI copies and prepare the launcher and recovery tool.
+3. Inside the administrator maintenance helper, create a windowless launcher copy `argus-taskmgr-probe.exe` and verify both normal launch and launching with debug flags, detaching, and resuming to clean exit.
+4. Once cleanup finishes, copy the UI binary and the `taskmgr-recovery.txt` emergency guide, then run the UI readiness check under the initiator's standard permissions.
+5. Write the `Prepared` record for `taskmgr-recovery.json` to a new protected file, sync, and rename into place. It records whether an original value existed, its type and raw bytes, the value being written, the account, and the UI copy name. Version 1 refuses to take over an existing `Debugger`, so the valid original value is absent.
+6. Re-read current state, write `Debugger`, flush the registry and read back to verify, and finally update the record to `Active`.
 
-开启按以下顺序进行：
+The self-test never creates or writes a temporary IFEO entry: permission to redirect a random executable does not imply permission to modify `taskmgr.exe`. Any launch or cleanup failure aborts before writing `taskmgr.exe`'s `Debugger`; self-test failures and cleanup failures are reported separately with their raw errors preserved.
 
-1. 锁定专用安装目录，检查授权账户和现有 IFEO 配置。
-2. 删除不再使用的界面副本，准备启动器和恢复程序。
-3. 在管理员维护助手中创建无窗口的启动器副本 `argus-taskmgr-probe.exe`，分别检查普通启动，以及带调试标志创建、脱离并恢复运行后的正常退出。
-4. 清理完成后复制界面副本和 `taskmgr-recovery.txt` 应急说明，再以发起者标准权限完成界面就绪检查。
-5. 将 `taskmgr-recovery.json` 的 Prepared 记录写入受保护的新文件、同步并替换。记录原值的存在性、类型与原始字节、本次写入值、账户和界面副本名。第一版拒绝接管已有 Debugger，因此有效原值为不存在。
-6. 再读一次当前状态，写入 Debugger、刷新注册表并读回核验，最后将记录改为 Active。
+Security software may open a newly written binary with write access while scanning it, causing Windows to reject launching it (`ERROR_SHARING_VIOLATION`). Because the launcher, self-test copy, and UI copy are all launched immediately after writing, process creation retries every 250 ms for up to 10 seconds on that error (`launch::BUSY_WAIT`), extending the UI readiness wait accordingly; if still busy, Argus notes that security software may be scanning it. Unchanged launcher and recovery binaries with valid permissions are not rewritten, so retrying after a failure reuses already-scanned files.
 
-自检不创建或写入临时 IFEO 条目：对随机程序的重定向许可，不能代表对 taskmgr.exe 的修改许可。任何启动或清理失败均不写入 taskmgr.exe 的 Debugger；自检失败与清理失败分别报告，保留原始错误。
+### Recovery
 
-安全软件可能在检查刚写入的程序时以写入权限打开它，Windows 在此期间拒绝启动该程序（`ERROR_SHARING_VIOLATION`）。启动器、自检副本与界面副本都在写入后随即启动，因此创建进程遇到该错误时每 250 毫秒重试一次，最多等待 10 秒（`launch::BUSY_WAIT`），界面就绪检查的等待时间相应延长；仍被占用时提示可能是安全软件正在检查。启动器与恢复程序的内容未变且文件权限合格时不重新写入，失败后再次开启时沿用已检查过的文件。
+Recovery first checks that the current value still matches what Argus wrote, then records `Restoring`, restores the original state, flushes and verifies, and finally records `Restored`. If the registry is already in its original state, recovery is idempotent.
 
-### 恢复
+If directory permissions changed, the directory is missing, or the recovery record is corrupted, explicit recovery uses the launcher path compiled into the binary and verifies the current `REG_SZ` `Debugger` value: it deletes the value only on an exact match with Argus's launch command and reads back to confirm. This path never reads commands from untrusted records and never alters directory permissions. Any third-party `Debugger`, `UseFilter`, subkeys, or other values stay untouched; leaving an empty key does not affect Windows launch behavior.
 
-恢复先检查当前值仍与本次写入值完全一致，再记录 Restoring、恢复原值、刷新并核验，最后记录 Restored。实际状态已经是原状态时，恢复是幂等的。
+Settings still offers **Restore Windows Task Manager** when the directory or record is damaged, executed with administrator permission. Normal maintenance serializes on the install lock; standalone recovery checks the registry directly, verifying the value before and after deletion and leaving values owned by other programs untouched.
 
-目录权限改变、目录缺失或恢复记录损坏时，显式恢复操作使用程序内固定的启动器路径，核对当前 `REG_SZ` 类型的 Debugger 值：完全匹配 Argus 启动命令才删除，并读回确认。此路径不读取不可信记录中的命令，不改写目录权限。其他程序的 Debugger、UseFilter、子项及其他值保留；新建后留下空键不影响 Windows 启动行为。
+### Revoked Replacement
 
-设置页在目录或记录异常时仍提供**恢复 Windows 任务管理器**，由管理员授权执行。正常维护使用安装锁串行化；独立恢复直接核对注册表，删除前后验证当前值，已由其他程序接管的值保持原样。
+When the recovery record is still `Active` yet the actual registry state has returned to the saved original state, the status is `revoked` ("Replacement removed"), distinct from `disabled` (never enabled or explicitly restored). Status queries remain read-only, Settings and diagnostic summaries show the revoked state, and the record stays until the next explicit enable, restore, or service maintenance. Third-party `Debugger` or filter entries are still treated as conflicts. Neither service startup nor status refreshes re-write a revoked replacement.
 
-### 被撤销的替换
+### Self-Test Temporary Files
 
-恢复记录仍为 Active、实际配置已回到保存的原值时，状态为 `revoked`（“替换已被撤销”），与从未启用或已完成显式恢复的 `disabled` 区分。状态查询保持只读，设置页与诊断摘要显示撤销状态；记录保留到下一次显式启用、恢复或服务维护。第三方 Debugger 或过滤配置仍按冲突处理。服务启动与状态刷新均不重新写入已被撤销的替换。
+Before running the self-test, the test binary's name is recorded in a separate file `taskmgr-probe.txt`; recovery, the next self-test, or service startup cleans up leftover temporary files from interrupted runs (including test binaries left by v0.5.0 and earlier). The self-test creates only a file—never temporary IFEO entries—and never touches `taskmgr.exe`'s value during testing.
 
-### 自检的临时文件
+### Registry Access Permissions
 
-启动自检先将测试程序名写入独立记录 `taskmgr-probe.txt`；恢复、下次自检或服务启动时会清理中断留下的临时文件（包括 v0.5.0 及更早版本留下的测试程序文件）。自检只创建文件，不写入也不删除临时 IFEO 条目；taskmgr.exe 的替换值不因自检而临时增删。
+Registry access requests only the rights needed for each operation: reading status requests query value and enumerate subkeys, while writing requests set value and the query right needed to flush, never unrelated rights such as notify.
 
-### 注册表访问权限
+When a call on the self-test or `taskmgr.exe` key fails with `ERROR_ACCESS_DENIED`, the maintenance helper runs a read-only `AccessCheck` against the current token and the exact rights requested; when creating a non-existent key, it checks create-subkey permission on the parent IFEO key.
 
-注册表访问按操作申请权限：读取状态只需查询值与枚举子项，写入只需设置值与刷新键所需的查询权限，不申请通知等无关权限。
+Passing a DACL check does not prove the denial came from security software: handle rights, token restrictions, integrity level, system policies, and registry filters can all affect the call and must be read alongside the failing API, error code, and related records. Failing the check shows only that the DACL did not grant the tested access—it never speculates about who changed permissions. Argus never modifies registry permissions or bypasses access controls.
 
-自检条目或 taskmgr.exe 条目的调用以 `ERROR_ACCESS_DENIED` 被拒时，维护助手用 `AccessCheck` 只读地核对当前令牌及该调用实际所需的权限；仅创建尚不存在的条目时，检查 IFEO 父键的创建子项权限。
+## Native Fallback and Emergency Recovery
 
-DACL 检查通过不能说明拒绝一定来自防护软件：句柄权限、令牌限制、完整性级别、系统策略及注册表过滤都可能影响调用，需结合具体失败的 API、错误码及相关记录判断。检查未通过只说明 DACL 未授予所检查的访问权限，不推断权限曾被谁修改。Argus 不修改注册表权限或绕过访问限制。
+**Open Windows Task Manager once** in Settings invokes the local `open_native_task_manager` command, reusing the native launch path to start Windows' built-in Task Manager in the current user session. It runs on a background thread, leaves replacement configuration and recovery records untouched, and works regardless of privileged service installation or authorization; errors appear on the Settings card.
 
-## 原生回退与应急恢复
+### Native Launch Path
 
-设置页的**临时打开系统任务管理器**通过本地命令 `open_native_task_manager` 复用原生启动路径，在当前用户会话中启动 Windows 自带的任务管理器。操作在后台线程执行，保持替换配置和恢复记录不变，并独立于特权服务的安装或授权状态；失败信息返回设置卡片。
+The native path targets the fixed `taskmgr.exe` in the system directory, never executing arbitrary paths passed via IFEO or forwarding attached arguments to Argus. It creates the process with `DEBUG_ONLY_THIS_PROCESS | CREATE_SUSPENDED`, disables kill-on-exit, detaches debugging, and resumes the thread so IFEO is bypassed. If detaching fails, only the newly created process is cleaned up and an error is reported, leaving other processes alone. See [DebugActiveProcessStop](https://learn.microsoft.com/en-us/windows/win32/api/debugapi/nf-debugapi-debugactiveprocessstop) and [DebugSetProcessKillOnExit](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-debugsetprocesskillonexit).
 
-### 原生启动路径
+The native path does not depend on the service or Argus's UI. If native launch fails due to system policy, token restrictions, or file corruption, the launcher displays an error.
 
-原生路径使用系统目录的固定 taskmgr.exe，不执行 IFEO 附带的任意路径，也不把附带参数转发给 Argus。先以 `DEBUG_ONLY_THIS_PROCESS | CREATE_SUSPENDED` 创建，再设置退出时不结束被调试进程、脱离调试并恢复线程，避免再次进入 IFEO。脱离失败会清理本次新建的进程并报错，不结束其他进程。API 行为见 [DebugActiveProcessStop](https://learn.microsoft.com/en-us/windows/win32/api/debugapi/nf-debugapi-debugactiveprocessstop) 和 [DebugSetProcessKillOnExit](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-debugsetprocesskillonexit)。
+### Elevated Copy on Windows 11
 
-原生路径独立于服务和 Argus 界面。原生启动受系统策略、令牌限制或文件损坏影响而失败时，启动器会提示错误。
+On Windows 11, `taskmgr.exe`'s manifest specifies `asInvoker` with `autoElevate`. When started with an administrator account's standard token (the restricted half of a split token), `taskmgr.exe` asks Windows to launch an elevated copy of itself and then exits with `E_ABORT`. Because Windows creates that elevated copy parented to the first Task Manager without debug flags, IFEO routes it back to Argus's launcher.
 
-### 提升后的副本
+To handle this, before resuming the thread, the native path creates a session-local event `Local\Argus.Taskmgr.Native.<PID>` named after the new process's PID and holds the process handle open so the PID cannot be recycled during handoff.
 
-在 Windows 11 上，taskmgr.exe 的清单为 `asInvoker` 并声明 `autoElevate`。以管理员账户的标准权限（拆分令牌中的受限令牌）启动时，taskmgr.exe 请求 Windows 以管理员身份另行启动自己，随后以 `E_ABORT` 退出。提升后的副本由 Windows 创建，父进程是先启动的任务管理器，不带调试标志，因此仍经 IFEO 交给启动器。
+In a test VM (Windows 11 26H2 build 26300), the first Task Manager exits after ~0.2 seconds—before the IFEO-launched process even starts. Because an exited process's image path cannot be queried, the launcher cannot identify it from the parent process alone.
 
-为此，原生路径在恢复线程前创建以新进程 PID 命名的会话内事件 `Local\Argus.Taskmgr.Native.<PID>`，并持有该进程的句柄，使这个 PID 在交接期间不被其他进程使用。
+The launcher reads its parent PID; if it finds the matching event and that parent was created earlier than itself, it signals the event and opens native Task Manager directly instead of invoking Argus. Because the launcher is now elevated, the newly started Task Manager inherits the elevated token and does not relaunch again.
 
-在实验虚拟机（Windows 11 26H2 26300）中，先启动的任务管理器约 0.2 秒后退出；IFEO 转交的程序开始运行时，先启动的任务管理器已经退出。已退出的进程查询不到映像路径，因此启动器无法凭父进程本身判断。
+The creator releases the event and handle once the event is signaled, 15 seconds after Task Manager exits, or after 60 seconds of running (in case a UAC consent prompt is waiting for the user). Settings runs this wait on a background thread and returns immediately, while the launcher waits until it completes before exiting.
 
-启动器读取自己的父进程 PID，找到对应事件、且该进程早于自己创建时，置位事件并直接打开原生任务管理器，不再唤起 Argus。启动器此时已提升，新建的任务管理器继承提升令牌，不会再次重启。
+Launches under an elevated token or an account without a split token do not spawn a second copy and create no event. If an event with that name already exists, it is ignored and the copy invokes Argus normally.
 
-创建方等到事件被置位、任务管理器退出满 15 秒或运行满 60 秒（同意提示可能在等待用户）后，释放事件和句柄。设置页的命令把等待放在后台线程，立即返回；启动器进程等待结束后才退出。
+Any process in the session could create an event with that name, but its only effect is letting fixed-path, argument-free Windows Task Manager open instead of Argus; whether it elevates is still decided solely by Windows' UAC rules for Task Manager.
 
-以提升令牌或没有拆分令牌的账户启动时不会产生副本，不创建事件。同名事件已经存在时不使用该事件，副本照常唤起 Argus。
+### Elevation on Windows 10
 
-会话内的任意进程都能创建这一名称的事件，作用仅限于让固定路径、不带参数的 Windows 任务管理器代替 Argus 打开；是否提升仍由 Windows 对任务管理器的 UAC 判断决定。
+On Windows 10, `taskmgr.exe`'s manifest specifies `highestAvailable` with `autoElevate`. Calling `CreateProcessW` directly with a restricted token returns `ERROR_ELEVATION_REQUIRED` (740).
 
-### Windows 10 的权限提升
+If no IFEO debugger is set, Argus launches `taskmgr.exe` via the shell's default open verb so system `autoElevate` applies. If IFEO is active or execution is in the launcher fallback path, Argus elevates itself via UAC (`--argus-taskmgr-native` for the UI, `--native` for the launcher) so the elevated child can bypass IFEO with debug flags and start native Task Manager. If the user cancels UAC (`ERROR_CANCELLED`) or the elevated child launcher already reported an error, the launcher does not show a second dialog.
 
-在 Windows 10 上，taskmgr.exe 的清单为 `highestAvailable` 并声明 `autoElevate`。受限令牌直接调用 `CreateProcessW` 会返回 `ERROR_ELEVATION_REQUIRED`（740）。
+### Standalone Recovery Tool
 
-此时若 IFEO 未设置调试器，通过外壳默认打开方式启动 `taskmgr.exe`，沿用系统 `autoElevate`。若 IFEO 已接管或位于启动器回退路径，则经 UAC 提权启动自身（界面使用 `--argus-taskmgr-native`，启动器使用 `--native`），由提升后的子进程带调试标志绕过 IFEO 启动原生任务管理器。用户在 UAC 提示中取消（`ERROR_CANCELLED`）或提权子启动器已报错时，启动器不再重复弹窗。
+If the launcher itself is damaged or deleted, follow the emergency instructions to recover. The standalone recovery tool is `argus-taskmgr-recover.exe` in the protected directory; running it directly requests administrator permission and requires neither the Argus UI nor the service to work.
 
-### 独立恢复程序
-
-启动器自身损坏或被删除时，需按应急说明恢复。独立恢复程序为受保护目录中的 `argus-taskmgr-recover.exe`，直接运行会请求管理员权限，不要求 Argus 界面或服务可用。
-
-### 手动删除 Debugger 值
+### Manually Deleting the Debugger Value
 
 > [!CAUTION]
-> 不得删除已有的第三方值。备份缺失时，先人工确认归属。
+> Never delete an existing third-party value. If the backup is missing, verify ownership manually first.
 
-独立恢复程序也损坏时，按以下步骤手动恢复：
+If the standalone recovery tool is also damaged, recover manually:
 
-1. 从 Win+R 打开管理员注册表编辑器。
-2. 核对 Debugger 确实指向此安装的启动器，且可信恢复记录的原值不存在。
-3. 只删除该 Debugger 值。
+1. Press Win+R and open Registry Editor as administrator.
+2. Verify that `Debugger` points to this installation's launcher and that the trusted recovery record shows no original value.
+3. Delete only that `Debugger` value.
 
-## 更新和卸载
+## Updates and Uninstallation
 
-卸载特权服务前，须先撤销 Argus 写入的任务管理器替换，其他程序的配置保持原样。卸载检查由当前安装的 `argus.exe` 执行，目录或恢复记录异常时使用独立恢复路径；注册表删除或核验失败时停止卸载。
+Before uninstalling the privileged service, any Task Manager replacement written by Argus must be undone while leaving other programs' configurations intact. The uninstall check runs via the currently installed `argus.exe`, falling back to the standalone recovery path if the directory or recovery record is damaged; if registry deletion or verification fails, uninstallation stops.
 
-服务注销后，卸载仍持有安装锁，并再次读取恢复记录与 IFEO 配置。记录为 Restored 或确认不存在、且 IFEO 中没有 Debugger、UseFilter 和子项时，删除启动器、恢复程序与应急说明，最后删除 `taskmgr-recovery.json`。其他程序接管了入口、恢复尚未完成或状态无法核实时，这些文件全部保留。文件被占用时卸载报告错误，并保留恢复记录。
+After unregistering the service, uninstallation still holds the install lock and re-reads the recovery record and IFEO state. When the record is `Restored` or confirmed absent and IFEO has no `Debugger`, `UseFilter`, or subkeys, it deletes the launcher, recovery tool, and emergency guide, and finally `taskmgr-recovery.json`. If another program took over the entry point, recovery is incomplete, or state cannot be verified, all of these files are preserved. If any file is in use, uninstallation reports an error and keeps the recovery record.
 
-### 更新服务时的处理
+### Handling During Service Updates
 
-更新或修复服务时，`install/tx.rs` 中的 `prepare_task_manager_update` 按恢复记录与 IFEO 配置的状态处理：
+When updating or repairing the service, `prepare_task_manager_update` in `install/tx.rs` acts according to the recovery record and IFEO state:
 
-| 状态 | 处理 |
+| State | Action |
 | --- | --- |
-| 记录为 Active，Debugger 与 Argus 写入值一致，未设置过滤 | 先更新界面副本，再更新服务，保留已启用的替换和 IFEO 配置 |
-| 其他未完成的状态 | 先执行恢复 |
-| 第三方冲突（`TASK_MANAGER_CONFLICT`） | 保留第三方 IFEO 配置与替换恢复文件，继续更新或修复服务 |
-| Argus 替换未还原、记录损坏或写入失败 | 中止更新 |
-| 记录已为 Restored | 本次替换已还原，此后出现的第三方 Debugger、UseFilter 和子项由对应工具管理 |
+| Record is `Active`, `Debugger` matches Argus's written value, no filter set | Update the UI copy first, then update the service, keeping replacement enabled and IFEO unchanged |
+| Other incomplete states | Run recovery first |
+| Third-party conflict (`TASK_MANAGER_CONFLICT`) | Preserve third-party IFEO config and replacement recovery files, and continue updating or repairing the service |
+| Argus replacement not restored, record corrupted, or write failed | Abort the update |
+| Record is already `Restored` | Replacement was already restored; any later third-party `Debugger`, `UseFilter`, or subkeys belong to that tool |
 
-首次安装服务时若存在第三方冲突仍会拒绝；仅在更新或修复已有服务时保留第三方 IFEO 配置与恢复文件，不触碰第三方条目。
+Initial service installation still rejects third-party conflicts; only updating or repairing an existing service preserves third-party IFEO config and recovery files without touching third-party entries.
 
-### 替换跟上新版本
+### Keeping Replacement Up to Date
 
-安装程序更新 Argus 时，先由新安装的 `argus.exe --argus-close-copies` 结束正在运行的任务管理器替换界面副本，再以同样的方式更新服务（安装后钩子，见[特权服务](privileged-service.md)）。即使服务已卸载，也会关闭这些副本，避免升级后的启动被转交给旧版本。
+When the installer updates Argus, the newly installed `argus.exe --argus-close-copies` first closes any running Task Manager replacement UI copy, then updates the service the same way (post-install hook; see [Privileged Service](privileged-service.md)). These copies are closed even if the service has been uninstalled so post-upgrade launches do not hand off to an older version.
 
-替换按以下顺序跟上新版本：
+Replacement updates to the new version in this order:
 
-1. 把发起更新的 `argus.exe` 写入 `argus-taskmgr-ui.exe`；安装程序更新时，写入的是新安装的程序。
-2. 原地替换启动器和恢复程序。
-3. 恢复记录仍指向 0.5 及更早版本的副本（`argus-taskmgr-ui-<GUID>.exe`）时，改为指向 `argus-taskmgr-ui.exe`。
-4. 更新应急说明，并删除不再使用的副本。
+1. Write the initiating `argus.exe` to `argus-taskmgr-ui.exe` (during an installer upgrade, this is the newly installed binary).
+2. Replace the launcher and recovery tool in place.
+3. If the recovery record still points to a 0.5 or earlier copy (`argus-taskmgr-ui-<GUID>.exe`), update it to `argus-taskmgr-ui.exe`.
+4. Update the emergency guide and delete unused copies.
 
-IFEO 的值只指向启动器，保持不变，因此不改动系统入口，也不重新自检。这一步也不重新做界面就绪检查：新版界面未能就绪时，启动器照常改为打开 Windows 任务管理器，并把原因写入 `taskmgr.log`。
+Because the IFEO value points only to the launcher, it stays unchanged—neither touching the system entry point nor re-running the self-test. The UI readiness check is not re-run either: if the new UI fails to become ready, the launcher falls back to Windows Task Manager as usual and logs the reason in `taskmgr.log`.
 
-界面副本正在运行时不能覆盖或删除：原文件以 `argus-taskmgr-ui.old.exe` 让位（见[受保护目录](privileged-service.md#受保护目录)），继续运行到退出，之后在下次清理时删除。
+A running UI copy cannot be overwritten or deleted: the existing file steps aside as `argus-taskmgr-ui.old.exe` (see [Protected Directory](privileged-service.md#protected-directory)), continues running until it exits, and is deleted on the next cleanup pass.
 
-启动器正在运行时替换失败：界面副本换回原来的文件，记录保持不变，服务也不更新，并提示稍后重试或先恢复再更新。
+If the launcher itself is running, replacement fails: the UI copy is swapped back to the original file, records stay unchanged, the service is not updated, and the user is prompted to retry later or restore before updating.
 
-替换已关闭、尚未完成或已被其他程序改写时，这一步不做改动，按[更新服务时的处理](#更新服务时的处理)执行。
+When replacement is disabled, incomplete, or overwritten by another program, this step makes no changes and follows [Handling During Service Updates](#handling-during-service-updates).
 
-### 免安装版与旧副本
+### Portable Builds and Older Copies
 
-直接更换免安装程序，或安装时服务更新失败，Ctrl+Shift+Esc 会继续打开已有副本。设置按主、次、修订版本比较副本，并提示**更新服务**。手动更新后，需从托盘退出仍在运行的旧实例，下次启动才使用新副本。
+If a portable executable is replaced directly or service update fails during installation, Ctrl+Shift+Esc continues opening the existing copy. Settings compares copies by major, minor, and patch version and prompts **Update service**. After a manual update, exit any running old instance from the tray so the next launch uses the new copy.
 
-### 卸载 Argus
+### Uninstalling Argus
 
-[`installer-hooks.nsh`](../../packaging/windows/installer-hooks.nsh) 在卸载前调用 `argus.exe --argus-close-copies` 释放界面副本、撤销管理员启动授权，再询问是否一并卸载特权服务。随后调用当前安装的 `argus.exe --argus-taskmgr-uninstall` 执行恢复检查，避免运行旧版或权限异常目录中的恢复程序。取消授权或恢复失败时停止卸载。
+[`installer-hooks.nsh`](../../packaging/windows/installer-hooks.nsh) runs `argus.exe --argus-close-copies` before uninstalling to release UI copies, revokes administrator startup authorization, and asks whether to uninstall the privileged service as well. It then invokes the currently installed `argus.exe --argus-taskmgr-uninstall` for the recovery check so it never runs a recovery tool from an older or permission-compromised directory. Canceling authorization or failing recovery stops uninstallation.
 
-钩子识别升级期间的就地卸载，保留服务目录中的替换文件。清理仅处理已退出的界面副本，保留恢复程序和备份。
+The hook detects in-place uninstalls during upgrades and keeps replacement files in the service directory. Cleanup removes only exited UI copies while keeping the recovery tool and backup.
 
-## 代码与验证
+## Code and Verification
 
-[`crates/argus-service/src/taskmgr/`](../../crates/argus-service/src/taskmgr) 按职责拆分为以下子模块：
+[`crates/argus-service/src/taskmgr/`](../../crates/argus-service/src/taskmgr) is split by responsibility into:
 
-- `status.rs`：只读状态探测与 `Status::summary`。
-- `follow.rs`：服务更新时的替换跟进与 `maintenance_error`。
-- `entrypoints.rs`：`manage`、`restore`、`open_native`、`reconcile`、`launcher_main` 与 `recover_main`。
-- `errors.rs`：`TaskmgrState`、`ManageTaskmgrAction`、`TaskmgrDetail` 与 `TaskmgrError`，由宿主 `src-gpui/src/errors.rs` 译为界面文案。
-- `state.rs`、`registry.rs`、`probe.rs`、`launch.rs`、`ready.rs`：恢复记录状态机、注册表适配、自检、启动与界面握手。
+- `status.rs`: read-only status probing and `Status::summary`.
+- `follow.rs`: keeping replacement in sync during service updates and `maintenance_error`.
+- `entrypoints.rs`: `manage`, `restore`, `open_native`, `reconcile`, `launcher_main`, and `recover_main`.
+- `errors.rs`: `TaskmgrState`, `ManageTaskmgrAction`, `TaskmgrDetail`, and `TaskmgrError`, translated to UI copy by `src-gpui/src/errors.rs`.
+- `state.rs`, `registry.rs`, `probe.rs`, `launch.rs`, `ready.rs`: recovery record state machine, registry adapter, self-test, launcher, and UI handshake.
 
-发布构建先编译两个 `argus-taskmgr-*` 辅助程序，再嵌入 Argus。替换入口仅在发布构建开放。
+Release builds compile the two `argus-taskmgr-*` helper binaries first and embed them into Argus. Replacement entry points are enabled in release builds only.
 
-服务协议（当前 `PROTOCOL = 13`，第 4 版引入）只提供无参数的 `RestoreTaskManager`，没有通用写注册表、任意命令或路径接口。开启仍走明确授权的管理员维护助手。恢复失败时允许独立助手重新核验后重试，该恢复动作按记录幂等。
+The service protocol (currently `PROTOCOL = 13`, introduced in version 4) exposes only the parameterless `RestoreTaskManager` action—no generic registry writes, arbitrary commands, or paths. Enabling always goes through the explicitly authorized administrator maintenance helper. If restoration fails, the standalone helper can re-verify and retry; restoration is idempotent against the record.
 
-普通测试使用内存注册表和自己创建的子进程，覆盖以下情形：
+Standard tests use an in-memory registry and self-spawned child processes to cover:
 
-- 备份失败、提交失败回退、中断阶段恢复与重复恢复
-- 第三方冲突、过滤键拒绝、恢复失败保留记录，以及恢复后出现的第三方值不阻止服务维护
-- 更新服务时哪些状态让替换跟上新版本、保持开启
-- 更新替换文件的顺序与失败回退，含运行中界面副本的让位与换回、恢复记录从旧版副本名改为固定名
-- 命令行转义，以及真实调试创建后的脱离和运行结束
-- 原生启动的交接事件（子进程按父进程 PID 找到事件并置位）
-- 指定父进程时的令牌继承（中完整性创建者指定低完整性父进程时，子进程继承父进程的低完整性）
-- 从提升令牌过滤出的令牌按标准令牌处理：类型仍为 `TokenElevationTypeFull`，但启动器直接创建界面，外壳检查接受它而拒绝提升令牌。普通权限下对受限令牌的关联令牌验证，没有拆分令牌的账户跳过
+- Backup failures, commit-failure rollbacks, interrupted-stage recovery, and repeated recovery
+- Third-party conflicts, filter-key rejections, retaining records on recovery failure, and post-restore third-party values not blocking service maintenance
+- Which states keep replacement enabled and updated during service updates
+- File update order and rollback on failure, including step-aside and swap-back of a running UI copy and migrating recovery records from legacy copy names to fixed names
+- Command-line escaping, plus detaching and running to completion after real debug creation
+- Native-launch handoff events (child locating and signaling the event by parent PID)
+- Token inheritance with an explicit parent process (a Medium-integrity creator specifying a Low-integrity parent yields a Low-integrity child)
+- Treating a token filtered from an elevated token as a standard token: still `TokenElevationTypeFull`, yet the launcher creates the UI directly and shell checks accept it while rejecting elevated tokens (plus verifying a restricted token's linked token under standard permissions, skipped on accounts without split tokens)
 
-启动自检的测试覆盖普通启动与调试启动失败、无注册表写权限时仍能检查启动器、临时文件清理和第三方配置保留。发布启动器另在普通权限下验证两种启动方式。
+Self-test tests cover normal and debug launch failures, checking the launcher without registry write access, temporary file cleanup, and preserving third-party config. The release launcher also verifies both launch modes under standard permissions.
 
-注册表项权限的判断在 HKCU 下的临时键上验证，测完删除。这些测试不写入真实 IFEO，也不运行系统任务管理器。
+Registry key permission checks are verified on temporary keys under `HKCU` and deleted afterward. None of these tests write real IFEO keys or run Windows Task Manager.
 
-## 错误记录与日志
+## Error Recording and Logs
 
-维护助手出错时，把出错的步骤（`Step`）、结构化错误（`TaskmgrError`）、原因分类（`Cause`）和注册表调用信息写入服务目录中的 `taskmgr-error.json`。发起操作的宿主读回后，由 `src-gpui/src/errors.rs` 译为界面提示文字在设置页显示。诊断日志只记固定的步骤名、错误分类、API 名、访问掩码、Windows 错误码及 DACL 检查结果，不记提示文字或路径。
+When the maintenance helper encounters an error, it writes the failing step (`Step`), structured error (`TaskmgrError`), cause category (`Cause`), and registry call details to `taskmgr-error.json` in the service directory. The initiating host reads it back and translates it to UI text via `src-gpui/src/errors.rs` for display in Settings. Diagnostic logs record only fixed step names, error categories, API names, access masks, Win32 error codes, and DACL check results—never UI text or paths.
 
-自检与清理同时失败时，分别保留两次失败的调用和权限检查结果，避免清理错误覆盖原始错误。助手每次运行前清掉上一次的记录；写不进去时才弹出消息框。
+When both the self-test and cleanup fail, both failures' API calls and permission check results are preserved so cleanup errors never overwrite the original error. The helper clears any previous record before each run and falls back to a message box only if the file cannot be written.
 
-启动器没有窗口。以下情况下，启动器把原因追加到当前账户日志文件夹中的 `taskmgr.log`，文件超过 256 KB 时重新开始：
+The launcher has no window. It appends the reason to `taskmgr.log` in the current account's log folder (rolling over once the file exceeds 256 KB) whenever:
 
-- 没能打开 Argus、改为打开 Windows 任务管理器
-- Windows 处于安全模式、直接改由 Windows 任务管理器打开
-- 接手原生任务管理器提升后的副本
-- 开启时的界面自检失败
+- It fails to open Argus and falls back to Windows Task Manager
+- It hands off an elevated copy of native Task Manager
+- The UI self-test fails during enable
 
-`taskmgr.log` 同时记录早期单实例交接的失败 API、HRESULT、双方完整性级别及耗时，以及界面握手的具体阶段、启动器权限、子进程是否仍运行和退出码。接收方验证父进程、启动器映像或事件失败时，记录对应检查；日志不记录进程路径、账户名或启动参数。
+`taskmgr.log` also records failing APIs, HRESULTs, both sides' integrity levels, and durations for early single-instance handoffs, as well as the specific UI handshake stage, launcher privilege level, whether the child process is still running, and its exit code. When the receiver rejects a parent process, launcher image, or event, it logs the failing check; the log never records process paths, account names, or startup arguments.

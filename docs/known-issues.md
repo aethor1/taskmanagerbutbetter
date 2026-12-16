@@ -1,31 +1,30 @@
-# 已知问题
+# Known issues
 
-本页列出 Argus 当前版本的已知限制及其原因，部分条目附有处理方法与相关说明的链接。
+This page lists known limitations in the current version of Argus along with their causes, workarounds, and links to related documentation.
 
-已知限制按功能列出如下：
+Known limitations by feature:
 
-- **启动时设置文件被占用**：显示窗口时最多等待约 3 秒，隐藏启动时最多等待约 30 秒。如果仍读不出设置文件，Argus 在本次运行中使用默认值，应用设置的修改不会写入原文件。历史记录、进程观察、全局快捷键、更新检查、首次启动引导与新版本说明均暂停。解除占用后重新启动 Argus，即可恢复已保存的设置。
-- **文件占用查询**：合并 Restart Manager 与句柄扫描。受保护进程、已关闭句柄的映射、扫描超时或并发的文件变化都可能影响结果。句柄扫描的路径范围和界面提示见[文件占用](guide/README.md#文件占用)。
-- **服务与启动项**：操作权限取决于目标。管理多数系统服务或修改所有用户的启动项需要管理员权限。可交给特权服务执行的操作见[特权服务](guide/settings/permissions.md#特权服务)。
-- **以其他用户的标准权限打开文档或链接**：目标账户尚未登录或已注销时，关联程序可能缺少该账户的用户级 `PATH` 和自定义环境变量。
-  `USERPROFILE` 可能指向默认用户配置目录，`APPDATA` 和 `LOCALAPPDATA` 可能为空，`TEMP` 和 `TMP` 可能位于 Windows 目录下。需要使用目标账户的个人配置时，可先登录该账户并保持会话。
-- **任务管理器替换**：启动的是特权服务目录中的 Argus 副本。手动更换免安装版后，或安装器更新服务失败后，在新版的**设置 → 权限**中单击**更新服务**，使 Ctrl+Shift+Esc 打开新副本。更换免安装程序前，先从托盘退出旧版。
-- **安全软件的风险提示**：卡巴斯基（`HEUR:Trojan.Multi.IfeoDeb.a`）、Malwarebytes（`RiskWare.IFEOHijack`）等安全软件可能报告任务管理器替换写入的注册表值，并在之后的扫描中反复提示。
-  - **原因**：任务管理器替换通过 `taskmgr.exe` 的 IFEO `Debugger` 值把启动转给 Argus，部分恶意程序也使用这一机制。
-  - **检测对象**：注册表值本身。该值只在开启替换时写入一次，内容固定指向 `Argus Privileged` 中的 `argus-taskmgr-launcher.exe`。按文件、文件夹或受信任程序添加的排除不覆盖这类检测。
-  - **处理方法**：向安全软件厂商提交误报；或在**设置 → 权限**中单击**恢复 Windows 任务管理器**，改用全局快捷键（默认 Ctrl+Alt+Esc）打开 Argus，见[安全软件的拦截](guide/settings/task-manager.md#安全软件的拦截)。
-- **安装位置之外的文件**：无论 Argus 安装在哪里，特权服务、管理员运行与内核传感器的程序都放在只有管理员能修改的 Program Files 中，仅在开启对应功能后创建。
-  - **原因**：这些程序无需每次确认，即以 SYSTEM 或管理员身份运行。
-  - **位置**：Program Files 中的 `Argus Privileged` 与共享的 `PawnIO` 驱动。0.5 及更早版本另有的 `Argus Runtime`、`Argus Sensor Setup` 在升级后移入 `Argus Privileged`。
-  - **运行的副本**：开启管理员运行或经任务管理器替换打开 Argus 时，运行的是这些副本。
-  - **安装文件夹**：安装到 Program Files 以外时，安装程序把安装文件夹设为只有管理员能修改；无法这样保护的位置，在安装前说明原因，见[权限](guide/settings/permissions.md#免安装版的风险)。
-- **每进程网络流量**：需要可用的本地 ETW 会话或已授权的特权服务。服务读数经后台传递，通常比本地采样晚一个刷新周期。两种来源均不可用时，界面隐藏网络列。
-- **历史记录**：按 CPU、内存、I/O、磁盘、GPU 和网络占用保存每个时刻最忙的进程，默认每帧约 20 个，可在**设置 → 数据与历史**中改为约 40 个或全部活跃进程。查找当前运行的其他进程，可使用**进程**页。记录间隔见[历史](guide/README.md#历史)。
-- **从 v0.5.0 升级的历史记录**：v0.5.0 写下的历史文件无法查看，升级后当天继续记录会覆盖当天的旧文件。v0.6.0 及之后版本的历史不受影响。需要保留时，升级前备份历史文件夹，见[旧版升级与数据](guide/settings/updates.md#旧版升级与数据)。
-- **更新签名**：0.8.0 校验 ML-DSA-65 后量子签名，但只将结果写入诊断日志；是否安装仍取决于 Minisign 签名与版本号，见[加速代理与签名校验](guide/settings/updates.md#加速代理与签名校验)。
-- **全局快捷键**：按一组修饰键和一个主键匹配，左右修饰键视为同一键。录制规则和保留组合见[组合键的规则](guide/settings/shortcuts.md#组合键的规则)。
-- **硬件传感器**：覆盖范围取决于型号、固件和驱动。AMD 每核温度需要已映射的 SMU 字段，主板风扇以硬件通道编号显示。读数来源和适用型号见[硬件数据](guide/hardware-data.md)。
-- **厂商存储驱动管理的磁盘**：不显示温度。型号、序列号、容量、卷与读写性能照常显示。
-  - **NVMe 磁盘**：由 Intel RST／VMD、厂商 NVMe 或 RAID 驱动管理时，磁盘详情中不显示 NVMe 健康日志与 PCIe 链路，**健康状况**卡片显示“设备或驱动未提供可读取的磁盘健康信息”。
-  - **原因**：温度与 NVMe 健康信息的查询由存储控制器的驱动直接处理。部分厂商驱动收到后不返回、使整机停止响应，或写坏内核内存、导致系统蓝屏，因此 Argus 只向 Windows 自带的存储驱动（`stornvme`、`storahci`、`atapi`）发送这两类查询。
-  - **所用的驱动**：诊断日志的 `disk: N; bus=…; storage driver=…` 一行列出每块磁盘所用的驱动。开放计划见[路线图](roadmap.md)。
+- **Settings file locked at startup**: Argus waits up to about 3 seconds when starting with a visible window, or up to about 30 seconds when starting hidden. If the settings file still cannot be read, Argus uses default values for that session and does not write setting changes back to the file. History recording, process watching, global shortcuts, the welcome guide, and release notes are all paused. Restart Argus after the file lock is cleared to restore saved settings.
+- **File lock queries**: Combines Restart Manager and handle scanning. Protected processes, mappings whose handles have already been closed, scan timeouts, or concurrent file changes can all affect results. See [File locks](guide/README.md#file-locks) for handle scan path coverage and UI notices.
+- **Services and startup apps**: Required permissions depend on the target. Managing most system services or modifying all-user startup entries requires administrator permissions. See [Privileged service](guide/settings/permissions.md#privileged-service) for operations that can be delegated to the privileged service.
+- **Opening documents or links as another standard user**: When the target account is not signed in or has signed out, the associated program may lack that account's user-level `PATH` and custom environment variables.
+  `USERPROFILE` may point to the default user profile directory, `APPDATA` and `LOCALAPPDATA` may be empty, and `TEMP` and `TMP` may be under the Windows directory. Sign in to the target account and keep its session active when its personal profile is needed.
+- **Replace Task Manager**: Launches the copy of Argus stored in the privileged service directory. After manually replacing the portable version, or if the installer failed to update the service, click **Update service** in **Settings → Permissions** in the new version so that Ctrl+Shift+Esc opens the new copy. Exit the old portable version from the tray before replacing its executable.
+- **Antivirus alerts**: Security software such as Kaspersky (`HEUR:Trojan.Multi.IfeoDeb.a`) and Malwarebytes (`RiskWare.IFEOHijack`) may flag the registry value written by Task Manager replacement and report it repeatedly in subsequent scans.
+  - **Cause**: Task Manager replacement redirects launches of `taskmgr.exe` to Argus via the IFEO `Debugger` registry value, a mechanism also used by some malware.
+  - **What is detected**: The registry value itself. It is written once when replacement is enabled and always points to `argus-taskmgr-launcher.exe` inside `Argus Privileged`. Exclusions by file, folder, or trusted program do not cover this detection.
+  - **Workaround**: Submit a false-positive report to the security software vendor, or click **Restore Windows Task Manager** in **Settings → Permissions** and use the global shortcut (Ctrl+Alt+Esc by default) to open Argus instead. See [Antivirus interference](guide/settings/task-manager.md#antivirus-interference).
+- **Files outside the install location**: Regardless of where Argus is installed, the binaries for the privileged service, running as administrator, and kernel sensors are stored in Program Files where only administrators can modify them, and are created only when those features are enabled.
+  - **Cause**: These binaries run as SYSTEM or administrator without prompting each time.
+  - **Location**: `Argus Privileged` and the shared `PawnIO` driver in Program Files. `Argus Runtime` and `Argus Sensor Setup` from v0.5 and earlier are moved into `Argus Privileged` after upgrading.
+  - **Running copy**: When running as administrator is enabled or Argus is launched through Task Manager replacement, these copies are executed.
+  - **Install folder**: When installed outside Program Files, the installer restricts the install folder so only administrators can modify it; if a location cannot be protected this way, Setup explains why before installing. See [Risks of the portable version](guide/settings/permissions.md#risks-of-the-portable-version).
+- **Per-process network traffic**: Requires an available local ETW session or an authorized privileged service. Readings from the service are relayed in the background and typically trail local sampling by one refresh cycle. When neither source is available, the UI hides the network column.
+- **History**: Records the busiest processes at each moment by CPU, memory, I/O, disk, GPU, and network usage — about 20 per frame by default, changeable in **Settings → Data and history** to about 40 or all active processes. Use the **Processes** page to look up other currently running processes. See [History](guide/README.md#history) for recording intervals.
+- **History upgraded from v0.5.0**: History files written by v0.5.0 cannot be viewed, and continuing to record on the day of the upgrade overwrites that day's old file. History from v0.6.0 and later is unaffected. Back up the history folder before upgrading if you need to keep it.
+- **Global shortcuts**: Matched as a set of modifier keys plus one primary key; left and right modifier keys are treated as the same key. See [Key combination rules](guide/settings/shortcuts.md#key-combination-rules) for recording rules and reserved combinations.
+- **Hardware sensors**: Coverage depends on the hardware model, firmware, and drivers. Per-core AMD temperatures require mapped SMU fields, and motherboard fans are displayed by hardware channel number. See [Hardware data sources and limits](guide/hardware-data.md) for data sources and supported models.
+- **Disks managed by vendor storage drivers**: Temperature is not shown. Model, serial number, capacity, volumes, and read/write performance are displayed as usual.
+  - **NVMe disks**: When managed by Intel RST/VMD, vendor NVMe, or RAID drivers, NVMe health logs and PCIe link details are not shown in disk details, and the **Health** card displays "The device or driver does not provide readable disk health information."
+  - **Cause**: Queries for temperature and NVMe health information are handled directly by the storage controller driver. Some vendor drivers hang without returning, freeze the entire system, or corrupt kernel memory and cause a blue screen, so Argus only sends these two query types to built-in Windows storage drivers (`stornvme`, `storahci`, `atapi`).
+  - **Driver in use**: The `disk: N; bus=…; storage driver=…` line in the diagnostic log lists the driver used by each disk. See the [Roadmap](roadmap.md) for rollout plans.

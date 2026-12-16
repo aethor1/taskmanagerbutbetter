@@ -1,13 +1,13 @@
-# 设计原则
+# Design principles
 
-本页列出 Argus 界面的设计原则，涵盖信息布局、颜色、单位、列表交互、窗口与文字、动效与键盘操作。
+This page outlines Argus's UI design principles, covering information layout, colors, units, list interaction, window and typography, motion, and keyboard navigation.
 
-界面设计遵循以下原则：
+The interface follows these principles:
 
-- **概况与详情**：概况带用大号数字显示整机负载。进程表使用等宽数字，按显示精度排序。**性能**页先分配实时读数与常用规格的位置，再用剩余空间绘制曲线。CPU 详情单独展示温度、功耗和传感器。
-- **颜色**：CPU 用青色，能效核用长春花蓝，低功耗能效核用绿色（紫色系在红绿色觉异常下与能效核的蓝色几乎无法区分），内存用紫色，磁盘用琥珀色，网络用绿色，GPU 用玫红色，电池用黄绿色。选中和焦点使用系统强调色，破坏性操作使用珊瑚红。
-- **单位**：容量与字节速率默认按 1024 进位，并沿用 KB、MB 的写法；**字节单位**设置可改用 IEC 符号（KiB、MiB）或按 1000 进位。比特速率始终按 1000 进位。磁盘与 I/O 使用字节每秒，网络使用**网络速率单位**设置中的单位，网络性能页同时列出两种单位。
-- **列表交互**：指针停在进程列表或打开菜单、确认框时保持行位置，数值继续刷新。恢复排序后按当前列和方向排列。
-- **窗口与文字**：Windows 11 使用 Mica 和系统强调色，标题栏支持系统贴靠布局。界面使用 Segoe UI Variable 和微软雅黑 UI。
-- **动效**：切换页面、打开对话框和重排图表网格时，元素从当前位置过渡到目标位置。功能开关收起或展开其从属设置时，卡片高度按 Fluent 移动曲线变化，内容随之淡入淡出并滑动，相邻卡片随之靠拢，不突然跳动。实时曲线按采样时间滚动，复用缓存纹理。涉及绘制的改动按[性能测量](../development/performance.md)核对开销。
-- **键盘**：Ctrl+1–9 切换页面，Ctrl+Tab 与 Ctrl+Shift+Tab 依次切换到下一个或上一个页面，方向键选择或展开条目，Enter 查看详情，Ctrl+F 搜索。其他操作见[键盘操作](../guide/README.md#键盘操作)。
+- **Overview and details**: the overview band displays system-wide load in large numerals. Process tables use tabular figures and sort by displayed precision. The **Performance** page allocates space for live readings and key specifications first, then uses the remaining space for charts. CPU details present temperature, power, and sensors separately.
+- **Colors**: cyan for CPU, periwinkle blue for E-cores, green for LP E-cores (purple shades are nearly indistinguishable from E-core blue under red-green color vision deficiency), purple for memory, amber for disks, green for network, rose for GPUs, and yellow-green for battery. Selection and focus use the system accent color, and destructive actions use coral red.
+- **Units**: capacities and byte rates default to base 1024 using KB and MB labels; the **Byte units** setting can switch to IEC symbols (KiB, MiB) or base 1000. Bit rates always use base 1000. Disk and I/O use bytes per second, network uses the unit configured in **Network speed unit**, and the network performance page displays both units.
+- **List interaction**: hovering over the process list or opening a menu or confirmation dialog holds row positions while values continue updating. Once sorting resumes, rows sort by the active column and direction.
+- **Window and typography**: Windows 11 uses Mica and the system accent color, and the title bar supports system Snap Layouts. The UI uses Segoe UI Variable and Microsoft YaHei UI.
+- **Motion**: when switching pages, opening dialogs, or reflowing chart grids, elements transition from their current positions to their targets. Live charts scroll by sample time and reuse cached textures. Rendering changes are checked for overhead according to [Performance measurement](../development/performance.md).
+- **Keyboard**: Ctrl+1–9 switch pages, Ctrl+Tab and Ctrl+Shift+Tab cycle to the next or previous page, arrow keys select or expand items, Enter opens details, and Ctrl+F searches. For additional shortcuts, see [Keyboard controls](../guide/README.md#keyboard-controls).

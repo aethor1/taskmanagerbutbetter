@@ -1,116 +1,112 @@
-# 权限
+# Permissions
 
-本页说明设置页**权限**分组中管理员运行与特权服务的设置。同一分组中的内核传感器与任务管理器替换见[内核传感器](kernel-sensors.md)与[替换系统任务管理器](task-manager.md)。
+This page describes the **Run as administrator** and **Privileged service** settings in the **Permissions** section on the Settings page. For kernel sensors and Task Manager replacement in the same section, see [Kernel sensors](kernel-sensors.md) and [Replace Task Manager](task-manager.md).
 
-## 管理员运行
+## Run as administrator
 
-**管理员运行**适用于发布构建，默认关闭。
+**Run as administrator** is available in release builds and is off by default.
 
 > [!IMPORTANT]
-> 管理员运行要求当前 Windows 账户属于管理员组。标准账户可通过[特权服务](#特权服务)执行该节列出的操作。
+> Running as administrator requires the current Windows account to belong to the Administrators group. Standard accounts can use the [Privileged service](#privileged-service) for the actions listed in that section.
 
-开启**允许以管理员身份运行**并完成一次 Windows 授权后，以下入口均遵循管理员运行策略：
+After turning on **Allow running as administrator** and completing one Windows authorization prompt, the following entry points follow the administrator startup policy:
 
-- 登录启动
-- 普通快捷方式与固定图标
-- Ctrl+Shift+Esc 和任务栏的**任务管理器**入口，须先启用系统任务管理器替换
+- Starting at sign-in
+- Regular shortcuts and pinned icons
+- Ctrl+Shift+Esc and the taskbar **Task Manager** entry point, when Task Manager replacement is also enabled
 
-常驻快捷键显示当前管理员实例，不提供未运行时的全局启动功能。
+The global shortcut shows the running administrator instance; it does not launch Argus when it is not running.
 
-卡片分别显示授权状态和当前进程权限。切换权限会重启 Argus，并保留设置和历史；在首次启动引导中切换时，引导完成或跳过后才切换。撤销授权会保留登录启动偏好。
+The card displays both the authorization state and the current process permissions. Switching permissions restarts Argus while keeping settings and history; when switched during the welcome guide, the restart happens after the guide finishes or is skipped. Revoking authorization keeps the sign-in startup preference.
 
-对于关闭 UAC 的管理员账户，进程使用该账户的默认权限。管理员启动授权失效时，Argus 以普通权限打开，并在此处提供修复入口。
+For administrator accounts with UAC turned off, processes use that account's default privileges. If administrator startup authorization becomes invalid, Argus opens with standard permissions and shows a repair entry here.
 
-## 程序目录的权限
+## Program directory permissions
 
-安装后修改 Program Files 或 Argus 运行目录的所有者、写入权限，可能使管理员启动或特权服务失效。此时仍可撤销管理员启动授权、恢复 Windows 任务管理器或卸载服务。
+Changing the owner or write permissions of Program Files or the Argus installation directory after installation can break administrator startup or the privileged service. Even then, you can still revoke administrator startup authorization, restore Windows Task Manager, or uninstall the service.
 
-撤销后普通权限窗口启动失败时，当前窗口会保留，并提示退出后重新打开。重新启用相关能力前，需由管理员恢复相应目录的安全权限；Argus 不自动修改系统目录权限。检查与恢复的方法见[目录权限](../troubleshooting.md#目录权限)。
+If launching the standard-permission window fails after revocation, the current window stays open and prompts to exit and reopen Argus. Before re-enabling these features, an administrator must restore the directory's security permissions; Argus does not modify system directory permissions automatically. For steps to inspect and restore them, see [Folder permissions](../troubleshooting.md#folder-permissions).
 
-## 特权服务
+## Privileged service
 
-特权服务需手动安装，随 Windows 启动。单击**安装并启用**，阅读授权范围并完成 Windows 管理员确认后，后台服务可执行以下操作：
+The privileged service is installed manually and starts with Windows. Click **Install and enable**, review the authorization scope, and confirm the Windows administrator prompt so the background service can perform the following operations:
 
-- 进程管理：
-  - 结束进程或进程树，仍拦截系统关键进程。
-  - 设置进程优先级、I/O 优先级与内存优先级，开启或关闭效率模式，暂停或恢复进程。
-  - 执行自动规则中的优先级与效率模式操作。
-- 采集与查询：
-  - 本地采集不可用时，采集每进程网络流量。
-  - 系统未通过普通进程查询提供计数时，采集每进程磁盘读写。
-  - 只读查询磁盘详情中的 ATA／SATA、USB-SAT 和 SCSI／SAS 身份与 SMART 健康信息。
-  - 按句柄查询文件及目录占用，包括进程当前目录。
-- 服务与连接：
-  - 启动、停止、重启、删除 Windows 服务，以及修改启动类型。
-  - 断开 IPv4 TCP 连接。
+- Process management:
+  - End processes or process trees, while still blocking critical system processes.
+  - Set process priority, I/O priority, and memory priority; turn Efficiency mode on or off; suspend or resume processes.
+  - Apply priority and Efficiency mode actions from automatic rules.
+- Collection and queries:
+  - Collect per-process network traffic when local collection is unavailable.
+  - Collect per-process disk reads and writes when the system does not expose counters through standard process queries.
+  - Perform read-only queries for ATA/SATA, USB-SAT, and SCSI/SAS disk identity and SMART health data on the disk details view.
+  - Query file and directory locks by handle, including a process's current working directory.
+- Services and connections:
+  - Start, stop, restart, and delete Windows services, and change their startup type.
+  - Close IPv4 TCP connections.
 
-一次安装只授权一个账户；另一个账户需先经管理员授权卸载，再安装。
+Each installation authorizes a single Windows account; another account must first uninstall the service with administrator permission and then install it again.
 
-### 授权范围
-
-> [!CAUTION]
-> 只为受信任的账户安装特权服务。授权范围是整台电脑，当前账户下的普通桌面程序都可调用服务执行上述操作。
-
-这些操作包括管理其他用户的进程、修改 Windows 服务、查询进程句柄和资源计数。系统关键进程另有保护，服务拒绝受限令牌和 AppContainer 调用。
-
-### 免安装版的风险
+### Authorization scope
 
 > [!CAUTION]
-> 需要特权服务时，建议使用安装版。使用免安装版时，把它放在只有管理员能写入的文件夹中。
+> Install the privileged service only for a trusted account. Authorization applies machine-wide, and any standard desktop program running under the current account can invoke the service for the operations listed above.
 
-安装或更新特权服务、启用任务管理器替换、安装或启动 PawnIO 时，Argus 会以管理员身份运行自身；安装特权服务还会把自身复制为以 SYSTEM 身份运行的服务程序。
+These operations include managing other users' processes, modifying Windows services, and querying process handles and resource counters. Critical system processes remain protected, and the service rejects calls from restricted tokens and AppContainers.
 
-安装版默认位于 Program Files。安装程序检查实际安装文件夹及其上层目录的权限，并为新建的安装文件夹设置仅管理员可修改的权限。所选位置无法这样保护时（例如其他账户可以重命名上层文件夹，或位于 U 盘、网络位置），安装程序在安装前说明原因，可改选其他位置。
+### Risks of the portable version
 
-免安装版则可以放在任意位置。它所在的文件夹允许标准用户写入时（例如“下载”文件夹、桌面或 Scoop 的默认应用目录），本机已有的恶意程序就可能在这之前替换 `argus.exe`，借用户的管理员授权获得 SYSTEM 权限。通过 Scoop 更新免安装版后，也需在本页手动单击**更新服务**，卸载前应先移除已安装的特权服务并恢复系统任务管理器。
+> [!CAUTION]
+> Use the installed version if you need the privileged service. If using the portable version, place it in a folder that only administrators can write to.
 
-### 服务的启动与更新
+When installing or updating the privileged service, or enabling Task Manager replacement, Argus runs itself as administrator; installing the privileged service also copies the executable to run as SYSTEM.
 
-服务停止时可单击**启动服务**。协议版本不兼容时，单击**更新服务**替换受保护目录中的服务程序。连接恢复前，手动操作和规则按 Argus 自身权限执行，依赖服务的读数暂缺。
+The installed version defaults to Program Files. The installer checks permissions on the target folder and its parent directories, and sets administrator-only write permissions on a newly created install folder. If the chosen location cannot be protected this way (for example, another account can rename a parent folder, or the path is on a USB drive or network share), the installer explains why beforehand so another location can be chosen.
 
-命令在执行中断线或超时时，先刷新对应页面确认结果，再决定是否重试。
+The portable version can be placed anywhere. If its folder is writable by standard users (such as Downloads or Desktop), existing malware on the PC could replace `argus.exe` beforehand and abuse the user's administrator approval to gain SYSTEM privileges.
 
-### 已损坏的服务
+### Starting and updating the service
 
-状态显示“已损坏”时，服务仍在 Windows 中注册，但服务程序文件、授权记录或服务目录已丢失，例如更新或卸载期间断电、蓝屏。该服务无法启动，Windows 每次启动时都会记录一次服务启动失败。
+When the service is stopped, click **Start service**. When the protocol version is incompatible, click **Update service** to replace the service binary in the protected directory. Until the connection is restored, manual actions and rules run with Argus's own permissions, and service-dependent readings are temporarily unavailable.
 
-卡片写明缺少的项目。Argus 启动后读到该状态时，在右下角提示一次。
+If a command disconnects or times out while executing, refresh the relevant page to verify the outcome before retrying.
 
-可执行的操作如下，均需要管理员授权：
+### Damaged service
 
-- **修复服务**：重新安装服务文件并启动服务。授权记录丢失时，修复先显示与安装相同的授权说明；确认后把服务授权给当前账户，已启用的任务管理器替换先恢复为 Windows 任务管理器。
-- **卸载**：授权记录指向另一个账户时，仅提供此项。
+When the status shows "Damaged", the service is still registered in Windows, but its executable, authorization record, or service directory is missing—for example, due to power loss or a blue screen during an update or uninstallation. The service cannot start, and Windows logs a service startup failure on every boot.
 
-### 卸载服务
+The card lists the missing items. When Argus detects this state at startup, it displays a one-time notice in the bottom-right corner.
 
-单击**卸载**会移除服务，Argus 继续以当前进程权限运行。确认框按任务管理器入口的当前状态说明其去向：入口已替换为 Argus 时，先恢复 Windows 任务管理器，再移除服务；入口由其他程序接管时，保留该程序的配置。
+The available actions both require administrator permission:
 
-卸载后状态显示“正在移除”时，另有程序仍打开着该服务，例如**服务**管理单元。服务文件已删除，Windows 在这些程序关闭后移除服务注册，重新启动 Windows 也会完成移除；期间不能重新安装。
+- **Repair service**: Reinstalls the service files and starts the service. If the authorization record is missing, repair first shows the same authorization notice as installation; upon confirmation, it authorizes the service for the current account and restores any enabled Task Manager replacement to Windows Task Manager first.
+- **Uninstall**: The only option available when the authorization record belongs to another account.
 
-从 Windows **设置 → 应用**卸载 Argus 时，可选择一并卸载或保留服务。免安装程序与服务副本各自独立；删除免安装程序前，可在此处卸载已安装的服务。
+### Uninstalling the service
 
-### 服务注册被删除
+Clicking **Uninstall** removes the service, and Argus continues running with its current process permissions. The confirmation dialog explains what happens to the Task Manager entry point based on its current state: if Argus has replaced Task Manager, Windows Task Manager is restored first before the service is removed; if another program controls the entry point, its configuration is left unchanged.
 
-安全软件或注册表清理工具可能把服务的注册从注册表中删除。此后服务无法启动，Windows 在重新启动前仍保留它的名称。
+If the status shows "Being removed" after uninstallation, another program still has the service open, such as the **Services** console. The service files have already been deleted, and Windows removes the service registration once those programs close or after restarting Windows; the service cannot be reinstalled until removal finishes.
 
-Argus 将这种情况显示为“未安装”，单击**安装并启用**可直接重新安装，无需先重新启动 Windows。安装前建议在安全软件中核对清除记录，并按[信任列表的路径](task-manager.md#信任列表的路径)把 Argus 加入信任列表。
+When uninstalling Argus from Windows **Settings → Apps**, you can choose whether to uninstall or keep the service. The portable executable and the installed service copy are independent; before deleting a portable copy, uninstall any installed service here.
 
-### 服务停止或无法启动
+### Deleted service registration
 
-内核传感器已开启时，特权服务在使用中停止、且不是在本窗口中安装、更新或卸载所致，Argus 在右下角提示一次，单击**查看**打开本卡片。此后 CPU 核心电压等仅由特权服务读取的读数暂停记录，历史页的对应轨道注明原因。
+Security software or registry cleaners may remove the service registration from the registry. After that, the service cannot start, though Windows retains its name until the next restart.
 
-安全软件可能拦截服务程序，此时 Windows 拒绝启动服务。安装、更新、修复或单击**启动服务**遇到这种拒绝时，Argus 在 30 秒内多次重试；仍被拒绝时，卡片提示可能是安全软件拦截，并给出服务目录。将该目录按[信任列表的路径](task-manager.md#信任列表的路径)加入安全软件的信任列表或排除项后，再次单击**启动服务**。
+Argus shows this state as "Not installed". Clicking **Install and enable** reinstalls the service directly without needing a restart first. Before reinstalling, check the security software's quarantine or cleanup log and add Argus to the allowlist according to [Allowlist paths](task-manager.md#allowlist-paths).
 
-### 自身权限与权限标记
+### Service stopped or unable to start
 
-详细信息、启动项修改，以及文件占用查询中的 Restart Manager 部分，仍使用 Argus 本身的权限。句柄查询可使用服务；服务不可用时，以当前账户权限降级查询。受保护的系统进程可能拒绝特权服务的操作。
+When kernel sensors are enabled and the privileged service stops during use—without being installed, updated, or uninstalled from this window—Argus shows a one-time notice in the bottom-right corner; click **View** to open this card. Readings that rely exclusively on the privileged service, such as CPU core voltage, pause recording, and the corresponding history lanes note the reason.
 
-服务已连接时，状态栏右下角的权限标记显示“特权服务”，界面进程本身仍以标准权限运行。服务停止或断开后约半分钟内，标记恢复为“标准权限”。
+Security software may block the service binary, causing Windows to deny starting the service. When installing, updating, repairing, or clicking **Start service** encounters this refusal, Argus retries several times over 30 seconds; if it is still denied, the card notes that security software may be blocking it and shows the service directory. Add that directory to the security software's allowlist or exclusions per [Allowlist paths](task-manager.md#allowlist-paths), then click **Start service** again.
 
-### 每进程网络流量
+### Process permissions and permission badge
 
-Argus 完成首次采样后启动本地网络采集。本地采集不可用时，Argus 在后台向特权服务读取网络流量，通常比本地采样晚一个刷新周期。连续 15 秒没有客户端读取时，服务会关闭事件跟踪（ETW）会话。
+Process details, startup item changes, and the Restart Manager portion of file-lock queries still use Argus's own permissions. Handle queries can use the service; when the service is unavailable, they fall back to the current account's permissions. Protected system processes may reject operations from the privileged service.
 
-Windows 的事件跟踪会话或网络事件订阅名额用尽时，即使特权服务已连接，也可能暂时看不到网络列。其他程序退出后遗留的会话仍会占用名额。重新启动计算机可释放这些名额。
+When the service is connected, the permission badge in the bottom-right status bar shows "Privileged service", while the UI process itself continues running as a standard user. Within about half a minute after the service stops or disconnects, the badge reverts to "Standard user".
 
-名额用尽时，特权服务和以管理员身份运行的 Argus 会自动重试。恢复采集后，Argus 先建立计数基线，避免把积累的字节显示成瞬时峰值。
+### Per-process network traffic
+
+Network traffic is read asynchronously in the background and typically trails local sampling by one refresh interval. When the service disconnects or collection is unavailable, network columns are hidden; upon recovery, Argus establishes a counter baseline first so accumulated bytes do not appear as an artificial spike. After 15 seconds with no client reading, the service closes the ETW session and restarts it on the next read.

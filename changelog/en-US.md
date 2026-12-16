@@ -1,8 +1,6 @@
 # Changelog
 
-[简体中文](zh-CN.md) · [繁體中文](zh-TW.md) · **English** · [Español](es-ES.md) · [Deutsch](de-DE.md) · [日本語](ja-JP.md) · [한국어](ko-KR.md) · [Français](fr-FR.md) · [Русский](ru-RU.md) · [Türkçe](tr-TR.md) · [Português (Brasil)](pt-BR.md) · [עברית](he-IL.md) · [Українська](uk-UA.md) · [العربية](ar-SA.md)
-
-User-visible changes in each Argus release. Versions follow [Semantic Versioning](https://semver.org/). This file is translated from the [Simplified Chinese changelog](zh-CN.md), entry for entry.
+User-visible changes in each Argus release. Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.8.0](https://github.com/Ray-lea/Argus/compare/v0.7.0...v0.8.0) - 2026-12-07
 
@@ -10,7 +8,7 @@ v0.8.0 introduces AI access, disabled by default. When enabled, local AI clients
 
 This release also adds a choice of identities for new tasks, process multiselection and bulk actions, scheduled tasks on Startup, thresholds for readings, reading cards in the monitors, taskbar number formats, custom fonts and a Korean interface. After a rework of data collection and the interface, each sample takes about half as long, and dedicated GPU memory usage while the main window is hidden in the system tray has also roughly halved. Read “Upgrading” first if using the privileged service or upgrading from 0.5.0 or earlier.
 
-The [user guide](https://github.com/Ray-lea/Argus/blob/main/docs/guide/settings/ai-access.md) (in Chinese) explains how to configure AI access and which data clients can query. See the [documentation site](https://argustask.com/docs/) (in Chinese) for details on other features.
+See the [user guide](../docs/guide/README.md) for details on other features.
 
 ### Breaking changes
 
@@ -96,7 +94,7 @@ The [user guide](https://github.com/Ray-lea/Argus/blob/main/docs/guide/settings/
 
 - **Privileged service**: Upgrading the installed edition attempts to update an already installed privileged service. If the portable edition still uses an older service or the installer could not update it, click “Update service” under “Settings → Permissions → Privileged service” and approve elevation. Until the service is updated, readings that depend on it are unavailable, and manual actions and rules run with Argus’s own privileges.
 - **CPU temperature**: Starting with this release, no new CPU temperatures are collected when kernel sensors are off. Previously recorded history remains available. On supported x64 computers, enable “Kernel sensors” under “Settings → Permissions” to continue displaying and recording CPU temperature.
-- **Upgrading from 0.5.0**: History files written by v0.5.0 cannot be viewed. Continuing to record on the day of the upgrade also overwrites that day’s old file. To keep these files, exit Argus and back up the history folder before upgrading. See [Upgrading older versions and preserving data](https://github.com/Ray-lea/Argus/blob/main/docs/guide/settings/updates.md#旧版升级与数据) (in Chinese).
+- **Upgrading from 0.5.0**: History files written by v0.5.0 cannot be viewed. Continuing to record on the day of the upgrade also overwrites that day’s old file. To keep these files, exit Argus and back up the history folder before upgrading.
 - **Upgrading from 0.4.x or earlier**: A global shortcut disabled solely by an empty value is re-enabled with its default combination, Ctrl+Alt+Esc. Disable it again under “Settings → Keyboard shortcuts”. If only “Interface animations” was set, “Window transitions” now follows Windows. Select it again under “Settings → Animations”. If Argus fails to start at Windows logon, turn “Start when signing in to Windows” off and back on under “Settings → Startup and tray”.
 - **Viewing multi-GPU history in an older version**: 0.8.0 can read 0.7.0 history. After reverting to 0.7.0, sample frames or aggregated periods containing the new per-GPU data omit the process list. System readings remain available.
 
@@ -104,7 +102,7 @@ The [user guide](https://github.com/Ray-lea/Argus/blob/main/docs/guide/settings/
 
 Argus v0.7.0 introduces Windows ARM64 installer and portable builds, with the app, the privileged service and Task Manager replacement running natively on ARM64. Processes adds 27 optional columns and two actions, “Create memory dump file” and “Debug”. A new byte units setting arrives, the taskbar monitor supports vertical taskbars, and Argus can send a Windows notification when a new version is available. This release also reduces redrawing while the interface is idle and fixes issues including Ryzen 9000 sensors, the taskbar monitor covering the Start button and a privileged service that could not be reinstalled after its registration was deleted.
 
-This release completely rewrites the documentation site; visit the [documentation site](https://argustask.com/docs/) (in Chinese) for detailed usage of each feature.
+This release completely rewrites the documentation site; see the [documentation](../docs/README.md) for detailed usage of each feature.
 
 ### Breaking changes
 
@@ -287,7 +285,7 @@ v0.5.0 adds process suspend and resume, process groups by user, four process inf
 
 ## [0.4.0](https://github.com/Ray-lea/Argus/compare/v0.3.4...v0.4.0) - 2026-11-06
 
-v0.4.0 migrates the application interface from Tauri, SolidJS and WebView2 to a native Rust + GPUI Kit stack, eliminating browser-engine overhead, rebuilding DirectX rendering and interaction, and optimizing high-refresh-rate animations, live charts, sampling updates and background resource usage. It also adds customizable process columns, disk health and SMART details, expanded Intel integrated graphics readings and new layout options. The [Argus website](https://argustask.com/en/) is now live, along with an official update mirror.
+v0.4.0 migrates the application interface from Tauri, SolidJS and WebView2 to a native Rust + GPUI Kit stack, eliminating browser-engine overhead, rebuilding DirectX rendering and interaction, and optimizing high-refresh-rate animations, live charts, sampling updates and background resource usage. It also adds customizable process columns, disk health and SMART details, expanded Intel integrated graphics readings and new layout options.
 
 ### Features
 
@@ -404,7 +402,7 @@ This release adds Run new task, Windows Explorer restart and copying PC specific
 
 ### Breaking changes
 
-- **History**: After upgrading, the History page starts with new recordings. The old file for the current day is replaced. To keep old recordings, [back up the history folder](https://github.com/Ray-lea/Argus/blob/main/docs/guide/README.md#历史) first.
+- **History**: After upgrading, the History page starts with new recordings. The old file for the current day is replaced. To keep old recordings, [back up the history folder](../docs/guide/README.md#history) first.
 
 ### Upgrading
 
@@ -502,7 +500,7 @@ This release adds disk read and write rates for each process and separate refres
 
 - **Disk read and write**: The method used on Windows 11 24H2 and later has only been verified on build 26300; earlier versions read through the privileged service or administrator rights, which has not been verified on them yet. If both columns always show "—", please report it with the diagnostic log attached; the log records why reading failed.
 - **Code signing**: The program is not code-signed yet, so Windows SmartScreen may warn about an "unknown publisher" the first time it runs.
-- **Other**: For other known issues, see the [known issues](https://github.com/Ray-lea/Argus/blob/main/docs/known-issues.md) page on GitHub (in Chinese).
+- **Other**: For other known issues, see the [known issues](../docs/known-issues.md) page.
 
 ## 0.1.0 - 2026-10-16
 
@@ -529,5 +527,5 @@ The first public release of Argus.
 ### Known issues
 
 - The program is not code-signed yet, so Windows SmartScreen may warn about an "unknown publisher" the first time it runs.
-- The CPU's internal sensors need kernel sensors (the privileged service and the PawnIO driver); for supported processors and motherboards, see [hardware data](https://github.com/Ray-lea/Argus/blob/main/docs/guide/hardware-data.md#消费级硬件兼容范围) (in Chinese).
-- For other known issues, see [known issues](https://github.com/Ray-lea/Argus/blob/main/docs/known-issues.md) (in Chinese).
+- The CPU's internal sensors need kernel sensors (the privileged service and the PawnIO driver); for supported processors and motherboards, see [hardware data](../docs/guide/hardware-data.md#consumer-hardware-compatibility).
+- For other known issues, see [known issues](../docs/known-issues.md).

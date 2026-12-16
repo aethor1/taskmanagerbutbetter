@@ -1,412 +1,350 @@
-# 测试控制
+# Test Controls
 
-本页按类别列出测试实例接受的测试控制，说明各控制的作用、取值与限制，并列出布局检查输出的字段。
+This page lists the test controls accepted by test instances by category, describes their behavior, values, and constraints, and documents the fields returned by layout inspection.
 
-核对曲线的实际呈现路径时，可把布局回执与 `ARGUS_GPUI_CHART_DECISIONS` 的渲染器事件对齐，见[帧跟踪记录](../performance/frame-trace.md#前景与表面回收)。
+When verifying the actual presentation path of charts, layout receipts can be aligned with renderer events from `ARGUS_GPUI_CHART_DECISIONS`; see [Foreground and surface reclamation](../performance/frame-trace.md#foreground-and-surface-reclamation).
 
-步骤的 `control` 向测试实例发送控制，写法见[步骤的键](verification.md#步骤的键)。一个控制是一个 JSON 对象，可同时带多个键；未知的键被忽略，不报错。以下各节按类别列出控制，表格之后是取值与限制。
+The `control` key of a step sends a test control to the test instance; see [Step keys](verification.md#step-keys). A control is a JSON object that may carry multiple keys at once; unknown keys are ignored without error. The sections below list controls by category, followed by their values and constraints.
 
-同一控制中各键的处理顺序由程序固定，与书写顺序无关。检查类的键（`inspectLayout` 等）先于同一控制中的 `data`、`sample`、`page` 和 `theme` 处理，因此核对结果时，把检查放在改动之后的步骤里。顺序即 `src-gpui/src/frontend/test_control.rs` 中 `Desktop::test_control` 依次调用各组键的顺序，各组的实现在 `test_control/` 下按类别分文件。
+Processing order within a single control is fixed by the program regardless of key order in JSON. Inspection keys (`inspectLayout`, etc.) are processed before `data`, `sample`, `page`, and `theme` in the same control, so place inspections in a step after the change being checked. The exact order is the sequence of category handlers called by `Desktop::test_control` in `src-gpui/src/frontend/test_control.rs`, with each category implemented in a separate file under `test_control/`.
 
-标注“仅模拟快照”的控制在实时数据（`--live`）下不生效。模拟快照下只执行以下几类命令：读取设置与应用信息、刷新间隔与暂停、更新状态、主题、语言、硬件加速、渲染 GPU 和两个监控的设置。其余命令不执行，最近一次被跳过的命令及其参数记在 `inspectLayout.skippedRequest`；各页面定时轮询的读取（如进程页的 `desktop_shell`、`list_services`）不记录，以免覆盖测试控制触发的命令。
+Controls marked "fixture only" have no effect under live data (`--live`). Under a mock fixture, only the following command categories execute: reading settings and app info, refresh interval and pause, theme, language, hardware acceleration, rendering GPU, and settings for the two monitors. All other commands are skipped, and the most recently skipped command and its arguments are recorded in `inspectLayout.skippedRequest`; periodic polling reads from pages (such as `desktop_shell` and `list_services` on the Processes page) are not recorded so they do not overwrite commands triggered by test controls.
 
-读取类命令在同一缓存键的前一条完成前会被丢弃。设置命令共用一个缓存键，但不会被丢弃：主题与语言立即执行，两个监控的设置等前一条设置命令完成后依次执行（见[设置命令的先后](../../architecture/host.md#设置命令的先后)）。
+Read commands are dropped if an earlier read with the same cache key is still in flight. Settings commands share a cache key but are never dropped: theme and language run immediately, while settings for the two monitors run sequentially after the preceding settings command finishes (see [settings command ordering](../../architecture/host.md#settings-command-ordering)).
 
-每个控制处理完都会重绘整个窗口，带 `passive` 的除外。合成输入经 `window.defer` 派发，控制同时请求一帧，空闲窗口不会把输入留到下一次采样。
+Every control triggers a full-window redraw when finished, except controls carrying `passive`. Synthetic input is dispatched via `window.defer` while requesting a frame, so an idle window does not hold input until the next sample.
 
-## 页面与外观
+## Pages and appearance
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `page` | 切换页面 |
-| `theme`、`language` | 经设置命令切换主题、界面语言 |
-| `view` | 切换进程页的视图 |
-| `connectionView` | 切换连接页的视图 |
-| `device`、`deviceKind` | 选中性能页的设备并切到性能页 |
-| `cpuMode` | 切换 CPU 概览的视图，或打开 CPU 详情页 |
-| `details`、`detailsWidth` | 打开或关闭详情窗格，设置其宽度 |
-| `dialog`（配 `args`） | 打开该种类的对话框，或直接执行不需确认的动作 |
-| `dismiss` | `true`：关闭最上层的菜单或对话框 |
-| `settingsSection` | 切到设置页并定位到该分组 |
-| `componentsSection` | 切到组件页并定位到该分组（`tray`、`desktop`、`taskbar`、`thresholds`、`planned`），窗口过窄、不显示左侧列表时同样有效 |
-| `reveal` | 把设置页或组件页中已记录的元素（测试锚点）滚到页面中部，受滚动范围限制，不随分组的顺序变化；左侧列表的标记随之跟随；有对话框时滚动其正文 |
-| `locate` | 如通知中的按钮那样打开设置页，并标出该卡片 |
-| `preference` | 经正常的偏好路径设置任意偏好 |
-| `navPosition` 等偏好名 | `preference` 的简写，见下文 |
-| `motion` | 设置曲线模式 |
-| `contentZoom` | 设置窗口内容的缩放比例；仅模拟快照 |
-| `toast` | 显示一条内容为该文字的通知 |
-| `starPrompt` | 显示 Star 提醒卡片，不受每日一次的限制 |
-| `portableNotice` | 显示免安装版的右下角提示，不受仅一次的限制 |
-| `updateNotice` | `true`：按模拟数据中 `updates` 的状态显示新版本提示；仅模拟快照 |
-| `recordHotkey` | `true`：开始录制快捷键 |
+| `page` | Switch the active page |
+| `theme`, `language` | Switch theme or UI language through the settings command |
+| `view` | Switch the Processes page view |
+| `connectionView` | Switch the Connections page view |
+| `device`, `deviceKind` | Select a device on the Performance page and switch to it |
+| `cpuMode` | Switch the CPU overview mode or open the CPU details view |
+| `details`, `detailsWidth` | Open or close the details pane, or set its width |
+| `dialog` (with `args`) | Open a dialog of that kind, or execute an action that needs no confirmation |
+| `dismiss` | `true`: close the topmost menu or dialog |
+| `settingsSection` | Switch to Settings and jump to that section |
+| `componentsSection` | Switch to Components and jump to that section (`tray`, `desktop`, `taskbar`, `thresholds`, `planned`); works even when the window is too narrow to show the left list |
+| `reveal` | Scroll a recorded element (test anchor) in Settings or Components to the middle of the page, clamped by scroll range and independent of section order; the left-list marker follows; when a dialog is open, scrolls the dialog body instead |
+| `locate` | Open Settings and highlight that card, just like a notification button |
+| `preference` | Set any preference through the normal preference path |
+| `navPosition` and other preference names | Shorthand for `preference`; see details below |
+| `motion` | Set the chart animation mode |
+| `contentZoom` | Set the window content zoom factor; fixture only |
+| `toast` | Display a toast notification with that text |
+| `recordHotkey` | `true`: start recording a keyboard shortcut |
 
-各控制的取值：
+Values for each control:
 
-- `page`：`processes`、`performance`、`services`、`startup`、`network`、`history`、`components`、`settings`、`about`。
-- `theme`、`language`：模拟快照下同样执行，只改变测试实例自身的设置。
-- `view`：`apps`、`tree`、`list`。
-- `connectionView`：`apps`（按应用）或 `list`（列表）。
-- `device`：设备标识，为 `cpu`、`memory`、`gpu:<标识>`、`disk:<编号>`、`nic:<标识>` 或 `npu:<标识>`。
-- `deviceKind`：`cpu`、`memory`、`gpu`、`npu`、`disk` 或 `network`，取快照中该类的第一个设备。
-- `cpuMode`：`overall`、`logical` 为 CPU 概览的整体与多核视图，`details` 为 CPU 详情页。
-- `details`：`"auto"` 为自动，`"closed"` 或 `false` 为关闭，其他值为打开。`detailsWidth` 设置其宽度，如同拖动边缘。
-- `dialog`：种类如 `end`、`priority`、`columns`、`visibility`、`shortcuts`、`historyRange`、`onboarding`、`whatsnew`。完整列表见 `frontend/dialogs.rs` 的 `open_dialog`，`args` 为其参数。
-- `reveal`：锚点名称，锚点在绘制后才有。有对话框打开时改为滚动该对话框的正文，使元素位于正文中部；正文放得下时不滚动。历史页自定义范围对话框的锚点：第一条事件 `history-event-first`、日历最右一列可选的最后一天 `history-day-right`、今天 `history-day-today` 与概览开关 `history-picker-overview`。
-- `locate`：`{ "section", "item" }`，`section` 为 `components` 时打开的是组件页。
-- `preference`：`{ "键": 值 }`，设置已保存的偏好，并将 `filter.<页面>`、`dialog.<字段>`、列宽与排序重置、进程观察及规则开关等界面操作键转发给 `FrontendAction`。
-- 偏好的简写：键名即偏好名，有 `navPosition`、`navExpanded`、`coreFilter`、`diskPage`、`historyPage` 和 `uiMotion`。另有 `windowMotion`、`historyRange`、`netUnit`、`fontSize` 和 `uiScale`。
-- `motion`：`balanced`、`pixel`、`off`，其他值为流畅。
-- `contentZoom`：0.5–3，用于复现分数缩放下的布局与滚动。
+- `page`: `processes`, `performance`, `services`, `startup`, `network`, `history`, `components`, `settings`, or `about`.
+- `theme`, `language`: execute under mock fixtures as well, changing only the test instance's own settings.
+- `view`: `apps`, `tree`, or `list`.
+- `connectionView`: `apps` (by app) or `list` (flat list).
+- `device`: device identifier, one of `cpu`, `memory`, `gpu:<id>`, `disk:<index>`, `nic:<id>`, or `npu:<id>`.
+- `deviceKind`: `cpu`, `memory`, `gpu`, `npu`, `disk`, or `network`, selecting the first device of that kind in the snapshot.
+- `cpuMode`: `overall` or `logical` for the CPU overview overall and logical-processor views, or `details` for the CPU details view.
+- `details`: `"auto"` for automatic, `"closed"` or `false` to close, and any other value to open. `detailsWidth` sets its width as if dragging the edge.
+- `dialog`: kinds include `end`, `priority`, `columns`, `visibility`, `shortcuts`, `historyRange`, `onboarding`, and `whatsnew`. See `open_dialog` in `frontend/dialogs.rs` for the full list; `args` supplies its arguments.
+- `reveal`: anchor name; anchors exist only after painting. When a dialog is open, scrolls the dialog body so the element sits in the middle of the body, or does not scroll if the body fits. Anchors in the History custom-range dialog: `history-event-first` (first event), `history-day-right` (last selectable day in the rightmost calendar column), `history-day-today` (today), and `history-picker-overview` (overview toggle).
+- `locate`: `{ "section", "item" }`; when `section` is `components`, opens the Components page.
+- `preference`: `{ "key": value }`, setting a persisted preference and forwarding UI action keys such as `filter.<page>`, `dialog.<field>`, column width/sort resets, process watch, and rule toggles to `FrontendAction`.
+- Preference shorthands: keyed directly by preference name, supporting `navPosition`, `navExpanded`, `coreFilter`, `diskPage`, `historyPage`, and `uiMotion`, as well as `windowMotion`, `historyRange`, `netUnit`, `fontSize`, and `uiScale`.
+- `motion`: `balanced`, `pixel`, `off`, or any other value for smooth.
+- `contentZoom`: 0.5–3, used to reproduce layout and scrolling at fractional scaling.
 
-## 列表与表单
+## Lists and forms
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `query` | 设置搜索框的文字并重建列表 |
-| `sort` | 按该列排序；对同一列再发一次则反向 |
-| `selectRow`、`foldRow`、`rowMenu` | 以行序号选中该行、折叠或展开该行、打开该行的右键菜单 |
-| `headerMenu` | 打开某一列的表头菜单 |
-| `clickHeader` | 单击该列的表头；仅模拟快照 |
-| `columnSearch` | 设置**选择列**对话框的搜索文字；仅模拟快照 |
-| `formValues` | 设置已打开表单中的输入；仅模拟快照 |
+| `query` | Set the search box text and rebuild the list |
+| `sort` | Sort by that column; sending the same column again reverses the order |
+| `selectRow`, `foldRow`, `rowMenu` | Select a row by index, collapse or expand it, or open its context menu |
+| `headerMenu` | Open the header menu for a column |
+| `clickHeader` | Click the header of that column; fixture only |
+| `columnSearch` | Set the search text in the **Select columns** dialog; fixture only |
+| `formValues` | Set inputs in an open form; fixture only |
 
-`selectRow`、`foldRow`、`rowMenu` 的行序号指当前列表中从 0 起的序号。`formValues` 的值为 `{ "输入名": "文字" }`，设置后可通过实际键盘路径保存或取消。
+Row indices for `selectRow`, `foldRow`, and `rowMenu` are 0-based indices in the current list. `formValues` takes `{ "inputName": "text" }`, after which the form can be saved or canceled through the real keyboard path.
 
-## 指针、键盘与触摸
+## Pointer, keyboard, and touch
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `keys` | 经正常派发路径发送按键序列；仅模拟快照 |
-| `hoverAnchor` | 指针移到已记录元素的中心 |
-| `clickAnchor`、`dragAnchor` | 单击元素，或从一个元素拖到另一个元素；仅模拟快照 |
-| `clickSelect` | 单击已记录的下拉选择框；仅模拟快照 |
-| `pointer` | 悬停、按下、按住移动或松开；除悬停外仅模拟快照 |
-| `touch` | 发送原始触摸事件；仅模拟快照 |
-| `mouse` | 在窗口内坐标处发送一次原始鼠标事件 |
-| `wheel` | 在窗口内坐标处滚动若干行；给出 `pages` 时按页滚动，即滚轮设为“一次滚动一个屏幕”时的格数，负值向下 |
-| `menuWheel` | 在可滚动菜单中央派发滚轮事件，仅模拟快照 |
-| `menuClick` | 单击可滚动菜单中的一项，仅模拟快照 |
-| `hoverChart`、`hoverHeader`（配 `hoverAt`） | 指针移到该图表或该列表头内的相对位置 |
-| `pointerOutside` | `true`：指针移出窗口 |
-| `passive` | `true`：只派发同一控制中的输入，不另行重绘整个窗口 |
+| `keys` | Send a key sequence through the normal dispatch path; fixture only |
+| `hoverAnchor` | Move the pointer to the center of a recorded element |
+| `clickAnchor`, `dragAnchor` | Click an element, or drag from one element to another; fixture only |
+| `clickSelect` | Click a recorded dropdown select; fixture only |
+| `pointer` | Hover, press, drag, or release; fixture only except hover |
+| `touch` | Send raw touch events; fixture only |
+| `mouse` | Send a single raw mouse event at window coordinates |
+| `wheel` | Scroll a number of lines at window coordinates; when `pages` is given, scroll by pages (matching "one screen at a time"), with negative values scrolling down |
+| `menuWheel` | Dispatch a wheel event at the center of a scrollable menu; fixture only |
+| `menuClick` | Click an item in a scrollable menu; fixture only |
+| `hoverChart`, `hoverHeader` (with `hoverAt`) | Move the pointer to a relative position inside that chart or column header |
+| `pointerOutside` | `true`: move the pointer outside the window |
+| `passive` | `true`: dispatch only the input in the same control without requesting an extra full-window redraw |
 
-`dragAnchor` 为 `[起点, 终点, 比例]`，从一个元素拖到另一个元素高度的该比例处，比例默认 0.5。`hoverChart`、`hoverHeader` 的 `hoverAt` 为 `[fx, fy]`，默认中心。`wheel` 的值为 `{ "x", "y", "lines" | "pages", "linesX"?, "shift"? }`。`menuWheel` 的值为 `{ "surface": "menu" | "submenu", "lines" }`。`menuClick` 的值为 `{ "surface": "menu" | "submenu", "index" }`。
+`dragAnchor` is `[source, target, fraction]`, dragging from one element to `fraction` of the target element's height (default 0.5). `hoverAt` for `hoverChart` and `hoverHeader` is `[fx, fy]` (default center). `wheel` takes `{ "x", "y", "lines" | "pages", "linesX"?, "shift"? }`. `menuWheel` takes `{ "surface": "menu" | "submenu", "lines" }`. `menuClick` takes `{ "surface": "menu" | "submenu", "index" }`.
 
-`pointer` 的值为 `{ "at"?, "fraction"?, "event", "dx"?, "dy"?, "clicks"?, "modifiers"? }`，各字段如下：
+`pointer` takes `{ "at"?, "fraction"?, "event", "dx"?, "dy"?, "clicks"?, "modifiers"? }`, with fields as follows:
 
-- `event`：悬停、按下、按住移动或松开；`context` 为右键单击，`double` 为左键双击。`hover` 在实时数据下也生效，其余事件仅模拟快照。
-- `clicks`：`down` 带 `"clicks": 2` 时为双击的第二次按下，可接着按住移动；`up` 带 `"clicks": 2` 时为结束双击的松开。分开发送的两次单击可模拟间隔较长的双击。
-- `at`：已记录元素、`header:<列>`、`row:<行序号>`（当前表格中从 0 起的行）、`about-scroll` 或窗口内坐标 `[x, y]`。省略 `at` 时相对于手势起点，元素在拖动中移动也不影响。
-- `fraction`：`[fx, fy]`，指定元素内的相对位置，默认中心。
-- `modifiers`：`ctrl`、`shift` 或 `ctrl-shift`，本步骤的输入期间按住的修饰键，用于进程列表的多选。修饰键在本步骤触发的处理完成后才松开，与真实输入相同；按下与松开分两步发送时，两步都要带上。
+- `event`: hover, press, drag, or release; `context` is right-click and `double` is left double-click. `hover` also works under live data; all other events are fixture only.
+- `clicks`: `down` with `"clicks": 2` is the second press of a double-click and can be followed by a drag; `up` with `"clicks": 2` is the release ending the double-click. Two separate clicks simulate a slower double-click.
+- `at`: a recorded element, `header:<column>`, `row:<index>` (0-based row in the current table), `about-scroll`, or window coordinates `[x, y]`. When omitted, coordinates are relative to the gesture origin, unaffected if the element moves during dragging.
+- `fraction`: `[fx, fy]`, relative position inside the element (default center).
+- `modifiers`: `ctrl`, `shift`, or `ctrl-shift`, held during input for this step (used for multi-selection in the process list). Modifiers are released only after handling for this step completes, matching real input; when press and release are sent in separate steps, include `modifiers` on both.
 
-`touch` 的值为 `{ "id", "at"?, "fraction"?, "event", "dx"?, "dy"? }`，事件经正式手势识别路径。`event` 为 `down`、`move`、`up`、`cancel` 或 `tap`。每次接触使用新的 `id`，同一次接触保持不变；`at` 与 `fraction` 同 `pointer`。长按需在 `down` 后等待至少 500 ms。
+`touch` takes `{ "id", "at"?, "fraction"?, "event", "dx"?, "dy"? }` and passes through the production gesture-recognition path. `event` is `down`, `move`, `up`, `cancel`, or `tap`. Use a fresh `id` per contact and keep it constant throughout that contact; `at` and `fraction` match `pointer`. Long-press requires waiting at least 500 ms after `down`.
 
 > [!WARNING]
-> 不要对会执行真实操作的控件使用 `mouse`：它不受模拟快照的限制，实时数据下同样会按下。
+> Do not use `mouse` on controls that perform real actions: it is not restricted to mock fixtures and will still click under live data.
 
-`mouse` 的值为 `{ "type", "x", "y", "button"? }`。`type` 为 `down`、`up` 或 `drag`（按住移动），其他值为移动；`button` 为 `right` 时用右键。
+`mouse` takes `{ "type", "x", "y", "button"? }`. `type` is `down`, `up`, or `drag` (move while pressed), or any other value for move; `button: "right"` uses the right mouse button.
 
-`passive` 与 `mouse`、`wheel`、`hoverChart`、`hoverHeader` 或 `pointerOutside` 一同发送时生效，帧跟踪由此反映真实输入触发的重绘范围。`hoverAnchor`、`pointer` 和 `touch` 总会请求重绘，不适用 `passive`。
+`passive` takes effect when sent together with `mouse`, `wheel`, `hoverChart`, `hoverHeader`, or `pointerOutside`, allowing frame traces to reflect the redraw region triggered by real input. `hoverAnchor`, `pointer`, and `touch` always request a redraw and do not support `passive`.
 
-## 数据与命令
+## Data and commands
 
-除 `freezeChartGroups` 外，本节的控制均仅模拟快照。
+All controls in this section except `freezeChartGroups` are fixture only.
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `data` | 替换模拟数据中的顶层键 |
-| `sample` | 以当前快照为底生成一次新的采样，并按正常路径接收 |
-| `hold` | 挂起一条命令，界面停在等待它的状态 |
-| `resolve` | 以成功或失败完成被挂起或就地构造的该命令 |
-| `restored` | 向窗口恢复事件的入口注入一次首次显示或恢复 |
-| `chartTime` | 把图表时钟停在该时刻并推进一帧 |
-| `fullPaint` | `true`：下一帧不用渲染缓存，完整重绘 |
-| `freezeChartGroups` | 冻结这些组的图表；空数组解除 |
+| `data` | Replace top-level keys in mock data |
+| `sample` | Generate a new sample based on the current snapshot and ingest it through the normal path |
+| `hold` | Suspend a command so the UI stays in its waiting state |
+| `resolve` | Complete a suspended or on-the-fly command with success or failure |
+| `restored` | Inject a first-show or restore event into the window-restore handler |
+| `chartTime` | Hold the chart clock at that timestamp and advance one frame |
+| `fullPaint` | `true`: bypass the render cache and perform a full redraw on the next frame |
+| `freezeChartGroups` | Freeze charts in the listed groups; pass an empty array to unfreeze |
 
-各控制的取值：
+Values for each control:
 
-- `data`：`{ "键": 值 }`，整项替换，顶层键如 `services`、`info`、`updates`。键是宿主某项回答的名称，见 `src-gpui/src/frontend/answers.rs` 的 `Answer::named`，含 `details:<行键>` 与 `diskDetails.<编号>`。
-- `data` 的值按宿主回答该项所用的类型读取，界面得到的形式与宿主给出的相同，规则在 `src-gpui/src/frontend/fixture.rs`。省略的字段取该类型的默认值，`settings` 省略的项即全新安装时的设置。
-- 宿主不会给出的字段、类型容不下的取值和未知的键都被拒绝，该项保持原值。测试实例输出 `ui-control-refused`：`reason` 为 `field`、`value` 或 `name`，`detail` 是字段路径或读取错误。
-- `info` 须给出 `version`。省略 `build` 时，显示的版本取 `version`；省略 `buildKind` 时，按显示的版本推断。
-- 历史页的 `historyPoints` 与 `historyTable` 除宿主回答的字段外，另给出所问的窗口：`from`、`to`，`historyPoints` 另有分桶起点 `origin`。`historyFrame` 为 `null` 表示该时刻没有记录，`historyRange` 为 `null` 表示尚无任何记录。
-- 历史页针对单个时刻、通道或范围的查询不能由 `data` 给出，会被拒绝：`historyTip`、`historyOverview`、`historyTrends`、`historyAhead.<范围>` 与 `historyCurve.<读数>`。
-- `data` 另接受界面自己的四项状态：`diskReadsHeld`、`skippedRequest`、`historyMoveTo` 与 `historyMoveRecords`。
-- 模拟快照文件的顶层键按 `data` 的规则读取。其中只供脚本使用的键（如 `historySeries`）被忽略，被拒绝的键同样输出 `ui-control-refused`，`control` 为 `fixture`。
-- `sample`：`{ "at"?, "set"? }`。`at` 为相对当前时刻的毫秒数；`set` 以 JSON Pointer 为键改写字段，指不到的路径被忽略。模拟快照中，`appWindow` 为 `true` 的进程另可设 `windowState`（`normal`、`minimized` 或 `maximized`，省略时为 `normal`），用于核对进程右键菜单的**窗口**子菜单。
-- `hold`：`{ "command", "cache"?, "args"? }`。`cache` 是回答保存所用的名称，取值同 `data` 的键；`resolve` 的 `cache` 相同。
-- `resolve`：`{ "command", "ok", "value", "args"?, "cache"? }`，经正常的完成路径更新界面。成功时，`value` 按该命令的回复类型解码，省略的字段取类型的默认值；无返回值的命令只接受 `null`。
-- `hold` 能挂起的命令限于步骤文件用到的那些，见 `src-gpui/src/app_command.rs` 的 `AppCommand::from_test_control`。没有同名命令等待时，`resolve` 就地构造的命令同样限于这些；界面自己发出、正在等待的命令都可由 `resolve` 完成。
-- 需要挂起或构造其他命令时，在该函数中加入它，单元测试核对步骤文件里的每条命令都能构造。命令不在其中时，测试实例输出 `ui-control-refused` 并忽略该键。
-- `restored`：`{ "from", "firstShow", "awayMs" }`，用于核对页面策略。
-- `chartTime`：数值，输出 `ui-chart-step`。
-- `freezeChartGroups`：组为 `vitals`、`details`、`other`。
+- `data`: `{ "key": value }`, replacing each entry wholesale; top-level keys include `services` and `info`. Keys are the names of host answers in `Answer::named` (`src-gpui/src/frontend/answers.rs`), including `details:<row-key>` and `diskDetails.<index>`.
+- Values in `data` are decoded using the same types the host returns, so the UI receives the exact same structure as from the host; rules live in `src-gpui/src/frontend/fixture.rs`. Omitted fields take their type defaults, and omitted keys in `settings` match a fresh installation.
+- Fields the host never returns, out-of-range values, and unknown keys are rejected, leaving the entry unchanged. The test instance emits `ui-control-refused` with `reason` set to `field`, `value`, or `name`, and `detail` carrying the field path or parse error.
+- `info` must provide `version`. When `build` is omitted, the displayed version uses `version`; when `buildKind` is omitted, it is inferred from the displayed version.
+- On the History page, `historyPoints` and `historyTable` include the queried window (`from`, `to`) in addition to the host answer fields, and `historyPoints` also includes the bucket origin `origin`. `historyFrame` set to `null` means no record exists at that timestamp; `historyRange` set to `null` means no history exists yet.
+- Queries targeting a single timestamp, channel, or range on the History page cannot be provided via `data` and are rejected: `historyTip`, `historyOverview`, `historyTrends`, `historyAhead.<range>`, and `historyCurve.<metric>`.
+- `data` also accepts four UI-internal states: `diskReadsHeld`, `skippedRequest`, `historyMoveTo`, and `historyMoveRecords`.
+- Top-level keys in mock fixture files follow the same rules as `data`. Script-only keys (such as `historySeries`) are ignored; rejected keys also emit `ui-control-refused` with `control` set to `fixture`.
+- `sample`: `{ "at"?, "set"? }`. `at` is milliseconds relative to the current time; `set` patches fields keyed by JSON Pointer, ignoring unresolved paths. In mock fixtures, processes with `appWindow: true` may also set `windowState` (`normal`, `minimized`, or `maximized`; defaults to `normal`) to test the **Window** submenu in the process context menu.
+- `hold`: `{ "command", "cache"?, "args"? }`. `cache` is the answer storage key, using the same names as `data`; `resolve` uses the same `cache`.
+- `resolve`: `{ "command", "ok", "value", "args"?, "cache"? }`, updating the UI through the normal completion path. On success, `value` is decoded as that command's reply type with omitted fields taking type defaults; commands without a return value accept only `null`.
+- Commands that `hold` can suspend are limited to those used by step files, listed in `AppCommand::from_test_control` (`src-gpui/src/app_command.rs`). When no matching command is pending, commands constructed on the fly by `resolve` are subject to the same list; any pending command issued by the UI itself can be completed by `resolve`.
+- To suspend or construct another command, add it to that function; unit tests verify that every command referenced in step files can be constructed. If a command is not listed, the test instance emits `ui-control-refused` and ignores the key.
+- `restored`: `{ "from", "firstShow", "awayMs" }`, used to verify page retention policies.
+- `chartTime`: numeric timestamp; emits `ui-chart-step`.
+- `freezeChartGroups`: group names are `vitals`, `details`, and `other`.
 
-`sample` 首次发送后，曲线开始随时间滚动。控制只含 `sample` 时，只重绘随采样变化的区域，与真实采样相同。
+Once the first `sample` is sent, charts begin scrolling with time. When a control contains only `sample`, only the regions affected by sampling redraw, matching live sampling.
 
-`chartTime` 与 `fullPaint` 所在控制中的其余键不再处理。
+When `chartTime` or `fullPaint` is present, all other keys in the same control are ignored.
 
-## 托盘
+## System tray
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `trayFlyout` | 在假定的托盘位置打开悬停卡片或快捷面板，或关闭两者 |
-| `trayHover` | 如同 Shell 报告指针停留在托盘图标上或离开 |
-| `trayPress` | `true`：记下右键在托盘图标上按下的时刻 |
-| `testTrayUpdate` | `true`：触发一次托盘更新 |
+| `trayFlyout` | Open the hover card or quick panel at the synthetic tray position, or close both |
+| `trayHover` | Simulate the shell reporting that the pointer rested on or left the tray icon |
+| `trayPress` | `true`: record the timestamp of a right-button press on the tray icon |
+| `testTrayUpdate` | `true`: trigger a tray update |
 
-各控制的取值与限制：
+Values and constraints:
 
-- `trayFlyout`：值为 `card` 或 `panel` 时，在主显示器任务栏右侧的假定托盘位置打开悬停卡片或快捷面板，不取得前台。值为 `warm` 时，提前创建并预排弹出窗口，与托盘图标收到指针移动时相同；其他值关闭两者。
-- `trayHover`：`rest` 或 `leave`，经宿主的同一计时打开或取消悬停卡片，位置为假定的托盘位置。
-- `trayPress`：与同一步中随后的 `trayFlyout: "panel"` 组成一次右键单击。面板在按下时打开（或因按下而关闭）则关闭，否则打开。
-- `testTrayUpdate`：仅在设置了 `ARGUS_TEST_TRAY_DELAY_MS` 的测试实例中生效。
+- `trayFlyout`: `card` or `panel` opens the hover card or quick panel at a synthetic tray position on the right side of the primary monitor's taskbar without taking foreground focus. `warm` pre-creates and lays out the flyout window just as when the tray icon receives pointer movement; any other value closes both.
+- `trayHover`: `rest` or `leave`, opening or canceling the hover card at the synthetic tray position through the same host timer.
+- `trayPress`: paired with a subsequent `trayFlyout: "panel"` in the same step to form a right-click. If the panel was open at press time (or closed by the press), it closes; otherwise it opens.
+- `testTrayUpdate`: active only in test instances started with `ARGUS_TEST_TRAY_DELAY_MS`.
 
-测试实例输出 `tray-flyout` 事件，其中 `frames` 为淡入期间绘制的帧数。`phase` 的取值：
+The test instance emits `tray-flyout` events, where `frames` is the number of frames drawn during fade-in. Values of `phase`:
 
-- `made`：`ms` 是创建窗口的耗时。
-- `primed`：预排完成。
-- `visible`、`shown`：`ms` 分别为从请求到开始淡入、到淡入结束的毫秒数。
+- `made`: `ms` is the time spent creating the window.
+- `primed`: pre-layout completed.
+- `visible`, `shown`: `ms` is the elapsed time in milliseconds from the request to fade-in start and fade-in completion, respectively.
 
-## 监控与窗口
+## Monitors and windows
 
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `desktopMonitor`、`taskbarMonitor` | 修改桌面监控、任务栏监控的设置 |
-| `thresholds` | 修改读数的阈值 |
-| `desktopMonitorMenu` | 如同在桌面监控的右键菜单中选择该项 |
-| `desktopCard` | 打开或关闭桌面监控某组读数的读数卡片 |
-| `taskbarPanel` | 打开、关闭或操作任务栏监控的面板 |
-| `taskbarPanelDrag` | 在任务栏监控的面板中拖动一项；仅模拟快照 |
-| `taskbarAdjust` | 操作调整位置时的浮动条，或在任务栏上拖动监控 |
-| `taskbarDisplays` | 以测试自己的显示器代替系统的显示器 |
-| `taskbarEdge` | 把替身任务栏放到主显示器的某一边 |
-| `taskbarLength` | 改变替身任务栏的长度 |
-| `taskbarWork` | 改变任务栏监控的卡片与面板所用工作区的高度 |
-| `taskbarCard` | 打开或关闭任务栏监控的读数卡片或列出未显示读数的卡片 |
-| `taskbarCardWheel` | 如同在列出未显示读数的卡片的列表上滚动鼠标滚轮 |
-| `taskbarCardMenu` | 打开或关闭读数卡片中某一应用的菜单 |
-| `taskbarHover` | 如同指针移到任务栏监控的某项读数或“+N”上，或离开监控 |
-| `nativeResize` | 同步调整主窗口的原生客户区；仅模拟快照 |
-| `restoreWindow` | 写入窗口位置并经正式的恢复路径应用；仅模拟快照 |
-| `pickWindow` | 驱动页面栏的窗口拾取状态或注入一次拾取结果；仅模拟快照 |
+| `desktopMonitor`, `taskbarMonitor` | Modify desktop monitor or taskbar monitor settings |
+| `thresholds` | Modify metric thresholds |
+| `desktopMonitorMenu` | Simulate choosing an item from the desktop monitor context menu |
+| `desktopCard` | Open or close the reading card for a metric group on the desktop monitor |
+| `taskbarPanel` | Open, close, or interact with the taskbar monitor panel |
+| `taskbarPanelDrag` | Drag an item in the taskbar monitor panel; fixture only |
+| `taskbarDisplays` | Replace system displays with synthetic test displays |
+| `taskbarEdge` | Place the stand-in taskbar along an edge of the primary display |
+| `taskbarLength` | Change the length of the stand-in taskbar |
+| `taskbarWork` | Change the work-area height used by taskbar monitor cards |
+| `taskbarCard` | Open or close a taskbar monitor reading card or the overflow card listing hidden metrics |
+| `taskbarCardWheel` | Simulate scrolling the mouse wheel over the list in the overflow card |
+| `taskbarCardMenu` | Open or close the menu for an app inside a reading card |
+| `taskbarHover` | Simulate moving the pointer onto a taskbar monitor metric or "+N", or leaving the monitor |
+| `nativeResize` | Synchronously resize the main window's native client area; fixture only |
+| `restoreWindow` | Write a window placement and apply it through the production restore path; fixture only |
+| `pickWindow` | Drive the page bar's window-picker state or inject a pick result; fixture only |
 
-各控制的取值与限制：
+Values and constraints:
 
-- `desktopMonitor`、`taskbarMonitor`：经组件页使用的 `set_desktop_monitor`、`set_taskbar_monitor` 修改设置。值如 `{ "enabled": true }`、`{ "metrics": ["cpu", "network"] }`、`{ "opacity": 70 }`。模拟快照下同样执行，只改变测试实例自身的设置与窗口。
-- `taskbarMonitor` 的 `format` 整体替换任务栏监控的数值格式，未写的项取默认值，如 `{ "format": { "brief": true, "average": 3 } }`。
-- `taskbarMonitor` 的 `names` 整体替换各读数在任务栏上的名称，按读数的保存写法为键，如 `{ "names": { "cpuTemperature": "核心" } }`。名称与在名称框中输入时同样整理：去掉首尾空白，最多 12 个字符；空名称与无法识别的读数被舍去。
-- `taskbarMonitor` 的 `trayOffset`、`startOffset` 分别设定托盘旁与任务栏左侧的偏移，100% 缩放下的像素，最大 4000，如 `{ "trayOffset": 120 }`。
-- `thresholds`：如同在组件页的阈值表中修改，经 `set_thresholds` 保存，表中的输入框随之显示新值。值如 `{ "limits": { "cpu": { "high": 30, "critical": 60, "hold": 3 } } }`；某项读数的值为 `null` 时恢复其默认值，`{ "reset": true }` 恢复全部默认值。`hold` 只能取 0、3、5 或 10，读数名称或取值无效时测试实例中止。模拟快照下同样执行。
-- `desktopMonitorMenu`：`topmost`、`locked`、`hide` 或 `look:list`、`look:curves`、`look:gauges`、`look:strip`。
-- `desktopCard`：组的第一项读数的保存写法（如 `cpu`、`memory`），如同指针停在桌面监控的该组上，在小窗口旁打开其设备的读数卡片。其余与 `taskbarCard` 相同：不取得前台，已有监控的卡片时就地换为新的，没有卡片的组使卡片关闭。`false` 如同在小窗口上按下鼠标按键，关闭卡片。监控未显示该组时测试实例中止。
-- `taskbarPanelDrag`：`[[列表, 部分, 项], [列表, 部分, 项], 比例]`。从第一项的中心按下，分八步移到第二项高度的该比例处后松开；面板须已打开。
-- `taskbarDisplays`：`[{ "key", "name", "primary", "rect" }, …]`。组件页与面板列出这些显示器，任务栏监控为每台显示器建一条替身任务栏；空数组恢复系统的显示器。显示器改变时，主显示器的替身任务栏保留并改属新的主显示器，其余重建。
-- `taskbarEdge`：`bottom`（默认）、`top`、`left` 或 `right`，任务栏监控随之附着；其他值使测试实例中止。左右两侧为垂直任务栏，托盘在底部，隐藏的 `Start` 窗口在中部偏上（按钮居中时从那里开始）。
-- `taskbarLength`：替身任务栏沿所在边的长度，逻辑像素，取 200–4000；`null` 恢复原长，即显示器的长度，水平时最长 1280，垂直时最长 900。替身任务栏过短时，任务栏监控只显示放得下的读数。
-- `taskbarCard`：如同指针停在任务栏监控上，打开卡片而不取得前台；另有浮层显示时不打开，已有任务栏监控的卡片时就地换为新的。`false` 关闭卡片。测试实例不接收系统的指针，真实的停留不会打开卡片。
-  - 读数的保存写法（如 `cpu`、`network`）：在该读数所在的块（相邻、同一设备的读数）上方打开其设备的读数卡片。读数未显示时对齐整个监控，没有卡片的读数（电池、正常运行时间）使卡片关闭。卡片已打开且换到别处时，按真实的指针一样滑到新位置。
-  - `true`：在“+N”上方打开列出未显示读数的卡片，没有未显示的读数时不打开。
-- `taskbarWork`：`taskbarCard` 打开的卡片与 `taskbarPanel` 打开的面板所在工作区的高度，逻辑像素，取 200–4000；保留工作区靠任务栏的一边（任务栏在顶部时为上边，其余为下边），不超过显示器的工作区。卡片能放下多少读数、面板是否需要滚动由此与运行测试的显示器无关。`null` 恢复显示器的工作区。
-- `taskbarCardWheel`：行数，如同指针在列出未显示读数的卡片的列表中部转动鼠标滚轮，负数向下；该卡片未显示时测试实例中止。
-- `taskbarCardMenu`：读数卡片中应用的序号（从 0 起），如同单击该行的“⋯”，打开其菜单；`null` 关闭菜单。
-- `taskbarHover`：读数的保存写法（如 `cpu`）或 `true`（“+N”），如同指针移到该处：有卡片的读数连同所在的块与“+N”点亮，电池与正常运行时间不点亮。`false` 如同指针离开监控。只改变监控的画面，不打开卡片（卡片用 `taskbarCard`）；监控隐藏后重新显示时恢复为未点亮。
-- `nativeResize`：`[宽, 高]`，逻辑像素，各 64–8192。
-- `restoreWindow`：`{ "rect": [左, 上, 右, 下], "maximized" }`，主窗口须仍处于隐藏。
-- `pickWindow`：`start`（或 `true`）、`cancel`（或 `false`）、`clicked`，或 `{ "pid", "createTime"? }`。模拟快照不启用原生鼠标捕获与窗口置底，由此核对准星按钮状态、单击提示及跨页定位行为。
+- `desktopMonitor`, `taskbarMonitor`: modify settings via `set_desktop_monitor` and `set_taskbar_monitor` used by the Components page, such as `{ "enabled": true }`, `{ "metrics": ["cpu", "network"] }`, or `{ "opacity": 70 }`. Active under mock fixtures as well, affecting only the test instance's own settings and windows.
+- `format` on `taskbarMonitor` replaces the taskbar monitor's number format as a whole, with omitted fields taking defaults, such as `{ "format": { "brief": true, "average": 3 } }`.
+- `names` on `taskbarMonitor` replaces custom taskbar metric names as a whole, keyed by persisted metric name, such as `{ "names": { "cpuTemperature": "Core" } }`. Names are normalized the same way as in the name input box: leading and trailing whitespace trimmed, maximum 12 characters; empty names and unrecognized metrics are discarded.
+- `thresholds`: saves via `set_thresholds` just like editing the threshold table on the Components page, updating the table inputs accordingly. Example: `{ "limits": { "cpu": { "high": 30, "critical": 60, "hold": 3 } } }`; setting a metric to `null` restores its default, and `{ "reset": true }` restores all defaults. `hold` must be 0, 3, 5, or 10; invalid metric names or values abort the test instance. Active under mock fixtures as well.
+- `desktopMonitorMenu`: `topmost`, `locked`, `hide`, or `look:list`, `look:curves`, `look:gauges`, `look:strip`.
+- `desktopCard`: persisted name of the group's first metric (such as `cpu` or `memory`), opening that device's reading card beside the desktop monitor as if hovering over the group. Other behavior matches `taskbarCard`: does not take foreground focus, replaces an existing monitor card in place, and closes the card for groups without one. `false` closes the card as if clicking on the mini-window. Aborts the test instance if the monitor is not displaying that group.
+- `taskbarPanelDrag`: `[[list, part, item], [list, part, item], fraction]`. Presses at the center of the first item, moves in eight steps to `fraction` of the second item's height, and releases; the panel must already be open.
+- `taskbarDisplays`: `[{ "key", "name", "primary", "rect" }, …]`. The Components page and panel list these displays, and the taskbar monitor creates a stand-in taskbar for each display; an empty array restores system displays. When displays change, the primary display's stand-in taskbar is kept and reassigned to the new primary display, while others are recreated.
+- `taskbarEdge`: `bottom` (default), `top`, `left`, or `right`, attaching the taskbar monitor accordingly; any other value aborts the test instance. Left and right edges create vertical taskbars with the tray at the bottom and a hidden `Start` window slightly above center (where centered buttons begin).
+- `taskbarLength`: length of the stand-in taskbar along its edge in logical pixels, from 200 to 4000; `null` restores the default length (display length, capped at 1280 horizontally and 900 vertically). When the stand-in taskbar is too short, the taskbar monitor shows only the metrics that fit.
+- `taskbarCard`: opens a card without taking foreground focus as if hovering over the taskbar monitor; does not open if another flyout is visible, and replaces an existing taskbar monitor card in place. `false` closes the card. Because test instances ignore system pointers, real hovering never opens cards.
+  - Persisted metric name (such as `cpu` or `network`): opens that device's reading card above the block (adjacent metrics of the same device) containing the metric. Aligns to the whole monitor if the metric is not shown, and closes the card for metrics without cards (battery, uptime). When a card is already open and moves elsewhere, it glides to the new position just like real pointer movement.
+  - `true`: opens the overflow card listing hidden metrics above "+N"; does nothing if no metrics are hidden.
+- `taskbarWork`: height of the work area used for cards opened by `taskbarCard`, in logical pixels from 200 to 4000; preserves the edge adjacent to the taskbar (top edge for a top taskbar, bottom edge otherwise) without exceeding the display's work area. This makes the number of metrics that fit in a card independent of the test machine's monitor. `null` restores the display's work area.
+- `taskbarCardWheel`: number of lines, simulating scrolling the mouse wheel in the middle of the overflow card's list (negative scrolls down); aborts the test instance if that card is not visible.
+- `taskbarCardMenu`: 0-based index of an app in the reading card, simulating clicking "⋯" on that row to open its menu; `null` closes the menu.
+- `taskbarHover`: persisted metric name (such as `cpu`) or `true` ("+N"), simulating moving the pointer there: metrics with cards highlight along with their block and "+N", while battery and uptime do not highlight. `false` simulates leaving the monitor. Changes only the monitor's appearance without opening cards (use `taskbarCard` for cards); resets to unhighlighted when the monitor hides and reappears.
+- `nativeResize`: `[width, height]` in logical pixels, each from 64 to 8192.
+- `restoreWindow`: `{ "rect": [left, top, right, bottom], "maximized" }`; the main window must still be hidden.
+- `pickWindow`: `start` (or `true`), `cancel` (or `false`), `clicked`, or `{ "pid", "createTime"? }`. Mock fixtures do not enable native mouse capture or window lowering, allowing tests to verify crosshair button state, click prompts, and cross-page navigation.
 
-### 任务栏监控的面板
+In `taskbarPanelDrag`, a category name is written `["kinds", "name", <category>]`, a full category row is `["kinds", "", <category>]`, and a metric is `["chips/<category>", <device-tab-index>, <metric>]`.
 
-`taskbarPanelDrag` 中，类别名称写作 `["kinds", "name", <类别>]`，类别整行写作 `["kinds", "", <类别>]`，读数写作 `["chips/<类别>", <设备标签序号>, <读数>]`。
+Values for `taskbarPanel`:
 
-`taskbarPanel` 的取值：
+- `open`: open the taskbar monitor panel above the stand-in taskbar's monitor without taking foreground focus; `close` closes the panel.
+- `style:<style>`, `reading:<metric>`, `settings`, or `hide`: simulate clicking the corresponding control in the panel.
+- `kinds:<category>,…`, `metrics:<metric>,…`: simulate dragging categories or metrics within a category into that order in the panel.
+- `display:<display>`: simulate selecting that display in the panel, or empty for the primary display.
 
-- `open`：在替身任务栏的任务栏监控上方打开其面板，不取得前台；`close` 关闭面板。
-- `style:<样式>`、`reading:<读数>`、`settings`、`adjust` 或 `hide`：如同在面板中单击对应的控件。`adjust` 使监控进入调整位置的状态，浮动条在监控报告位置后取代面板。
-- `kinds:<类别>,…`、`metrics:<读数>,…`：如同在面板中把类别或一个类别的读数拖成该顺序。
-- `display:<显示器>`：如同在面板中选择该显示器，为空时为主显示器。
+Sending `open` when the taskbar monitor is hidden, or naming a control absent from the panel, aborts the test instance.
 
-任务栏监控未显示时发送 `open`，或发送面板中不存在的控件，测试实例会中止。
+## Inspection and diagnostics
 
-### 调整位置
+Each inspection control takes a label string, and the reply event carries the same label. When a step's `inspect` is `layout`, `columns`, `menu`, or `vitals`, it sends the corresponding control from the first four rows and waits for its event.
 
-`taskbarAdjust` 的取值（浮动条须已显示，否则测试实例中止）：
-
-- `reset`、`cancel`、`done`：如同单击浮动条的**恢复默认**、**取消**、**完成**。
-- `{ "by": 像素 }`：如同按方向键，100% 缩放下的像素，正数使偏移增大。
-- `{ "drag": 像素 }`：如同在任务栏上按住监控拖动这段距离，100% 缩放下的像素，正数向右（垂直任务栏上向下），同样吸附。测试实例不接收系统的指针，真实的拖动须手动检查。
-
-## 检查与诊断
-
-检查类控制的值是一个标签，回答的事件带同一标签。步骤的 `inspect` 为 `layout`、`columns`、`menu`、`vitals` 时，分别发送前四项并等待其事件。
-
-| 控制 | 作用 |
+| Control | Purpose |
 | --- | --- |
-| `inspectLayout` | 输出 `ui-layout` 及相关的诊断事件 |
-| `inspectColumns` | 输出 `ui-process-columns`：当前页的列、滚动位置、排序与分组 |
-| `inspectMenu` | 输出菜单的状态与各项 |
-| `inspectVitals` | 输出 `ui-vitals`：概况带中各读数的边界 |
-| `inspectText` | 输出 `ui-text`：各窗口中排不下、被裁切或被截断的文字 |
-| `inspectProcessSampling`（配 `pids`） | 输出 `process-sampling`：采样序号、名单与计数的补齐状态，`pids` 中各进程的明细 |
-| `dumpRows` | 输出 `rows`：当前页各行的键、标题、层级、成员数与读数 |
-| `scrollTrace` | 在一段时间内逐帧输出各滚动条的 `scroll` 事件 |
-| `delayProcessQuery` | 延迟下一次进程计数的回复；仅开发构建 |
-| `settle`（配 `within`） | 实例空闲后输出 `ui-settled` |
-| `exit` | `true`：退出实例 |
+| `inspectLayout` | Emit `ui-layout` and related diagnostic events |
+| `inspectColumns` | Emit `ui-process-columns`: columns, scroll position, sort, and grouping on the current page |
+| `inspectMenu` | Emit menu state and items |
+| `inspectVitals` | Emit `ui-vitals`: bounds of each reading in the overview band |
+| `inspectProcessSampling` (with `pids`) | Emit `process-sampling`: sample sequence, list/counter completion state, and per-PID details for `pids` |
+| `dumpRows` | Emit `rows`: key, title, depth, member count, and readings of each row on the current page |
+| `scrollTrace` | Emit per-frame `scroll` events for every scrollbar over a time window |
+| `delayProcessQuery` | Delay the next process-counter reply; debug builds only |
+| `settle` (with `within`) | Emit `ui-settled` once the instance becomes idle |
+| `exit` | `true`: exit the instance |
 
-各控制的补充说明：
+Additional details:
 
-- `inspectLayout`：输出 `ui-conditions`、`ui-retained-frames`、`ui-work`、`ui-chart-work` 和 `ui-memory`。窗口信息另有 `ui-caption`、`ui-frame-duration` 和 `ui-render-counts`。有图表层时，另有 `ui-chart-states`。`ui-layout` 的字段见[布局检查的字段](#布局检查的字段)。
-- `inspectColumns`：列的信息包括宽度、可否拖动与移动、所需宽度与边界。
-- `inspectMenu`：输出菜单是否打开、是否持有键盘、当前项、展开的子菜单和各项状态。`items` 记录文字，分隔线为空字符串。`menuScroll` 和 `submenuScroll` 输出视口边界、`withinViewport`、偏移和最大偏移。`hovered` 输出当前悬停项。`submenuItems` 输出子菜单状态。
-- `inspectVitals`：读数指名称以 `vital-` 开头的已记录元素。
-- `inspectText`：检查各可见窗口已排版的文字，仅回答判定为问题的条目，字段见[文字检查的字段](#文字检查的字段)。
-- `dumpRows`：用于核对标题与排序。
-- `scrollTrace`：值为毫秒数。这段时间内每个滚动条在每一帧输出 `scroll` 事件（偏移、范围与滑块位置），同时记录 `wheel` 的派发时刻。
-- `delayProcessQuery`：毫秒数，最长 30 秒。
-- `settle`：空闲指没有等待回复的命令，各窗口都没有待绘制或待呈现的帧（`Window::has_frame_demand`），连续三次检查如此。`ui-settled` 带 `settled` 与 `ms`；超过 `within` 毫秒（默认 5000）仍不空闲时，以 `settled: false` 回答。定时器不计在内。
+- `inspectLayout`: also emits `ui-conditions`, `ui-retained-frames`, `ui-work`, `ui-chart-work`, and `ui-memory`. Window details also include `ui-caption`, `ui-frame-duration`, and `ui-render-counts`. When chart layers are present, `ui-chart-states` is emitted as well. See [Layout inspection fields](#layout-inspection-fields) for `ui-layout` fields.
+- `inspectColumns`: includes width, resizability, reorderability, required width, and bounds for each column.
+- `inspectMenu`: reports whether the menu is open, holds keyboard focus, the active item, open submenu, and item states. `items` records text, with empty strings for separators. `menuScroll` and `submenuScroll` report viewport bounds, `withinViewport`, offset, and max offset. `hovered` reports the currently hovered item. `submenuItems` reports submenu state.
+- `inspectVitals`: readings are recorded elements whose names start with `vital-`.
+- `dumpRows`: used to verify titles and sort order.
+- `scrollTrace`: duration in milliseconds. During this period each scrollbar emits a `scroll` event every frame (offset, range, and thumb position) while also recording when `wheel` events are dispatched.
+- `delayProcessQuery`: delay in milliseconds, up to 30 seconds.
+- `settle`: idle means no commands awaiting replies and no windows with pending draw or presentation demand (`Window::has_frame_demand`) across three consecutive checks. `ui-settled` carries `settled` and `ms`; if still busy after `within` milliseconds (default 5000), it replies with `settled: false`. Timers are not counted.
 
-### 文字检查的字段
+`ui-memory` reads entry counts and buffer capacities from existing caches; byte fields end with `Bytes`:
 
-`ui-text` 带同名的 `label`、`windows` 数组与 `missing`。各可见窗口重新绘制一帧并记录其中的文字，3 秒内未画完这一帧的窗口不在 `windows` 中，只计入 `missing`。每个窗口项包含是否为主窗口 `main`、窗口标题 `title`、缩放系数 `scale`（逻辑像素乘以 `scale` 为设备像素）、逻辑像素视口尺寸 `size`（`[宽, 高]`）、本窗口检查过的文字段数 `texts`，以及问题列表 `findings`。
-
-文字由 GPUI 的文字元素与 Argus 自绘文字的元素（表格单元格、`plain` 文字）各自报告。`key` 按当前语言的文案匹配：先找完全相同的文案，再找能套上的模板（占位符以外的字面部分依次出现）。字面部分少于两个字母的模板（如只含引号或分隔符）不参与匹配。隐藏（`invisible`）或完全透明的元素中的文字、以及只露出行距空白的文字不检查；超出滚动容器在其滚动方向上的边缘不算裁切，有意只显示一部分的方框（跟随滚动的悬浮标题、截短的预览）同样处理。
-
-`findings` 中每一项的字段如下：
-
-| 字段 | 内容 |
+| Field | Scope |
 | --- | --- |
-| `kind` | 问题类型：`overflow`（超出自身布局框且未截断）、`clipped`（被非滚动容器或窗口边缘裁切）或 `truncated`（截断为省略号） |
-| `text` | 完整原文 |
-| `shown` | 截断后实际显示的文字（含省略号），仅 `truncated` 提供 |
-| `key` | 原文对应界面文案时为文案键，动态数据为 `null` |
-| `filled` | 原文是填入了数据的文案模板时为 `true`，其长度随数据而变 |
-| `role` | 表格单元格中的文字为 `cell`，其余为 `null` |
-| `bounds` | 元素的布局框 `[x, y, 宽, 高]`，逻辑像素，窗口客户区坐标 |
-| `ink` | 文字实际绘制的范围 `[x, y, 宽, 高]`，逻辑像素：各行的宽度，高度取字体的上伸与下伸部分（不含行距，行高更小时取行高） |
-| `clip` | `clipped` 时为生效的裁切区域 `[x, y, 宽, 高]`，其余为 `null` |
-| `edges` | 越界或被裁切的边，取自 `left`、`right`、`top`、`bottom` |
+| `icons` | Source PNG bytes held by the UI, built GPUI encoded copies, and already-decoded frame pixels. Each category deduplicates shared objects; inspecting does not trigger decoding |
+| `metadata` | Collector file-metadata cache entries, pending entries, and source PNG bytes. The UI typically shares raw PNGs with this cache, so the two source-byte totals overlap |
+| `tables` | Two-generation layout key counts and capacities for mounted tables, text-run and glyph-array capacities deduplicated by layout object, plus cell and name slot capacities |
+| `timeline` | Metric, process, and group series counts and sample counts. `sampleCapacityBytes` sums element capacities across sample queues and the shared timeline |
+| `recentHistory` | Recent 10-minute samples published by the active recorder, retained time span, frame count, and gap count. `valueCapacityBytes` counts the capacities of sample-value arrays. `null` when no active recorder exists for the current directory |
+| `snapshots` | After deduplicating the UI snapshot and latest collector snapshot, counts process-row vector capacity separately from other directly read vectors (system CPU cores, process GPU engines, sessions, leak annotations, and hardware devices) |
 
-### 内存检查的字段
+Capacities represent container storage capacity for elements. Windows private commit and working set remain authoritative from the window probe's process counters.
 
-`ui-memory` 按现有缓存读取条目数和缓冲区容量，字节字段以 `Bytes` 结尾。字段口径如下：
+## Layout inspection fields
 
-| 字段 | 计量范围 |
-| --- | --- |
-| `icons` | 界面持有的 PNG 源字节、已建立的 GPUI 编码副本、已经解码完成的帧像素。各类按共享对象去重，检查本身不会触发解码 |
-| `metadata` | 采集层文件元数据的缓存条目、待处理条目与源 PNG 字节。界面通常与此处共享原始 PNG，两组源字节有重叠 |
-| `tables` | 已挂载表格的两代排版键数量和容量、按排版对象去重的文本段与字形数组容量，以及单元格和名称槽位容量 |
-| `timeline` | 指标、进程和分组序列数量与采样点数。`sampleCapacityBytes` 合计各采样队列与共享时间轴的元素容量 |
-| `recentHistory` | 当前记录器发布的近十分钟采样、保留时间跨度、帧和间断数量。`valueCapacityBytes` 计各采样值数组的容量。当前目录没有活动记录器时为 `null` |
-| `snapshots` | 对界面快照与采集最新快照去重后，分别计进程行数组和其他直接读取的向量容量。其余向量包含系统 CPU 核心、进程 GPU 引擎、会话、泄漏标注和硬件设备数组 |
-
-容量表示容器可容纳元素的空间。Windows 私有提交和工作集仍以窗口探针的进程读数为准。
-
-## 布局检查的字段
-
-`ui-layout` 除 `event` 与 `label` 外的全部顶层字段见下表，按界面的部分排列。各字段的下级字段见用到它们的步骤文件的 `about`。
+All top-level fields of `ui-layout` (other than `event` and `label`) are listed below, grouped by UI area. Nested fields are documented in the `about` descriptions of the step files that inspect them.
 
 <details>
-<summary>布局检查的全部顶层字段</summary>
+<summary>All top-level fields of layout inspection</summary>
 
-| 字段 | 内容 |
+| Field | Contents |
 | --- | --- |
-| `page` | 当前页面，取值同 `page` 控制 |
-| `keyboardFocus` | 键盘焦点：标题栏搜索框为 `titleSearch`，各页搜索框为 `<页面>Search`，页面本身为 `page`，其他为 `other`，无焦点为 `null` |
-| `selectedRow` | 当前页选中行的标题，未选中时为 `null` |
-| `inspector` | 仅模拟快照：`opening` 窗口序号、`rows` 行数、`selectedRow` 选中索引、`columnWidths` 列宽；覆盖时保留，关闭后为 `null` |
-| `pickedRows` | 进程页同时选中的各行标题，按列表顺序；只选中一行或未选中时为空数组 |
-| `processTree` | 进程页的视图，以及列表的可见行与子行数、已展开的父行数、是否在搜索、各行标题、排序是否暂停与选中行是否整行可见（`selectedInView`） |
-| `visibility` | 当前页的**隐藏系统进程**是否开启，以及列表中进程的 PID |
-| `userGroups` | 按用户分组的方式、是否已分组、各会话的用户与分组标题 |
-| `vitals` | 进程页概况带是否显示、高度（`height`）、目标高度（`target`）与过渡是否结束（`settled`，见 [取整](#单位与模拟快照的取值)） |
-| `dialog` | 最上层对话框的种类、标题、位置与滚动，没有对话框时为 `null` |
-| `toasts` | 正在显示的通知文字 |
-| `star` | Star 提醒卡片是否显示，以及提醒是否开启 |
-| `pageBar` | 页面栏的紧凑等级、顶部选项卡是否只显示图标、窗口拾取是否进行中、准星按钮是否位于**更多操作**左侧，以及侧栏的 `sideMarker` |
-| `caption` | **置顶显示**是否开启、置顶按钮是否属于客户区，以及标题栏按钮下方能否拖动窗口 |
-| `device` | 性能页选中的设备标识 |
-| `performance` | 性能页列出与隐藏的设备及顺序、CPU 图表的视图与核心网格、内核时间与磁盘详情 |
-| `cpuPlot` | CPU 概览曲线区的边界数组，依次为左、上、宽、高；未绘制时为 `null` |
-| `performanceScrollY` | 性能页详情卡片的纵向滚动范围，为 0 时内容无需滚动 |
-| `performanceCardHeight` | 性能页详情卡片的内容高度，首次布局前为 `null` |
-| `cpuTemperatureHistory` | CPU 温度曲线最近 60 个样本的个数、其中缺测的个数与最新读数 |
-| `history` | 历史页的时间范围、视图区间、选区、曲线、数据点与悬停位置，以及自定义范围对话框的状态（`pickerState`） |
-| `watch` | 进程观察的 PID、状态、运行次数、数据点与缺测数，以及历史页上的曲线 |
-| `watchAction` | 仅模拟快照：最近一次发出的进程观察操作 |
-| `sections` | 两页列表中标出的分组、卡片的左侧位置与宽度，搜索后可见的分组与卡片数（`search`），收起的卡片（`folded`）与视野顶部的分组（`atTop`） |
-| `settingsScrollY` | 设置页的纵向滚动范围 |
-| `settingsTop` | 设置页视口顶部的分组序号，从 0 起 |
-| `aboutScroll` | 关于页的滚动范围、当前偏移、能否滚动与是否已到底 |
-| `diagnosticCopy` | 仅模拟快照：**复制诊断信息**复制的文字 |
-| `diagnosticCopyReady` | 仅模拟快照：是否已复制诊断信息 |
-| `tray` | 托盘的悬停卡片、快捷面板、任务栏监控的面板与卡片的状态，以及采样器是否视主窗口为显示状态 |
-| `monitors` | 桌面监控与任务栏监控的窗口状态、设置、所在显示器与面板内容，桌面监控各行读数的数值与颜色等级（`level`），以及组件页设置的阈值（`thresholds`） |
-| `nativeWindow` | 主窗口是否可见、最大化、置顶，客户区的物理尺寸及其是否与视口一致 |
-| `width`、`height` | 视口的宽度与高度 |
-| `scaleFactor` | 缩放系数，即系统缩放与界面缩放之积 |
-| `remSize` | rem 的大小 |
-| `animations` | **界面动画**与**窗口动画**是否开启，以及曲线模式 |
-| `graphics` | 设置请求的渲染方式与适配器，以及窗口实际使用的适配器与软件标记 |
-| `systemBackdrop` | 系统背景材质是否可用，用于核对实色回退，见[相关测试与工具](probe.md#相关测试与工具) |
-| `backgroundAlpha` | 窗口背景色的不透明度，实色回退时为 1 |
-| `sequence` | 最近接收的快照的序号 |
-| `timestamp` | 当前快照的采样时间，单位为 Unix 毫秒 |
-| `processIcons` | 为当前快照保留的进程图标数 |
-| `allocationHeadroomBytes` | 可选渲染分配的内存余量（字节），取可用内存与作业内存上限余量中的较小值 |
-| `skippedRequest` | 仅模拟快照：最近一次被跳过的命令及其参数，不含定时轮询的读取 |
-| `lastCopy` | 仅模拟快照：最近一次复制的文字 |
-| `tableCsv` | 仅模拟快照：选择导出时的默认文件名 `name` 与完整 CSV 文本 `content` |
-| `configTransfer` | 仅模拟快照：配置导出或导入的动作 `action`、文件名或版本与配置 JSON `content` |
+| `page` | Current page, matching the values of the `page` control |
+| `selectedRow` | Title of the selected row on the current page, or `null` if none |
+| `pickedRows` | Titles of all multi-selected rows on the Processes page in list order; empty array when zero or one row is selected |
+| `processTree` | Processes page view, visible row and child counts, expanded parent count, search state, row titles, whether sorting is paused, and whether the selected row is fully in view (`selectedInView`) |
+| `visibility` | Whether **Hide system processes** is enabled on the current page, plus PIDs of listed processes |
+| `userGroups` | User-grouping mode, whether grouping is active, session users, and group titles |
+| `vitals` | Whether the Processes overview band is shown, its height (`height`), target height (`target`), and whether its transition has finished (`settled`; see [rounding](#units-and-fixture-values)) |
+| `dialog` | Kind, title, position, and scroll state of the topmost dialog, or `null` when no dialog is open |
+| `toasts` | Text of currently visible toast notifications |
+| `pageBar` | Compactness level of the page bar, whether top tabs show icons only, whether window picking is active, whether the crosshair button sits to the left of **More actions**, and sidebar `sideMarker` |
+| `caption` | Whether **Always on top** is enabled, whether the pin button is in the client area, and whether dragging works beneath title-bar buttons |
+| `device` | Selected device identifier on the Performance page |
+| `performance` | Listed and hidden devices and their order on the Performance page, CPU chart mode and core grid, kernel time, and disk details |
+| `cpuPlot` | Bounds array `[left, top, width, height]` of the CPU overview plot area, or `null` if not drawn |
+| `performanceScrollY` | Vertical scroll range of the Performance details card; 0 when content fits without scrolling |
+| `performanceCardHeight` | Content height of the Performance details card, or `null` before first layout |
+| `cpuTemperatureHistory` | Count of the latest 60 CPU temperature samples, missing-sample count, and latest reading |
+| `history` | History page time range, viewport span, selection, curves, data points, hover position, and custom-range dialog state (`pickerState`) |
+| `watch` | Process watch PID, status, run count, data points, missing count, and curves on the History page |
+| `watchAction` | Fixture only: most recently issued process-watch action |
+| `sections` | Highlighted section in the Settings and Components left list, card left offset and width on both pages, and visible section and card counts after search filtering (`search`) |
+| `settingsScrollY` | Vertical scroll range of the Settings page |
+| `settingsTop` | 0-based index of the section at the top of the Settings viewport |
+| `aboutScroll` | Scroll range, current offset, scrollability, and at-bottom flag of the About page |
+| `diagnosticCopy` | Fixture only: text copied by **Copy diagnostic information** |
+| `diagnosticCopyReady` | Fixture only: whether diagnostic information has been copied |
+| `tray` | State of the tray hover card, quick panel, taskbar monitor panel and cards, and whether the sampler treats the main window as visible |
+| `monitors` | Window state, settings, display, and panel contents for desktop and taskbar monitors, per-row readings and color levels (`level`) on the desktop monitor, and thresholds configured on the Components page (`thresholds`) |
+| `nativeWindow` | Main window visibility, maximized state, always-on-top state, physical client dimensions, and whether they match the viewport |
+| `width`, `height` | Viewport width and height |
+| `scaleFactor` | Effective scale factor (product of system scale and UI scale) |
+| `remSize` | Root `rem` size |
+| `animations` | Whether **Interface animations** and **Window transitions** are enabled, plus the chart animation mode |
+| `graphics` | Requested rendering mode and adapter from settings, plus the adapter and software flag actually used by the window |
+| `systemBackdrop` | Whether system backdrop material is available, used to verify solid-color fallback; see [Related tests and tools](probe.md#related-tests-and-tools) |
+| `backgroundAlpha` | Opacity of the window background color; 1 under solid-color fallback |
+| `sequence` | Sequence number of the most recently received snapshot |
+| `timestamp` | Sampling timestamp of the current snapshot in Unix milliseconds |
+| `processIcons` | Number of process icons retained for the current snapshot |
+| `allocationHeadroomBytes` | Memory headroom in bytes for optional rendering allocations, taking the smaller of available memory and job memory-limit headroom |
+| `skippedRequest` | Fixture only: most recently skipped command and its arguments, excluding periodic polling reads |
+| `lastCopy` | Fixture only: most recently copied text |
+| `tableCsv` | Fixture only: default filename `name` and full CSV text `content` for table export |
 
 </details>
 
-### 单位与模拟快照的取值
+### Units and fixture values
 
-标注“仅模拟快照”的字段在实时数据下为 `null`，其中 `diagnosticCopyReady` 为 `false`。`width`、`height`、`remSize`、`cpuPlot`、`performanceScrollY`、`performanceCardHeight` 与 `settingsScrollY` 以逻辑像素为单位，乘以 `scaleFactor` 为物理像素。`nativeWindow` 的客户区尺寸为物理像素。
+Fields marked "Fixture only" are `null` under live data, except `diagnosticCopyReady` which is `false`. `width`, `height`, `remSize`, `cpuPlot`, `performanceScrollY`, `performanceCardHeight`, and `settingsScrollY` are in logical pixels; multiplying by `scaleFactor` gives physical pixels. `nativeWindow` client dimensions are in physical pixels.
 
-分数缩放下元素边界按设备像素取整，逻辑像素的读数可与目标相差不到一个物理像素，例如 125% 下 138 读作 137.6。因此 `vitals.settled` 表示概况带高度与目标相差不到一个物理像素。`pageBar.sideMarker.fullWidth` 同样按一个物理像素判断：侧栏选中项和可视区域的右边缘相差不到一个物理像素时为 `true`。
+At fractional scaling, element bounds round to device pixels, so logical-pixel readings can differ from their target by less than one physical pixel (for example, 138 reads as 137.6 at 125%). Accordingly, `vitals.settled` checks whether the overview band height is within one physical pixel of its target, and `pageBar.sideMarker.fullWidth` likewise checks whether the selected sidebar item reaches within one physical pixel of the visible right edge.
 
-模拟快照下的复制操作（菜单、快捷键与详细信息面板的复制按钮）不写入系统剪贴板，文字记在 `lastCopy`。`tableCsv` 供核对文件名、表头、筛选与行顺序。
+Under mock fixtures, copy operations (menus, shortcuts, and copy buttons in the details pane) do not write to the system clipboard and instead store the text in `lastCopy`. `tableCsv` is used to verify filenames, headers, filtering, and row order.
 
-`sections.folded` 的 `settings` 与 `components` 按页面顺序列出因功能关闭而收起的卡片的键（`SectionCard::folded`），如 `aiAccessStatus`。收起动画进行中的卡片已列入，搜索时为空。
+### Monitor and tray fields
 
-`sections.atTop` 为两页视野顶部所在的分组（`key`）及其顶边高出视野顶边的距离（`above`，保留一位小数），首个分组滚到顶时为负值。视野上方的内容变高或变矮时，页面保持该分组的位置，两项不变。
+In `monitors`, `taskbarFormat` is the taskbar monitor's number format and `taskbarValues` holds the formatted values passed to the taskbar monitor, one group per metric. `taskbarFont` is the saved taskbar monitor font, or an empty string when using the default; the font dialog is opened via `dialog` with `{"role":"taskbar"}`.
 
-### 监控与托盘的字段
+`monitors.taskbarNames` holds custom taskbar metric names, and `taskbarSwapped` lists paired rate metrics whose top and bottom lines are swapped on the taskbar (by persisted metric name). `taskbarLabels` holds the latest labels sent to the taskbar monitor, one group per metric and one pair per value: label and parameter name (empty when there is no parameter name). `naming` describes the open name box on the Components page (`reading`, `title`, and `typed`), or `null` when closed.
 
-`monitors` 为桌面监控与任务栏监控的字段，`tray` 为托盘浮层的字段。
+`monitors.taskbarCut` lists metrics hidden from the taskbar monitor due to insufficient space in metric order, or an empty array when all fit. `cut` on each metric option in `monitors.taskbarPanel` indicates that the metric is selected but hidden. `monitors.desktop.spots` is the number of hoverable groups the desktop monitor reported to the host and should match `groups` after painting.
 
-#### 监控
+`monitors.taskbarLit` is the region highlighted during the taskbar monitor's last paint, or `null` when nothing is highlighted. `target` is the persisted name of the first metric in the highlighted block (or `true` for "+N"); for example, hovering temperature when CPU usage, temperature, and power are adjacent still yields `cpu`. `rect` is the highlighted bounding rectangle in monitor-window physical pixels (`left`, `top`, `right`, `bottom`), and `parts` lists its component rectangles (each line of a two-line label and the gap between them).
 
-`monitors` 中的 `taskbarFormat` 为任务栏监控的数值格式，`taskbarValues` 为按它写出、交给任务栏监控的各项数值，每项读数一组。`taskbarFont` 为保存的任务栏监控字体，默认时为空字符串；字体对话框以 `dialog` 控制的 `{"role":"taskbar"}` 打开。
+The name-box text input is named `taskbarName` in `formValues`. The anchor for "⋯" is the metric option's anchor plus `-name` (such as `taskbarMetrics-cpu-cpuTemperature-name`), and "Restore default name" is `taskbarName-reset`.
 
-`monitors.taskbarNames` 为各读数在任务栏上的名称，`taskbarSwapped` 为在任务栏上交换了上下位置的成对速率（读数的保存写法）。`taskbarLabels` 为最近交给任务栏监控的名称，每项读数一组，每个数值一对：标签与参数名称（无参数名称时为空）。`naming` 为组件页打开的名称框：读数 `reading`、标题 `title` 与框中已输入的文字 `typed`，未打开时为 `null`。
+`tray.cut` indicates whether the overflow card listing hidden metrics is visible, and `tray.detailMenu` indicates whether an app menu inside a reading card is open. `tray.detail` describes the reading card's contents (`null` when hidden): `reading`, `device`, primary `figure`, `stats` count, `listed` apps, and `rest` process count. `unknown` indicates missing per-process disk or network readings, and `page` is the target device for **Open in Performance** (empty when a selected network adapter is disconnected, hiding the button).
 
-`monitors.taskbarCut` 为任务栏监控因空间不足未显示的读数，按读数的顺序，全部显示时为空数组。`monitors.taskbarPanel` 中各读数选项的 `cut` 表示该项已选而未显示。`monitors.desktop.spots` 为桌面监控交给宿主、指针可停留的组数，绘制后应与 `groups` 相同。
+`tray.gliding` indicates that the card is gliding from one block to another, and `tray.rect` is its current screen rectangle in physical pixels (`left`, `top`, `right`, `bottom`); pair with `settle: false` when inspecting mid-animation.
 
-`monitors.taskbarOffsets` 为保存的偏移（`tray`、`start`）。`monitors.taskbarAdjust` 为正在调整位置的监控，未在调整时为 `null`。其中 `side`、`whole`、`most` 与 `taskbarReach` 相同，`offset` 为调整中的偏移而非保存的偏移；`cut` 为未显示的读数项数，`moved` 表示调整后偏移已改变。
+`tray.inWork` indicates that the flyout lies entirely within its display's work area (or the work area set by `taskbarWork`). `tray.cutScrolls` indicates that the overflow card's metric list is scrollable because the card height is clamped to the work area; `tray.cutEnd` indicates that the list has scrolled to the end with the last metric fully visible inside both the list and the flyout. Both `tray.cutScrolls` and `tray.cutEnd` are `false` when the card is hidden.
 
-`monitors.taskbarReach` 为组件页偏移行读到的监控位置，像素均按 100% 缩放计算。其中 `side` 为所在的一侧（`tray` 或 `start`），`vertical` 表示在垂直任务栏上，`offset` 为所在的偏移。`whole` 为读数全部显示的最远偏移，偏移为 0 时也放不下全部读数则为 `null`；`most` 为仍显示一项读数的最远偏移。读取它与组件页绘制偏移行一样，让监控在此后 5 秒内计算这些值，因此首次读取可能为 `null` 或沿用之前的值，经过一次刷新后才是当前的位置；监控不在任务栏上时为 `null`。
+### History page fields
 
-`monitors.taskbarLit` 为任务栏监控上次绘制时点亮的部分，未点亮时为 `null`。`target` 为所在块第一项读数的保存写法（“+N”为 `true`），如 CPU 的占用、温度与功耗相邻时停在温度上也为 `cpu`。`rect` 为点亮的范围在监控窗口中的物理像素（左、上、右、下），`parts` 为组成它的各个矩形（两行标签的各行及其间的空隙）。
-
-名称框的输入框在 `formValues` 中为 `taskbarName`。⋯ 的锚点是读数选项的锚点加 `-name`，如 `taskbarMetrics-cpu-cpuTemperature-name`；“恢复默认名称”为 `taskbarName-reset`。
-
-#### 托盘浮层
-
-`tray.adjust` 表示调整位置时的浮动条是否显示。`tray.cut` 表示列出未显示读数的卡片是否显示，`tray.detailMenu` 表示读数卡片中应用的菜单是否打开。`tray.detail` 为读数卡片的内容，未显示时为 `null`。其中有读数 `reading`、设备 `device`、主数值 `figure`、数据项数 `stats`、列出的应用 `listed` 与其余进程数 `rest`。`unknown` 表示缺少进程的磁盘或网络读数，`page` 为**在性能页打开**所转到的设备，指定的网卡未连接时为空，卡片不显示该按钮。
-
-`tray.detail.quiet` 为以状态词代替数值的数据项数，即仅由内核传感器提供而取不到的读数。`tray.detail.sensors` 为三项数据下方的内核传感器说明，未显示时为 `null`。其中 `button` 为按钮转到的设置卡片（`kernelSensors` 或 `privilegedService`，无按钮时为 `null`），`failing` 表示读取失败。
-
-`tray.gliding` 表示卡片正从一块滑向另一块，`tray.rect` 为卡片此刻在屏幕上的位置（物理像素，左、上、右、下）；在动画途中检查时配合 `settle: false`。
-
-`tray.inWork` 表示浮层整个位于所在显示器的工作区内（`taskbarWork` 设定时为设定的工作区）。`tray.cutScrolls` 表示列出未显示读数的卡片中，读数列表因卡片的高度限在工作区内而可以滚动；`tray.cutEnd` 表示该列表已滚到末尾，最后一项读数完整显示在列表与浮层之内。卡片未显示时 `tray.cutScrolls` 与 `tray.cutEnd` 均为 `false`。
-
-`tray.monitorScrolls` 表示任务栏监控的面板因高度限在工作区内，样式与读数部分可以滚动，底部的按钮不随之滚动；面板未显示时为 `false`。
-
-### 历史页的字段
-
-`history.pickerState` 为自定义范围对话框的状态，对话框未打开时为 `null`。`range` 为待应用的范围（毫秒时间戳，起、止），`column` 为范围首日在日历中的列（0 为周一），`picking` 表示已单击首日、等待单击末日，`overview` 表示是否显示 30 天概览与事件。
+`history.pickerState` describes the custom-range dialog state, or `null` when closed: `range` is the pending range (start and end millisecond timestamps), `column` is the calendar column of the range's first day (0 for Monday), `picking` indicates that the start day has been clicked and the end day is awaited, and `overview` indicates whether the 30-day overview and events are shown.

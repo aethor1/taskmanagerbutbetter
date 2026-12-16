@@ -1,54 +1,54 @@
-# 窗口探针与界面测试的代理须知
+# Notes for agents: window probe and UI tests
 
-沿用仓库根目录的规则。用法见 `docs/development/gpui/verification.md` 和 `docs/development/performance.md`；本文件只记做法背后的原因和容易踩的地方。
+The rules in the repository root apply here too. For usage, see `docs/development/gpui/verification.md` and `docs/development/performance.md`; this file records only the reasons behind the practices and the easy mistakes.
 
-## 启动测试实例
+## Starting test instances
 
-现成的脚本（`ui-shots`、`ui-steps`、`ui-smoke`、`perf-native` 等）经探针的 `run` 启动实例，下面几条已由它们实现。自己写启动代码或改动探针时照此办理。
+The existing scripts (`ui-shots`, `ui-steps`, `ui-smoke`, `perf-native`, and so on) start instances through the probe's `run`, and they already implement the points below. Follow them when writing launch code yourself or changing the probe.
 
-- 测试实例一律带 `--hidden` 启动，主窗口创建后用 `SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)` 不激活地显示在最底层，并全程监视前台（每 50 ms 查一次 `GetForegroundWindow`，前台不应落到测试进程或其子进程）。不要正常启动后再放到最底层：setup 显示窗口时已经激活了它，事后放到最底层也还不回前台，后台进程没有权限把前台交还原来的窗口。
-- 主窗口按进程 ID、窗口类 `Zed::Window` 和标题（发布版为 `Argus`）枚举顶层窗口查找，隐藏时也能找到；只按标题可能拿到同一进程弹出的消息框，只按进程 ID 可能拿到单实例转交用的隐藏辅助窗口（类名 `<标识>-sic`）。
-- 需要验证系统焦点时，用 CreateDesktop 创建独立桌面，不调用 SwitchDesktop，测试进程的 lpDesktop 指向独立桌面；通过 GetGUIThreadInfo 和窗口消息验证。
-- 测试标识的数据目录经 `scripts/lib/owned-test.mjs` 取得和清理：它只接受 `dev.argus.taskmanager.test.<标签>`，清理前把诊断日志复制到输出目录。
+- Test instances always start with `--hidden`; once the main window has been created, it is shown without activation at the bottom of the Z-order with `SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE)`, and the foreground is watched throughout (query `GetForegroundWindow` every 50 ms; the foreground must never land on the test process or its child processes). Do not start normally and then move the window to the bottom afterward: setup has already activated the window when it shows it, and sending it to the bottom afterward does not give the foreground back, since a background process has no permission to hand the foreground back to the original window.
+- Find the main window by enumerating top-level windows by process ID, window class `Zed::Window`, and title (`Argus` in release builds); it can be found even when hidden. Matching by title alone may hit a message box popped up by the same process, and matching by process ID alone may hit the hidden helper window used for single-instance forwarding (class name `<identifier>-sic`).
+- When system focus needs verifying, create a separate desktop with CreateDesktop without calling SwitchDesktop, point the test process's lpDesktop at the separate desktop, and verify through GetGUIThreadInfo and window messages.
+- The data directories of a test identifier are obtained and cleaned up through `scripts/lib/owned-test.mjs`: it accepts only `dev.argus.taskmanager.test.<tag>`, and copies the diagnostic log to the output directory before cleaning up.
 
-## 步骤文件、模拟快照与场景
+## Step files, mock snapshots, and scenarios
 
-- 新增或改动测试控制、探针命令、`inspectLayout` 的字段或环境开关时，同步 `docs/development/gpui/test-controls.md`（测试控制与 `inspectLayout` 的字段）、`docs/development/gpui/probe.md`（探针命令）与 `docs/development/environment.md`：这三处是完整清单，不是示例。
-- 改动界面后运行受影响的步骤文件（`node scripts/ui-steps.mjs <名称…>`）；菜单项、对话框或锚点变了，就在同一提交里更新断言。暂时修不了的步骤文件登记到 `known-failures.json` 并写明原因，不要留着失败不管。
-- 文字审计与通用守卫报告的问题（`findings.json` 及 `findings/` 下的裁剪图）先修界面与布局，界面文案被截断（带 `key` 的 `truncated`）、越界或被裁切不要靠加豁免了事。
-- 确有合理原因需写入 `tools/window-probe/audit-allow.json` 时，必须写明 `reason`，界面文案优先按 `key` 而不是 `text` 匹配；问题修好后在同一提交删掉过期的豁免条目。发现时来不及修的真实缺陷以“已知缺陷，待修：”开头写明现象，审计本身的局限（如按字体的上伸与下伸而非字形实际范围计算）以“审计的局限：”开头，两者都不用于设计如此的情形：有意只显示一部分的方框在宿主里标出（见 `src-gpui/AGENTS.md` 的文字一节）。
-- 不要为了通过检查放宽文字审计或通用守卫的判定规则与阈值，也不要无故用 `run.audit: false` 或 `--no-audit` 绕过检查。
-- 每个步骤文件开头的 `about` 说明它检查什么、依赖哪些测试控制和检查字段；新增步骤文件时写上，改动步骤时一并更新（脚本测试会拒绝没有 `about` 的文件）。`node scripts/ui-steps.mjs --list` 列出全部说明。
-- 步骤文件需要实时数据或环境变量时写进它的 `run`，不要依赖运行时另加的参数。两种实现应当画出相同画面时（一个开关切换绘制路径），在 `run.parity` 里写上该开关，`ui-steps.mjs` 会各运行一次并逐像素对照；这类文件关闭界面动画，截图前把指针移出窗口，滚轮之后先单独移出指针再改变缩放或窗口尺寸。断言里的界面文字是简体中文，换 `--language` 运行只用来看排版。
-- 模拟快照下每个改变窗口的步骤之后，`ui-shots` 都等实例空闲（测试控制 `settle`），绘制与动画不需要 `wait`。`wait` 只写给空闲判断看不到的东西：定时器（悬停卡片、单元格提示与长按的延时、搜索、通知的显示时长、滚动后组名的淡出、单击后取消选中）、后台线程的工作（连接等列表的行、文件图标）、切换主题后系统背景的过渡（由 DWM 完成）、采样、录制时长和拖动的节奏。新写的步骤先不加 `wait`，检查没等到结果或截图与旧运行不同时，再按上述原因补上。要在动画中途截图的步骤写 `"settle": false`；挂起请求的加载图标这类有意持续转动的画面永远等不到空闲，也写 `"settle": false`，其截图仍要文字审计时另写 `"audit": true`。实时数据下默认不等空闲，需要时逐步写 `"settle": true`。
-- 步骤文件里的窗口尺寸写逻辑像素：实例按逻辑像素打开 `window`，探针按窗口 DPI 换算 `size W H`，期望值按 100% 下的布局写即可。只有固定画面像素数的测量（`perf-native` 及其场景）写 `size W H px`。分数缩放下元素边界按设备像素取整，逻辑像素的读数可差不到一个物理像素（125% 下 138 读作 137.6）：检查字段要么给出与缩放无关的目标值，要么按一个物理像素判断是否到位，不要在步骤文件里为某个缩放改期望值。
-- 锚点在元素绘制之后才存在：折叠线以下的元素先用 `wheel` 滚入视口，再 `clickAnchor`。
-- 设置命令共用一个缓存键：主题与语言立即执行，两个监控的设置等前一条设置命令完成后依次执行，都不会被丢弃。同一缓存键的读取类命令在前一条完成前仍会被丢弃。
-- `record` 所在的步骤要有不少于录制时长的 `wait`，否则录制被截短；捕获会话建立需要数百毫秒，录制过渡时让 `record` 比触发它的控制早一步（约 1 秒）。一段录制最多 1200 帧，曲线滚动时约 7 秒即满。
-- 窗口截图四周各带 1 个设备像素的窗口边框：图像坐标 = 客户区坐标 + 1。
-- 模拟快照只有一份采样，曲线不会移动，图表合成与前缀缓存等路径也不会进入：需要它们时每秒发一次 `{"sample":{"at":0,"set":{}}}`，或改用实时数据。
-- 实时数据下的测试实例默认不写历史（`ARGUS_TEST_HISTORY=1` 才写）。要看带真实历史的历史页，先把一份历史目录复制到测试标识的 `%LOCALAPPDATA%\<标识>\history`，再以实时数据运行。
-- `data` 控制与模拟快照文件给出的每一项都按宿主的回答类型读取（`docs/development/gpui/test-controls.md#数据与命令`）：只写测试关心的字段，其余取类型的默认值。字段名写错或写了宿主不会给出的字段时，该项被拒绝，`ui-shots` 把这次运行记为失败，失败信息给出字段路径；不要为了让它通过去放宽读取规则，先核对界面实际读的是哪个字段。
-- `fixtures/desktop.json` 中历史页的数据与 `steps/history-picker.json` 由 `fixtures/history.mjs`、`fixtures/history-picker.mjs` 生成，不要手改生成的部分；改生成脚本后重新运行，脚本测试核对两者一致。
-- `scenarios/` 中的 7 个固定场景文件（`sampling.json`、`process-scroll.json`、`stationary-pages.json`、`high-speed-scroll.json`、`live-history-glide.json`、`tray-monitors.json`、`page-churn.json`）与 `chart-memory.mjs` 场景生成脚本供 `perf-native.mjs` 与 `perf-ab.mjs` 使用。指针与滚轮操作带上 `passive`，否则每次控制都重绘整个窗口，测到的不是真实输入的开销。
+- When adding or changing test controls, probe commands, fields of `inspectLayout`, or environment switches, update `docs/development/gpui/test-controls.md` (test controls and `inspectLayout` fields), `docs/development/gpui/probe.md` (probe commands), and `docs/development/environment.md`: these three are the complete lists, not examples.
+- After changing the UI, run the affected step files (`node scripts/ui-steps.mjs <name…>`); when a menu item, dialog, or anchor changed, update the assertions in the same commit. Register step files that cannot be fixed for now in `known-failures.json` with the reason; do not leave them failing.
+- For problems reported by the text audit and the generic guards (`findings.json` and the cropped images under `findings/`), fix the UI and layout first; do not dispose of truncated UI text (`truncated` with a `key`), overflow, or clipping by adding exemptions.
+- When there is a genuine reason to write into `tools/window-probe/audit-allow.json`, a `reason` is required, and UI text is matched by `key` in preference to `text`; delete expired exemption entries in the same commit that fixes the problem. A real defect that cannot be fixed at the time of discovery is written starting with "Known defect, to be fixed:" and its symptom, and a limitation of the audit itself (such as computing by the font's ascent and descent rather than the glyphs' actual extent) starts with "Audit limitation:"; neither is used for things that are by design: a box that deliberately shows only part of its content is marked in the host (see the text section of `src-gpui/AGENTS.md`).
+- Do not loosen the decision rules and thresholds of the text audit or the generic guards to make checks pass, and do not bypass checks without cause with `run.audit: false` or `--no-audit`.
+- The `about` at the top of each step file says what it checks and which test controls and inspection fields it depends on; write it when adding a step file and update it along with the steps (script tests reject files without `about`). `node scripts/ui-steps.mjs --list` lists all of the descriptions.
+- When a step file needs live data or environment variables, write them in its `run`; do not depend on arguments added at run time. When two implementations should draw the same picture (a switch toggles the drawing path), write that switch in `run.parity`, and `ui-steps.mjs` runs each once and compares pixel by pixel; such files turn off UI animation, move the pointer out of the window before screenshots, and after a wheel step move the pointer out separately before changing scale or window size. The UI text in assertions is in the UI language of the run.
+- Under a mock snapshot, after every step that changes the window, `ui-shots` waits for the instance to be idle (the `settle` test control), so drawing and animation need no `wait`. Write `wait` only for things the idle check cannot see: timers (hover cards, cell tooltips and long-press delays, search, how long notifications are shown, the fade-out of group names after scrolling, deselection after a click), work on background threads (rows of lists such as connections, file icons), the system background transition after switching theme (done by DWM), sampling, recording duration, and the pace of dragging. Do not add `wait` to a newly written step at first; add it for the reasons above when a check did not wait for its result or a screenshot differs from an older run. Steps that take screenshots mid-animation write `"settle": false`; pictures that deliberately keep moving, such as a loading icon for a pending request, never reach idle either and also write `"settle": false`, with `"audit": true` written separately when the screenshot still needs the text audit. With live data it does not wait for idle by default; write `"settle": true` step by step when needed.
+- Window sizes in step files are written in logical pixels: the instance opens `window` in logical pixels and the probe converts `size W H` by the window's DPI, so expected values can be written for the layout at 100%. Only measurements that fix the pixel count of the picture (`perf-native` and its scenarios) write `size W H px`. Under fractional scaling, element bounds are rounded to device pixels, and readings in logical pixels can differ by less than one physical pixel (138 reads as 137.6 at 125%): inspection fields should either give a target value independent of scale, or judge whether it is in place with a tolerance of one physical pixel; do not change expected values in step files for one particular scale.
+- An anchor exists only after its element is drawn: scroll elements below the fold into the viewport with `wheel` first, and then `clickAnchor`.
+- Settings commands share one cache key: theme and language execute immediately, and the settings of the two monitors execute one after another after the previous settings command completes; none is dropped. Read-type commands with the same cache key are still dropped until the previous one completes.
+- The step containing `record` needs a `wait` not shorter than the recording duration, otherwise the recording is cut short; setting up the capture session takes hundreds of milliseconds, so when recording a transition, start `record` earlier than the control that triggers it (by about 1 second). A single recording holds at most 1200 frames, which fill in about 7 seconds while curves scroll.
+- A window screenshot carries a 1-device-pixel window border on every side: image coordinates = client coordinates + 1.
+- A mock snapshot has only one sample, so curves do not move, and paths such as chart compositing and the prefix cache are not entered: when you need them, send `{"sample":{"at":0,"set":{}}}` once a second, or switch to live data.
+- A test instance under live data does not write history by default (it does with `ARGUS_TEST_HISTORY=1`). To see the History page with real history, first copy a history directory into the test identifier's `%LOCALAPPDATA%\<identifier>\history`, then run with live data.
+- Every item given by the `data` control and mock snapshot files is read as the host's answer types (`docs/development/gpui/test-controls.md#data-and-commands`): write only the fields the test cares about, and the rest take the type's defaults. When a field name is misspelled or a field is one the host would never give, that item is rejected and `ui-shots` records the run as failed, with the field path in the failure message; do not loosen the reading rules to get it through, but first check which field the UI actually reads.
+- The History page data in `fixtures/desktop.json` and `steps/history-picker.json` are generated by `fixtures/history.mjs` and `fixtures/history-picker.mjs`; do not hand-edit the generated parts; rerun after changing the generator scripts, and script tests check that the two agree.
+- The 7 fixed scenario files in `scenarios/` (`sampling.json`, `process-scroll.json`, `stationary-pages.json`, `high-speed-scroll.json`, `live-history-glide.json`, `tray-monitors.json`, `page-churn.json`) and the scenario generator script `chart-memory.mjs` are used by `perf-native.mjs` and `perf-ab.mjs`. Pointer and wheel operations carry `passive`; otherwise every control repaints the whole window, and what is measured is not the cost of real input.
 
-## 判读结果
+## Reading results
 
-- 用户报告、本机不复现的滚动、布局或像素问题，先看诊断信息里的系统缩放与界面缩放：测试窗口的缩放取决于运行它的显示器，分数缩放下的取整问题在 100% 缩放的窗口里不会出现。用 `contentZoom`（仅模拟快照）或 `uiScale` 复现。
-- 同一构建的两次运行也会有截图差异：模拟快照下的曲线随真实时间移动，图表区每次差几十到几千个像素。判断改动是否改变了画面，用 `node scripts/compare-shots.mjs` 同时与几次旧运行比对，或先用改动前的步骤再跑一次，量出这份噪声。
-- 测试实例不接收系统的指针（`docs/development/gpui/verification.md`），真实的鼠标既不会在截图里留下悬停底色，也点不到测试窗口。探针报告 `owned test became foreground` 就是应用自己取得了前台，不必重跑确认。
-- 机器正在大量读写磁盘或编译时，开发构建的首帧（启动时编译着色器）可能迟到数十秒；`ui-shots` 在启动时最多等 60 秒空闲，再迟的会报“still busy”或缺少检查结果。这类失败在负载过去后重跑确认，不要据此加长等待。`results.json` 的 `unsettled` 列出没等到空闲的步骤。
-- 测试实例以 `0xc0000409` 退出是 panic；位置在输出目录 `logs/argus.log` 的 `panic at` 一行，常指向 vendored GPUI 里的断言。
-- 开发构建在启动时从源码目录编译着色器：改 `shaders.hlsl` 后重启实例即可看到效果，但这样的程序不能拿到别的机器上运行。
-- `cargo test -p argus` 会重新生成 `target/debug/argus.exe`。界面检查和测试交替进行时，以检查开始时脚本复制到输出目录的那一份为准；`ui-shots` 结束时删除这份副本，要拿它做之后的基准就加 `--keep-executable`。
-- 读 `results.json` 时按名称取：检查结果在 `inspections[label]`，写出的图片在 `captures`（字段见 `docs/development/gpui/verification.md#输出与结果`），不要按 `results` 的下标或猜测的字段去找。
-- 沙箱里写不了 `%APPDATA%` 时，启动脚本前设 `ARGUS_TEST_DATA_ROOT`（如 `target\test-profiles`），测试标识的目录就放在其下（`docs/development/environment.md`）。
+- For scroll, layout, or pixel problems that a user reports and that do not reproduce locally, first look at the system scale and UI scale in the diagnostic information: the scale of a test window depends on the monitor it runs on, and rounding problems under fractional scaling do not appear in a window at 100% scale. Reproduce with `contentZoom` (mock snapshots only) or `uiScale`.
+- Two runs of the same build also have screenshot differences: under a mock snapshot, curves move with real time, and the chart area differs by tens to thousands of pixels each time. To judge whether a change altered the picture, compare against several older runs at once with `node scripts/compare-shots.mjs`, or run the steps from before the change once more, to measure this noise.
+- Test instances do not receive the system pointer (`docs/development/gpui/verification.md`), so a real mouse neither leaves a hover background in screenshots nor can click the test window. When the probe reports `owned test became foreground`, the application took the foreground itself; no need to rerun to confirm.
+- While the machine is doing heavy disk reads and writes or compiling, the first frame of a development build (shader compilation at startup) can be tens of seconds late; `ui-shots` waits up to 60 seconds for idle at startup, and anything later is reported as "still busy" or as missing inspection results. Rerun such failures to confirm after the load passes, and do not lengthen the wait because of them. `unsettled` in `results.json` lists the steps that did not reach idle.
+- A test instance that exits with `0xc0000409` panicked; the location is on the `panic at` line of `logs/argus.log` in the output directory, and often points at an assertion in vendored GPUI.
+- A development build compiles shaders from the source directory at startup: after changing `shaders.hlsl`, just restart the instance to see the effect, but such a program cannot be taken to another machine to run.
+- `cargo test -p argus` regenerates `target/debug/argus.exe`. When interleaving UI checks and tests, take the copy the script made into the output directory when the check began as the reference; `ui-shots` deletes this copy when it finishes, so add `--keep-executable` to use it as a later baseline.
+- When reading `results.json`, take things by name: inspection results are in `inspections[label]` and written images in `captures` (fields in `docs/development/gpui/verification.md#output-and-results`); do not look them up by the index of `results` or by guessed fields.
+- When `%APPDATA%` cannot be written in a sandbox, set `ARGUS_TEST_DATA_ROOT` (such as `target\test-profiles`) before launching the script, and the test identifier's directories are placed under it (`docs/development/environment.md`).
 
-## 性能测量
+## Performance measurement
 
-方法、条件与对照脚本的用法见 `docs/development/performance.md`，这里只列判读与汇报时容易做错的地方。
+For methods, conditions, and the usage of the comparison scripts, see `docs/development/performance.md`; this lists only the easy mistakes in reading and reporting results.
 
-- 结论以 `perf-ab.mjs` 各对一致为准：只有一对、各对方向不一或两侧帧率不匹配时，不要下结论。其他桌面负载会干扰读数。
-- 迭代时两侧可以都用快速构建；它只说明方向和明显差异的大致幅度，一成以内的差异、基线和写进提交信息的数值用发布构建重测，两侧不混用不同配置的构建。正在编译要拿去测量的构建时不要改源文件。
-- 验证环境的显示器是 165 Hz。实际呈现帧率以探针的 QPC / WGC 时间间隔为准，不用动画回调频率代替。
-- 详细的测量结果按需在回复中说明，不追加到 `docs/`：文档只保留基线、方法和有依据的设计结论。
+- Conclusions rest on `perf-ab.mjs` pairs agreeing: with only one pair, pairs that point in different directions, or frame rates that do not match on the two sides, do not draw a conclusion. Other desktop load disturbs the readings.
+- While iterating, both sides may use quick builds; these indicate only the direction and the rough size of obvious differences; differences within ten percent, baselines, and numbers written into commit messages are re-measured with release builds, and builds with different configurations are never mixed on the two sides. Do not edit source files while a build to be measured is compiling.
+- The verification environment's monitor is 165 Hz. The actual presented frame rate is taken from the probe's QPC / WGC time intervals and not substituted by the animation callback frequency.
+- Detailed measurement results are stated in the reply as needed and not appended to `docs/`: the documentation keeps only baselines, methods, and well-founded design conclusions.

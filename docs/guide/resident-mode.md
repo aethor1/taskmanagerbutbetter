@@ -1,409 +1,359 @@
-# 常驻、托盘与快捷键
+# System Tray, Monitors, and Shortcuts
 
-本页说明 Argus 在后台常驻时的行为，以及托盘图标、悬停卡片与快捷面板、桌面监控、任务栏监控和组件页的用法与设置。
+This page explains how Argus behaves while running in the system tray, along with the tray icon, hover card, quick panel, Desktop monitor, Taskbar monitor, and Components page settings.
 
-## 后台常驻
+## Running in the Background
 
-默认关闭窗口时 Argus 留在托盘。托盘相关的设置集中在[组件页](#组件页)（Ctrl+7）。
+By default, closing the Argus window keeps it running in the system tray. Tray-related settings are gathered on the [Components page](#components-page) (Ctrl+7).
 
-### 显示与隐藏窗口
+### Showing and Hiding the Window
 
-单击托盘图标或按 Ctrl+Alt+Esc 可显示或隐藏窗口，快捷键可在[设置](settings/shortcuts.md#全局快捷键)中更改或停用。托盘图标获得键盘焦点时，按 Enter 或空格同样显示或隐藏窗口。是否隐藏按触发方式判断：
+Click the tray icon or press Ctrl+Alt+Esc to show or hide the window; the shortcut can be changed or disabled in [Settings](settings/shortcuts.md#global-shortcut). When the tray icon has keyboard focus, pressing Enter or Space also toggles the window. Whether Argus hides depends on how it was triggered:
 
-- 单击托盘图标时，窗口未被其他窗口遮挡即隐藏。
-- 按快捷键时，窗口为当前使用的窗口才隐藏。
-- 窗口被遮挡、已最小化或位于其他虚拟桌面时，显示到最前。
+- Clicking the tray icon hides the window if it is not covered by another window.
+- Pressing the shortcut hides the window only if it is currently the active foreground window.
+- If the window is covered, minimized, or on another virtual desktop, Argus brings it to the front.
 
-再次启动同一实例时会显示已有窗口。设置中可开启**登录 Windows 时启动**：Argus 带 `--hidden` 参数启动，静默进入托盘。
+Launching Argus again while an instance is running shows the existing window. Enabling **Start when signing in to Windows** launches Argus with `--hidden` so it starts quietly in the tray.
 
-开启[管理员运行](settings/permissions.md#管理员运行)后，以上入口遵循同一授权，登录启动仍保持隐藏；该授权独立于特权服务。
+When [Run as administrator](settings/permissions.md#run-as-administrator) is enabled, all of these entry points share that authorization and sign-in autostart still remains hidden; this authorization is independent of the privileged service.
 
-### 后台的采样与内存
+### Background Sampling and Memory
 
-隐藏到托盘后，界面暂停绘制，采样、历史记录和规则继续运行。托盘与最小化状态各有独立的采样间隔，均默认为 5 秒；间隔超过 5 秒时，历史记录按该间隔写入。详见[刷新间隔](settings/data.md#刷新间隔)。
+While hidden in the tray, UI rendering pauses while sampling, history recording, and rules continue running. Tray and minimized states each have independent refresh intervals defaulting to 5 seconds; if an interval exceeds 5 seconds, history records at that interval. See [Refresh intervals](settings/data.md#refresh-intervals).
 
-桌面监控或任务栏监控显示期间，即使窗口最小化或隐藏到托盘，采样也按**刷新频率**进行，读数与窗口显示时一样随之更新，历史记录同样按此记录。**最小化时的刷新间隔**与**后台常驻时的刷新间隔**在此期间不生效。
+While the Desktop monitor or Taskbar monitor is visible, sampling follows **Refresh rate** even if the main window is minimized or hidden in the tray, so readings and history update at the foreground cadence; minimized and tray refresh intervals do not apply during that time.
 
-窗口隐藏或最小化时先释放渲染器缓存并收缩已解码图标；默认满 10 分钟后，再释放图表图像、剩余解码图标、组件预览与闲置托盘浮层，并归还未使用的内存。再次显示窗口时重绘图表。时长可在[数据与历史](settings/data.md#隐藏时释放内存)中调整或关闭。
+When the window hides or minimizes, Argus immediately releases renderer caches and shrinks decoded icons; after 10 minutes by default, it also releases chart bitmaps, remaining decoded icons, component previews, and idle tray overlays, and returns unused memory to the OS, redrawing charts when the window reopens. This delay can be adjusted or disabled in [Data and history](settings/data.md#free-memory-when-hidden).
 
-托盘常驻的 CPU、GPU 和内存开销的测量方法见[性能测量](../development/performance.md)。
+For how tray CPU, GPU, and memory overhead is measured, see [Performance measurement](../development/performance.md).
 
-## 托盘图标
+## Tray Icon
 
-托盘图标默认为**应用图标**，可在组件页的**托盘图标**下拉框中选择其他样式：
+The tray icon defaults to **App icon** and can be switched from the **Tray icon** dropdown on the Components page:
 
-- **走势**：Argus 标志的每列点对应一次采样，按当时的 CPU 占用由下往上点亮。最右一列为最新一次，以强调色显示；每次更新左移一列。
-- **占比**：按当前占用点亮相应数量的点。图标为 16–24 px 时共 25 个点，每点代表 4%；32 px 时为 100 个点，每点代表 1%。
-- **数字**：显示占用百分比。
-- **奔跑**：以五帧猫剪影循环跑动，帧间隔随 CPU 占用在 25–500 ms 之间变化；内存占用低于 70% 时跟随任务栏文字颜色，达到 70% 时为琥珀色，达到 90% 时为红色。
+- **Trend**: Each column of dots in the Argus emblem represents one sample, lighting from bottom to top according to CPU usage. The rightmost column is newest in the accent color, shifting left on each update.
+- **Share**: Lights a proportionate number of dots for current CPU usage—25 dots (4% each) at 16–24 px, or 100 dots (1% each) at 32 px.
+- **Number**: Displays the CPU usage percentage as digits.
+- **Runner**: Cycles a 5-frame cat silhouette at a frame interval between 25 ms and 500 ms based on CPU usage, colored by memory usage (taskbar text color below 70%, amber from 70%, red from 90%).
 
-走势、占比与数字按[阈值](#阈值)中 CPU 利用率一行变色：默认在 CPU 占用达到 80% 时，最新一列、已点亮的点与数字变为琥珀色；设置严重阈值后，达到时变为红色。标志与数字随任务栏的深浅色切换为白色或黑色，与系统图标一致。
+Trend, Share, and Number follow the CPU utilization row in [Thresholds](#thresholds): by default, the newest column, lit dots, or digits turn amber at 80% CPU and red at the Critical threshold if one is set. The emblem and digits switch between white and black to match the taskbar's light or dark theme, matching system icons.
 
-走势、占比与数字按当前刷新间隔更新：窗口显示时按**刷新频率**，隐藏到托盘时按**后台常驻时的刷新间隔**。奔跑动画独立于采样推进，速度与颜色按最近一次读数更新；暂无读数时以最低速度和任务栏文字颜色显示，切换到其他样式后停止推进动画。
+Trend, Share, and Number update at the active refresh interval (**Refresh rate** while visible, or **Refresh interval in the tray** while hidden). Runner animates independently of sampling, updating its pace and color from the latest reading; when no reading is available, it runs at minimum speed in the taskbar text color, and switching styles stops the animation loop.
 
-新版本就绪时，图标上显示强调色圆点：走势在标志的标题栏右侧，占比替换右上角的一个点，数字与奔跑在右上角，应用图标在右下角。
+When a new version is ready, an accent dot appears on the icon: right of the emblem's title bar for Trend, replacing the top-right dot for Share, at top-right for Number and Runner, and at bottom-right for App icon.
 
-托盘图标在同一程序路径下沿用稳定标识，Windows 可按同一图标保留任务栏或折叠区的显示位置。
+The tray icon uses a stable identifier per executable path so Windows remembers whether it belongs on the taskbar or in the overflow area.
 
-## 隐藏托盘图标
+## Hover Card and Quick Panel
 
-关闭组件页的**显示托盘图标**可隐藏托盘图标，Argus 仍在后台运行，采样、历史记录与规则不受影响。关闭前弹出确认对话框，按当前设置列出隐藏期间不可用的功能，以及仍可打开窗口的方式：
+While the hover card or quick panel is open, sampling switches to the foreground **Refresh rate** so readings and curves stay live, returning to the tray interval once closed. Both follow the app theme and fade in and out when **Window transition animations** and Windows animation effects are enabled.
 
-- 不可用：托盘图标及单击图标显示或隐藏窗口、悬停卡片（开启时）、快捷面板或托盘菜单、新版本的 Windows 通知（开启时）。
-- 仍可打开窗口：[全局快捷键](settings/shortcuts.md#全局快捷键)（已启用且注册成功时）、单击[任务栏监控](#任务栏监控)、双击[桌面监控](#桌面监控)、再次启动 Argus。
+### Hover Card
 
-三者均未启用时，对话框与组件页以琥珀色提示关闭窗口后仅能再次启动 Argus 打开窗口。图标隐藏期间，托盘分组中依赖图标的设置（托盘图标、悬停卡片、右键单击托盘图标）收起，重新显示图标后展开。新版本改为打开窗口后在右下角提示，见[有新版本时发送通知](settings/updates.md)。
+Resting the pointer over the tray icon opens the hover card (waiting 0.4 s after Windows registers hover so passing over the icon does not trigger it). It shows live CPU, memory, and GPU usage, network receive/send rates, and click / right-click hints.
 
-重新开启**显示托盘图标**无需确认，图标以当前样式与读数立即出现；隐藏期间的通知不再补发。
+Turning off **Hover card** falls back to the standard system tooltip showing CPU and memory usage.
 
-## 悬停卡片与快捷面板
+### Quick Panel
 
-悬停卡片或快捷面板打开期间，采样按窗口显示时的**刷新频率**进行，读数与曲线随之更新；关闭后恢复后台常驻时的间隔。卡片与面板跟随界面主题；开启**窗口过渡动画**且 Windows 动画效果开启时，二者淡入淡出。
+Right-clicking the tray icon (or pressing the Menu key while it has focus) opens the quick panel by default above the taskbar next to the tray icon:
 
-### 悬停卡片
-
-指针在托盘图标上停留片刻后显示悬停卡片：系统判定悬停后再等待 0.4 秒，指针掠过图标时不显示。卡片显示 CPU、内存与 GPU 的占用和网络的接收、发送速率，以及单击与右键单击的作用。
-
-关闭**悬停卡片**后，改为系统提示，显示 CPU 与内存占用。
-
-### 快捷面板
-
-右键单击托盘图标，或在图标获得焦点时按菜单键，默认打开快捷面板。面板位于托盘图标旁、任务栏上方，包含以下内容：
-
-- 顶部为版本号。有新版本时显示更新入口，单击**更新**打开更新对话框。
-- CPU、内存、GPU 与网络四块读数，各带最近 60 次采样的曲线。单击某一块打开性能页的对应设备。
-- CPU 占用最高的三个进程。单击进程可在进程页中定位该进程。
-- 底部为**打开 Argus**、暂停或继续刷新、**托盘设置**（打开组件页）与退出。
+- Version number at the top.
+- Four live cards for CPU, memory, GPU, and network, each with a 60-sample curve; click any card to jump to that device on the Performance page.
+- The three busiest processes by CPU; click any process to locate it on the Processes page.
+- Footer actions for **Open Argus**, Pause/Resume updates, **Tray settings** (opens Components), and **Exit Argus**.
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/tray-panel-dark.png">
-<img src="../images/guide/tray-panel-light.png" alt="快捷面板：顶部为 Argus 与版本号，中间是 CPU、内存、GPU 与网络四块读数及曲线，下方列出 CPU 占用最高的三个进程，底部是打开 Argus、暂停刷新、托盘设置与退出按钮">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/tray-panel-en-dark.png">
+<img src="../../docs/images/guide/tray-panel-en-light.png" alt="Quick panel: Argus title and version at the top, four live cards with curves for CPU, memory, GPU, and network in the middle, the top three CPU-consuming processes below, and Open Argus, Pause updates, Tray settings, and Exit Argus buttons at the bottom">
 </picture>
 
-单击面板以外的位置或按 Esc 关闭面板，再次右键单击托盘图标也会关闭它。面板关闭后可立即再次右键单击打开，不必等待。
+Click outside the panel, press Esc, or right-click the tray icon again to dismiss it. You can right-click immediately to reopen it without waiting.
 
-托盘图标位于**显示隐藏的图标**区域时，卡片与面板显示在该区域上方，不遮挡它。打开面板、指针移入面板或单击面板中的按钮时，隐藏的图标保持展开；单击其他位置或按 Esc 时两者一同关闭。
+When the tray icon is inside the **Show hidden icons** overflow flyout, the hover card and quick panel open above the flyout without covering it. Opening the panel, hovering it, or clicking buttons inside keeps the overflow flyout open; clicking outside or pressing Esc closes both together.
 
-### 托盘菜单
+### Tray Menu
 
-组件页的**右键单击托盘图标**可改为**菜单**。菜单只列出**显示 Argus**、**更新到 x.y.z**（新版本就绪时）与**退出**。
+**Right-clicking the tray icon** on the Components page can be switched to **Menu**, which lists only **Open Argus**, **Update to x.y.z** (when an update is ready), and **Exit Argus**.
 
-## 桌面监控
+## Desktop Monitor
 
-桌面监控以小窗口在桌面上显示所选读数，默认关闭，在[组件页](#组件页)开启。
+The Desktop monitor shows selected readings in a compact window on the desktop. It is off by default and enabled on the [Components page](#components-page).
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/desktop-monitor-dark.png">
-<img src="../images/guide/desktop-monitor-light.png" alt="桌面监控的列表样式：CPU、内存与 GPU 各显示一条占用横条与百分比，磁盘显示读取与写入速率，网络显示接收与发送速率">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/desktop-monitor-en-dark.png">
+<img src="../../docs/images/guide/desktop-monitor-en-light.png" alt="Desktop monitor in List layout: CPU, Memory, and GPU each show a utilization bar and percentage, Disk shows read and write rates, and Network shows receive and send rates">
 </picture>
 
-### 显示的读数
+### Readings Shown
 
-组件页的**显示的读数**像一张表：按设备类别分块，每块中左列是设备及区分它的信息，右侧是该设备可选的读数。桌面监控与任务栏监控按表中的顺序显示，默认顺序与可选的读数如下：
+**Readings shown** on the Components page is laid out like a table grouped by device category, with the device and identifying details on the left and its selectable readings on the right. Both the Desktop monitor and Taskbar monitor follow this table's order; the default order and available readings are:
 
-- **CPU**：利用率（默认）、温度、频率、功耗。
-- **内存**：占比（默认）、用量（GB）。
-- **GPU**：利用率（默认）、温度、显存占比、频率、功耗、风扇转速。
-- **磁盘**：读写速度（默认）、活动时间、温度。
-- **网络**：收发速率（默认）。
-- **其他**：电池电量、电池功率、正常运行时间。
+- **CPU**: Utilization (default), Temperature, Clock, Power.
+- **Memory**: Percentage (default), In use (GB).
+- **GPU**: Utilization (default), Temperature, Memory (VRAM %), Clock, Power, Fan.
+- **Disk**: Read & write (default), Active time, Temperature.
+- **Network**: Receive & send (default).
+- **Other**: Charge level (Battery), Up time.
 
-检测到多块显卡、磁盘或多个网卡时，表中为每个设备单独列出一行，可分别选择：
+When multiple GPUs, disks, or network adapters are detected, each device appears on its own row so you can pick readings per device:
 
-- 磁盘列出盘符（没有盘符时为“磁盘 N”）、型号与容量，网卡列出连接名称与适配器型号，显卡列出名称与专用显存。
-- 磁盘与网卡的第一行为**磁盘智能显示**与**全部网卡**：读写速度与收发速率为合计，磁盘活动时间与温度取最高的一块。只有一块磁盘或一个网卡时，只显示这一行。
-- 显卡的第一行为默认显卡，即专用显存最大的一块；未指定显卡的读数取它。
-- 所选设备按型号、名称记住，重新启动或重新插拔后仍对应同一设备。设备断开时读数显示破折号，表中保留一行“未连接”的设备，以便取消选择。
-- 指定设备的读数在桌面监控上以设备名开头（如“C: 温度”“UHD Graphics 770 利用率”），速率行以设备名为标题。在任务栏上以盘符、连接名称或显卡编号区分。多块显卡的编号与**性能**页一致，从“GPU0”开始。
+- Disks show drive letters (or "Disk N" when unmounted), model, and capacity; network adapters show connection name and adapter model; GPUs show name and dedicated VRAM.
+- The first row under Disk and Network is **Smart disk display** and **All network adapters**: rates are totals, while disk active time and temperature use the highest disk. With only one disk or network adapter, only this row appears.
+- The first GPU row is the default GPU (the one with the most dedicated VRAM), used by unspecified GPU readings.
+- Chosen devices are remembered by model and name across restarts and reconnects. Disconnected devices display a dash and keep a "Not connected" row in the table so you can deselect them.
+- Per-device readings prefix the device name on the Desktop monitor (such as "C: Temperature" or "UHD Graphics 770 Utilization") and use the device name as the rate heading; on the Taskbar monitor, they use drive letter, connection name, or GPU1 / GPU2.
 
-两个监控的读数顺序各自调整，松开后立即显示并保存：
+Reading order is configured independently for each monitor and saves immediately on drop:
 
-- 按住类别左侧的手柄或设备名称上下拖动，可调整类别的顺序，如把磁盘排在 CPU 之前。拖动中的类别跟随指针，原位置留出浅色空位，其余类别随之让位。
-- 拖动读数可调整它在本类别中的顺序，同一类别的各设备共用这一顺序；单击读数仍为勾选或取消。每组的第一项读数在桌面监控上以大号数值显示（曲线样式为该读数的曲线），如把功耗排在利用率之前，CPU 组即以功耗为首。
-- 设备的顺序不变：默认设备在前，其余按系统报告的顺序排列。
+- Drag a category handle or device name up or down to reorder categories (for example, placing Disk ahead of CPU). The dragged category follows the pointer while leaving a tinted placeholder and shifting other categories aside.
+- Drag a reading to reorder it within its category (shared across devices in that category); clicking still toggles selection. The first reading in each group is displayed as the primary large figure on the Desktop monitor (and as the curve in Curves style)—for example, moving Power before Utilization makes Power the CPU group's lead metric.
+- Device order within a category stays fixed: the default device first, followed by remaining devices in OS-reported order.
 
-### 显示方式与样式
+### Layout and Styles
 
-同一设备的连续读数合为一组，组名只写一次，组内其余读数以组件页的选项名（温度、频率、功耗、用量等）标注。
+Consecutive readings from the same device combine into one group with a single heading, labeling additional readings by their option name (Temperature, Clock, Power, In use, and so on).
 
-显示方式在组件页的**显示方式**中选择：
+Choose **Layout** on the Components page:
 
-- **面板**（默认）：按组竖排，有列表、曲线与仪表三种样式。
-- **横条**：把所有读数排成一行，适合放在屏幕边缘。组之间以竖线分隔，宽于显示器工作区时在组之间换行。
+- **Panel** (default): Stacks device groups vertically with List, Curves, and Gauges styles.
+- **Strip**: Lines all readings horizontally for placement along a screen edge, separated by vertical dividers and wrapping between groups if wider than the monitor's work area.
 
-面板的样式在组件页的**样式**中以卡片按所选读数预览，单击即切换：
+Panel styles preview your chosen readings as clickable cards under **Style**:
 
-- **列表**（默认）：每组首行为组名、进度条与数值。组内其余带刻度的读数（占比、温度、内存用量）各占一行进度条，同组的进度条左右对齐；频率、功耗等没有刻度的读数排在下方三列。
-- **曲线**：左侧为组名与数值，右侧为该组首项读数最近一分钟的曲线。曲线占满整组的高度，底边为 0、顶边为满值，磁盘与网络画出读写（收发）两条。
-- **仪表**：每组一块磁贴，两列排布。首项带刻度时画成圆环，右侧为组名与数值，其余读数排在磁贴下方；最后一行只剩一块时占满整行。
+- **List** (default): Each group's first row shows the group name, progress bar, and value. Additional bounded readings (percentages, temperatures, memory in use) each get an aligned progress bar row, while unbounded readings (clocks, power, and so on) arrange below in three columns.
+- **Curves**: Group name and value on the left, with a 1-minute curve for the group's first reading filling the full group height on the right (0 at bottom, max at top; dual lines for disk and network).
+- **Gauges**: Two-column tiles per group; bounded lead readings render as a ring gauge beside the name and value with extra readings below, and a lone tile on the last row spans full width.
 
-列表与曲线样式可在**分组**中选择组与组之间的区分方式：卡片（默认）、色条或分隔线。
+In List and Curves styles, **Grouping** sets how groups separate from each other: **Cards** (default), **Color strips**, or **Dividers**.
 
-### 进度条与颜色
+### Progress Bars and Colors
 
-占比、温度与电量带进度条（仪表样式为圆环，横条为竖向小条），频率、功耗、转速与运行时间只显示数值。没有读数时显示破折号；仅由内核传感器提供的读数改为注明原因，如“未开启”，见[读数缺失时的提示](settings/kernel-sensors.md#读数缺失时的提示)。
+Percentages, temperatures, and battery charge include progress bars (rings in Gauges, mini vertical bars in Strip), while clocks, power, fan speed, and up time display numbers only. Unavailable readings show a dash.
 
-**电池功率**显示所有电池的净充放电功率。放电为负，充电为正，曲线显示功率的绝对值。仅靠电池供电时，放电功率的绝对值是整机直流功耗。任一电池缺少功率读数时，合计值显示为破折号。
+Values and bars turn amber at the High threshold and red at the Critical threshold; see [Thresholds](#thresholds). By default, no Critical threshold is set, and amber triggers on:
 
-数值与进度条达到偏高阈值时变为琥珀色，达到严重阈值时变为红色，阈值可在[阈值](#阈值)中修改。默认不设严重阈值，以下情况变为琥珀色：
+- Percentages and CPU/GPU temperatures reaching 80% (80 °C).
+- Disk temperature reaching the drive's reported warning temperature, or 70 °C if unreported.
+- Battery on battery power at or below 20%.
 
-- 占比与 CPU、GPU 温度达到 80%（80 °C）。
-- 磁盘温度达到磁盘报告的警告温度，未报告时为 70 °C。
-- 电池未接通电源且电量不高于 20%。
+Disk and network display read/write and receive (↓) / send (↑) rates, following the **Network rate unit** setting.
 
-磁盘与网络显示读取与写入、接收（↓）与发送（↑）速率，网络速率的单位跟随**网络速率单位**设置。
+Default metric sources:
 
-各读数的取值方式：
+- Unspecified GPU readings use the GPU with the largest dedicated VRAM, falling back to "% TDP" when measured watts are unavailable.
+- Disk active time uses the busiest disk; disk temperature uses the hottest disk.
+- CPU power prefers package power and falls back to core power.
 
-- 显卡读数取专用显存最大的一块显卡，没有实测功耗时显示功耗占功耗预算的比例（% TDP）。
-- 磁盘活动时间取最忙的磁盘，磁盘温度取最热的磁盘。
-- CPU 功耗取封装功耗，没有时取核心功耗。
+### Window Position and Controls
 
-### 小窗口的位置与操作
+When first enabled, the Desktop monitor appears at the top-right corner of the primary display's work area. Drag anywhere on the window to move it (clamped inside the current display's work area); the position is remembered and resets to the primary display's top-right if that display disconnects.
 
-首次开启时，或开启时原显示器已断开，小窗口显示在主显示器工作区的右上角。按住任意位置可拖动，松开后记住位置。拖动时，小窗口始终位于指针所在显示器的工作区内。运行中原显示器断开时，小窗口暂时移到最近的显示器，原位置会保留。显示器重新连接后，小窗口自动回到保存的位置。若在断开期间拖动过小窗口，则保留新位置。
+When layout, style, or readings change, the window resizes while anchoring its right edge if positioned on the right half of the display (or its left edge otherwise), staying within the work area.
 
-切换显示方式、样式或读数时，小窗口随内容改变大小：位于显示器右半边时保持右边缘不动，否则保持左边缘不动，并始终留在工作区内。
+Clicking does not steal focus from the active window. Double-click to open Argus, or right-click to open its menu: **Open Argus**, **Layout** (List panel, Curves panel, Gauges panel, or Strip), **Always on top**, **Lock position**, **Component settings…**, and **Turn off desktop monitor**.
 
-单击不会让小窗口取得焦点，当前窗口保持活动。双击打开 Argus，右键单击打开菜单。菜单包括打开 Argus、显示方式（列表面板、曲线面板、仪表面板或横条）、置顶显示、锁定位置、组件设置（打开组件页）与关闭桌面监控。
+Hovering briefly over a device group opens that device's [Detail card](#detail-cards) beside the window—to the right of a panel (or left if space is tight) aligned with the group top, or below a strip or wide short panel (above if space is tight) centered on the group.
 
-指针在一组读数上停留片刻后，在小窗口旁打开该设备的[读数卡片](#读数卡片)。面板的卡片开在右侧（右侧空间不足时开在左侧），与该组顶端对齐。横条以及宽度超过高度两倍的矮面板，卡片开在下方（下方空间不足时开在上方），与该组居中对齐。
+Once open, moving to another group switches the card immediately (Battery and Up time have no card). You can move the pointer onto the card to interact with it; moving off both the window and card closes it after a brief delay, and pressing a mouse button on the monitor closes it immediately.
 
-卡片打开后，指针移到另一组时卡片随即换为该组的；电池与正常运行时间所在的组没有卡片。指针可移到卡片上操作，离开小窗口与卡片片刻后卡片关闭；在小窗口上按下鼠标按键时卡片立即关闭。
+Window options:
 
-小窗口的选项：
+- **Always on top**: On by default; turning it off lets other windows cover it normally.
+- **Lock position**: Prevents accidental dragging.
+- **Click-through**: Passes clicks and drags to windows underneath, disabling hover and detail cards; can only be turned off again on the Components page.
+- **Opacity**: 100% (default), 90%, 80%, 70%, or 60% across the whole window.
 
-- **置顶显示**：默认开启；关闭后与其他窗口按层叠顺序排列。
-- **锁定位置**：开启后无法拖动。
-- **鼠标穿透**：开启后，单击和拖动作用于下方的窗口，小窗口不再响应指针，也不打开读数卡片。只能在组件页关闭这一项。
-- **不透明度**：100%（默认）、90%、80%、70% 或 60%，作用于整个小窗口。
+The Desktop monitor follows the app theme and language.
 
-小窗口跟随界面主题与语言。
+## Taskbar Monitor
 
-## 任务栏监控
+The Taskbar monitor displays selected readings directly on the Windows taskbar. It is off by default and enabled on the [Components page](#components-page), defaulting to CPU, Memory, and Network with the same selectable metrics as the Desktop monitor.
 
-任务栏监控在任务栏上显示所选读数，默认关闭，在[组件页](#组件页)开启。默认显示 CPU、内存与网络，可选项与桌面监控相同。
+Text color adapts to the taskbar's light or dark theme just like the tray icon. Values turn amber at High and red at Critical using the shared [Thresholds](#thresholds) (curves change color too, while labels and capsule device dots keep their device colors). Text scales with taskbar height, filling most of the height on Windows 11.
 
-文字颜色跟随任务栏的深浅色，与托盘图标一致。数值达到偏高阈值时变为琥珀色，达到严重阈值时变为红色，阈值与桌面监控共用（见[进度条与颜色](#进度条与颜色)）。曲线样式的曲线同样变色；名称与胶囊的设备色圆点保持设备的颜色。文字大小随任务栏高度调整，在 Windows 11 的任务栏上占满大部分高度。
+### Taskbar Styles
 
-### 样式
+Under **Style** on the Components page, four cards preview your first two chosen readings as they will appear on the taskbar (wrapping into two rows in narrow windows):
 
-组件页的**样式**以四张卡片按所选的前两项读数预览各样式在任务栏上的效果，单击即切换；窗口较窄时卡片排成两行。四种样式如下：
+- **Labels** (default): Device-colored name on the left and value on the right, arranged in two rows by default (or one row). Single-value readings pair into two-row columns while disk and network rates each occupy a column; in one-row mode, readings line up horizontally. A taskbar too short for two rows always uses one row.
+- **Curves**: A tinted mini-tile per item with name and value above a 40-sample sparkline in the device color (CPU cyan, Memory purple, GPU pink, Disk amber, Network green), shifting to amber or red on threshold alerts.
+- **Capsules**: Rounded pills in a single row showing a device-colored dot, name, and value; disk and network pair both rates in one capsule behind device-colored arrows.
+- **Large figures**: One column per item with a small device-colored label above a large left-aligned figure and smaller dimmed unit; disk and network stack their two rates in two rows.
 
-- **标签**（默认）：设备色的名称在左、数值在右，默认排成两行，也可改为一行。单个数值的读数按顺序两两成列，磁盘与网络的两项速率各占一列；排成一行时按顺序横向排列。任务栏低于两行文字所需的高度时固定为一行。
-- **曲线**：每项一张浅色小卡片，名称和数值在上，下方是最近 40 次采样的走势。曲线使用设备的颜色（CPU 青、内存紫、GPU 粉、磁盘琥珀、网络绿），读数偏高时变为琥珀色，严重时变为红色。
-- **胶囊**：每项一枚圆角胶囊，排成一行，依次为设备色圆点、名称和紧随其后的数值。磁盘与网络的两项速率合用一枚，各自跟在设备色箭头之后。
-- **大数字**：每项一栏，设备色的小名称在上，大号数字在下并与名称左对齐，单位缩小并减淡。磁盘与网络的两项速率排成两行。
+In Curves style, percentages and temperatures scale to 100; rates scale to the window peak (at least 1 MB/s so idle stays near the bottom); clocks, power, and fan speed scale between their window min and max so changes stand out.
 
-曲线样式中，占比与温度按 100 计；速率按这段时间的最高值计，至少 1 MB/s，空闲时曲线贴近底部；频率、功耗与转速按这段时间的最低值与最高值之间计，以便看出变化。
+Curves, Capsules, and Large figures require two-row height and fall back to Labels on a low taskbar.
 
-曲线、胶囊与大数字需要两行文字的高度，任务栏较矮时按标签显示。
+Labels, Capsules, and Large figures reserve space per reading based on the widest value seen in the last minute—widening immediately when needed and shrinking only after a full minute—so items stay compact without jitter. Curves uses fixed maximum widths so tiles never shift.
 
-标签、胶囊与大数字样式按最近一分钟内出现过的最宽数值为每项读数留出位置：数值变宽时立即加宽，变窄一分钟后才收窄，读数之间不留多余空白。曲线样式按数值可能的最大宽度定宽，读数变化时位置不变。
+Appearance options under **Taskbar monitor** apply immediately and update the style previews:
 
-组件页的**任务栏监控**分组提供以下外观设置，更改后立即生效并同步更新样式预览：
+- **Rows**: **Two rows** (default) or **One row**, applying to Labels on a horizontal taskbar (low taskbars always use one row).
+- **Value color**: **Plain** (default) or **Colored**, applying to Labels. Plain matches taskbar text while Colored uses device colors; High/Critical values still turn amber/red and label colors stay unchanged.
+- **Text size**: **Small**, **Medium** (default), or **Large** (0.85×, 1.0×, or 1.1× on top of taskbar height scaling), across all four styles and vertical taskbars.
+- **Font**: Defaults to Segoe UI Variable and can be set to any installed font independently of the [Interface font](settings/appearance.md#interface-font-and-monospaced-font), across all four styles; see [Taskbar monitor font](#taskbar-monitor-font).
+- **Opacity**: 100% (default), 90%, 80%, 70%, or 60% for text, tiles, and capsules; the window draws no solid backdrop so the taskbar always shows through, and hover highlights stay crisp.
 
-- **行数**：**两行**（默认）或**一行**，仅作用于水平任务栏上的标签样式；任务栏较矮时固定为一行。
-- **数值颜色**：**单色**（默认）或**彩色**，仅作用于标签样式。单色跟随任务栏文字颜色，彩色按设备着色；偏高与严重的数值仍为琥珀色与红色，设备名称颜色不变。
-- **字号**：**小**、**中**（默认）或**大**，在随任务栏尺寸缩放的基础上按 0.85、1.0 或 1.1 倍显示，作用于全部四种样式及垂直任务栏。
-- **字体**：默认为 Segoe UI Variable，可选用本机已安装的其他字体，与设置页的[界面字体](settings/appearance.md#界面字体与等宽字体)分开设置，作用于全部四种样式。详见下文[任务栏监控的字体](#任务栏监控的字体)。
-- **不透明度**：100%（默认）、90%、80%、70% 或 60%，作用于文字、卡片与胶囊。窗口不绘制整体底板，任务栏底色始终透出，悬停底色保持不变。
+### Taskbar Monitor Font
 
-### 任务栏监控的字体
+Click the font name on the **Font** card to open the font picker, which shares the list, search, and keyboard controls of the [Interface font](settings/appearance.md#interface-font-and-monospaced-font) dialog. The right side previews the first two Taskbar monitor readings using your current style, text size, value color, and opacity, and warns if the font lacks characters for the current language or has proportional digits that cause jitter. Selecting **Default** at the top or clicking **Restore default** on the card resets to Segoe UI Variable.
 
-单击**字体**卡片上的字体名称打开选择对话框，列表、搜索与键盘操作与[界面字体](settings/appearance.md#界面字体与等宽字体)的对话框相同。右侧以所选字体绘制任务栏监控的前两项读数，按当前的样式、字号、数值颜色与不透明度显示，并说明字体缺少界面语言的字符或数字宽度不一（读数变化时左右晃动）。第一项**默认**恢复 Segoe UI Variable，卡片上的**恢复默认**作用相同。
+Numbers render with tabular digits, and missing glyphs fall back to system fonts for the current display language. Changing the font recalculates reserved widths for all readings.
 
-数值按字体的等宽数字绘制，字体缺少的字符按界面语言改用系统字体显示。更换字体后，各项读数按新字体的宽度重新留出位置。
+If a saved font is missing (uninstalled or synced from another PC), is a symbol font, or lacks Latin letters, the Taskbar monitor falls back to the default font and explains why in red on the card while keeping your saved setting so it resumes automatically once the font is installed and Argus restarts. Fonts are stored by English family name so switching display language does not affect them.
 
-保存的字体在本机找不到（已卸载，或设置来自其他电脑）、为符号字体或不含拉丁字母时，任务栏监控改用默认字体，卡片上以红字说明原因；设置保持不变，安装该字体后重新启动 Argus 即恢复使用。字体按英文名称保存，切换界面语言不影响已保存的设置。
+### Number Format
 
-### 数值格式
+**Number format** on the Components page controls how percentages, temperatures, and rates are formatted across all four Taskbar monitor styles without affecting the Desktop monitor, hover card, tray icon, or clocks/power/fan/memory-in-use/up-time formatting. Three preview cards (rendered as two-row Labels with your current text size, value color, and opacity) switch presets on click:
 
-组件页的**数值格式**决定任务栏监控中占比、温度与速率的写法，作用于全部四种样式；桌面监控、悬停卡片与托盘图标不受影响，频率、功耗、转速、内存用量与运行时间也保持原来的写法。三张卡片以示例读数按当前的字号、数值颜色与不透明度预览（标签样式、两行），单击即切换：
+- **Standard** (default): Matches the Desktop monitor, e.g., `74%`, `1.3 MB/s`, `86 KB/s`.
+- **Compact**: Drops `B` and `/s` on rates to keep only the unit's first letter (starting at `K`), drops decimals at 10 and above, and promotes to the next unit at 1000, e.g., `1.3M`, `12M`, `86K`. Percentages and temperatures stay unchanged.
+- **Steady**: Shows the average of the latest 3 samples using Standard formatting.
 
-- **标准**（默认）：与桌面监控相同，如 74%、1.3 MB/s、86 KB/s。
-- **紧凑**：速率省去 B 与 /s，仅写单位的首字母，最小以 K 计；10 及以上不保留小数，达到 1000 时改用下一单位，如 1.3M、12M、86K。占比与温度不变。
-- **平稳**：显示最近 3 次采样的平均值，写法与标准相同。
+Click **Show options** to customize individual controls; any combination differing from the three presets selects **Custom** and summarizes non-default options:
 
-单击**调整各项**可逐项设置。设置与三种预设均不同时选中**自定义**，其后列出与标准不同的各项：
+- **Rate style**: Standard (default) or Brief (same as Compact).
+- **Smallest rate unit**: **Auto** (default) or `MB/s` (`MiB/s` under IEC units), forcing rates below 1 MB/s to show in MB/s (e.g., `0.1 MB/s`), or at least `Mbps` when using [bits per second](metrics.md#network-rate-units).
+- **Decimals**: **Auto** (default), **0**, or **1**, applying to percentages, temperatures, and rates. Auto matches the Desktop monitor (whole numbers for percentages, temperatures, and KB/s; 1 decimal for MB/s and bit rates; 2 decimals for GB/s; under Brief rates, 1 decimal below 10, 0 decimals at 10+, and 0 decimals for `K` byte rates).
+- **Percent sign**: **Show** (default) or **Hide** (numbers only).
+- **Smoothing**: **Off** (default), **Average of 2**, or **Average of 3**. Smoothing affects displayed digits only—threshold colors still evaluate the latest raw sample, and curves, history, and other components keep raw values.
 
-- **速率写法**：完整写法（默认）或简洁写法，后者与紧凑相同。
-- **速率的最小单位**：**自动**（默认）或 MB/s（字节单位为 IEC 时为 MiB/s）。选择后低于 1 MB/s 的速率也以 MB/s 显示，如 0.1 MB/s；网络速率以[比特每秒](metrics.md#网络速率的单位)显示时至少以 Mbps 计。
-- **小数位**：**自动**（默认）、**0 位**或 **1 位**，作用于占比、温度与速率。自动时与桌面监控相同：占比与温度取整，速率在 KB/s 时取整、MB/s 时保留 1 位、GB/s 时保留 2 位，比特速率保留 1 位；简洁写法下速率低于 10 时保留 1 位、10 及以上取整，以 K 计的字节速率仍取整。
-- **百分号**：**显示**（默认）或**隐藏**，隐藏后占比仅写数字。
-- **数值平滑**：**关**（默认）、**2 次平均**或 **3 次平均**，按最近几次采样的平均值显示数值。平均仅改变显示的数字：颜色仍按最新一次读数与阈值判定，曲线样式的走势、历史记录与其他组件照常使用每次采样的原值。
+### Reading Labels
 
-### 读数的标注
+Readings are labeled by device name such as `CPU`, `GPU1`, or `C:`. When consecutive readings belong to the same CPU or GPU, the first uses the device name and subsequent ones use the parameter name—for example, `CPU 74%` followed by `Temp 75 °C` and `Power 88 W`.
 
-读数以设备名称标注，如 CPU、GPU1、C: 等。同一 CPU 或 GPU 的读数相邻时，第一项写设备名称，其后各项写参数名称，如“CPU 74%”之后为“温度 75 °C”“功耗 88 W”。
+Curves, Capsules, and Large figures distinguish devices by color so parameter names always apply. Labels also uses device colors (except Up time, which uses muted text because it belongs to no device), and uses parameter names only when placed directly beneath (or in one-row mode, immediately right of) another reading from the same device.
 
-曲线、胶囊与大数字以设备的颜色区分设备，参数名称总是如此显示。标签样式的名称同样使用设备的颜色，运行时间不属于任何设备，名称保持较浅的文字颜色；参数名称只在同一设备的读数正上方（排成一行时为紧邻的左侧）时使用，否则仍写设备名称。
+Under **Readings shown** on the Components page, hovering over a selected Taskbar monitor reading reveals `⋯`. Click `⋯` to set a custom taskbar name up to 12 characters with a live taskbar-colored preview; press Enter or click outside to save, or Esc to cancel. Clearing the box or clicking **Restore default name** restores the localized default name. Renamed readings display their custom name in quotes on the Components page.
 
-在组件页的**显示的读数**中，指针移到任务栏监控已选的读数上时，其旁出现 ⋯。单击 ⋯ 可设置该读数在任务栏上的名称，最多 12 个字符；名称框中的预览以任务栏的颜色绘制该读数，随输入更新。按 Enter 或单击名称框以外的位置保存，按 Esc 取消。名称留空或单击**恢复默认名称**即使用默认名称，默认名称随界面语言变化。设置了名称的读数在组件页中以引号注明该名称。
+Custom names replace both device and parameter names across all four styles; disk and network rates keep their direction markers after the custom name (e.g., `Net↓`, `Net↑`). Custom names apply only to the Taskbar monitor and persist even if the reading is temporarily unchecked.
 
-标签样式中，默认名称还取决于读数所在的位置：排在一列首行的读数显示设备名称（如“GPU”），排在同一设备的读数之下（单行时为之后）的显示参数名称（如“功耗”），名称框的预览与之一致。
+Disk rates default to Read on top and Write below, and network rates default to Receive (↓) on top and Send (↑) below. Hovering over a selected disk or network rate shows `⇅` before `⋯`: click to swap their top/bottom (or left/right in one-row mode) order. Swapped items keep `⇅` highlighted in the accent color; click again to restore. Swap state is saved per reading (independently per specific disk or adapter) and applies across all four styles, previews, rename preview, and the `+N` card, without affecting the Desktop monitor, detail cards, or tray icon.
 
-自定义名称在四种样式中同时取代设备名称与参数名称；磁盘与网络的两项速率在名称后保留原有的标记，如“Net↓”“Net↑”。名称仅用于任务栏监控，不影响桌面监控、悬停卡片与托盘图标。取消勾选的读数保留名称，再次勾选后继续使用。
+### Vertical Taskbar
 
-磁盘的两项速率默认读取在上、写入在下，网络的两项速率默认接收（↓）在上、发送（↑）在下。指针移到已选的磁盘或网络速率上时，⋯ 之前另有 ⇅：单击即交换两项速率的位置，排成一行时交换前后顺序。交换后 ⇅ 以强调色常显，再次单击恢复默认位置。设置按读数保存，指定了设备的磁盘或网卡速率各自设置。交换作用于四种样式、样式预览、名称框预览与“+N”卡片，不影响桌面监控、读数卡片与托盘图标。
+When the taskbar is docked on the left or right edge of the screen, readings stack vertically with each label above its value across all four styles:
 
-### 垂直任务栏
+- Labels stacks device-colored names over values.
+- Large figures enlarges values, shrinking digits by up to 20% first if value + unit is too wide.
+- Curves and Capsules span the full taskbar width, with Capsule dots placed before the name.
 
-任务栏位于屏幕左侧或右侧（垂直任务栏）时，读数沿任务栏自上而下排列，每项读数的名称在上、数值在下。四种样式各自竖排：
+Disk and network rates stack beneath their device-colored arrows. If a value plus unit does not fit horizontally, the unit moves beside the label (e.g., `↓ MB/s` over `12.4`), or onto its own line below the value if needed—decided from maximum possible width so row height never jumps.
 
-- 标签为设备色的名称加数值。
-- 大数字的数字更大，放不下“数字 + 单位”时先把数字缩小至多五分之一。
-- 曲线与胶囊为占满任务栏宽度的卡片与胶囊，胶囊的设备色圆点位于名称之前。
+Text scales with taskbar width. Because vertical taskbars have limited free space, typically only the first few readings fit; see [Position](#position).
 
-磁盘与网络的两项速率上下排列，各自在设备色箭头之下。数值连同单位放不下时，单位移到名称之后，如“↓ MB/s”下方为“12.4”；名称之后也放不下时，单位单独排在数值下一行。是否移动按数值可能的最大宽度决定，读数变化时高度不变。
+### Display
 
-文字大小随任务栏宽度调整。垂直任务栏的空余位置有限，通常只放得下前几项读数，见[位置](#位置)。
+By default, the Taskbar monitor appears on the primary display's taskbar. On multi-monitor setups, switch to another display under **Display** on the Components page or from the taskbar monitor's right-click panel. Displays are remembered by hardware identity across restarts and same-port reconnects, while **Main display** always follows Windows' primary display setting.
 
-### 显示器
+If the chosen display disconnects or has no taskbar (when Windows' **Show my taskbar on all displays** is off), the monitor temporarily falls back to the main display and moves back within ~2 seconds once the chosen taskbar returns. The same applies when switching projection modes (Win+P): returning to Extend restores the monitor to your chosen display automatically.
 
-任务栏监控默认显示在主显示器的任务栏上。有多个显示器时，可在组件页的**显示器**或面板中改为其他显示器的任务栏。所选显示器按显示器本身记住，重新启动或在同一接口重新插拔后仍对应同一台；**主显示器**始终跟随系统设置的主显示器。
+Secondary taskbars have no notification area, so readings appear beside the clock at the right end.
 
-所选显示器未连接或未显示任务栏（关闭了**在所有显示器上显示任务栏**）时，监控暂时显示在主显示器的任务栏上；该显示器的任务栏出现后约两秒内移回。切换投影模式（Win+P）时同样如此：所选显示器暂时关闭或成为唯一的显示器后，恢复扩展时监控回到所选显示器的任务栏，无需重新选择。
+### Position
 
-其他显示器的任务栏没有通知区域，读数位于其右端的时钟旁。
+By default, the Taskbar monitor sits **Next to tray**. On Windows 11 with centered taskbar buttons, you can switch to **Left side** (top on a vertical taskbar); when the Widgets button is visible, the monitor yields space to it (unless Widgets is disabled via Group Policy).
 
-### 位置
+On the native Windows 11 taskbar, readings avoid overlapping the Start button and centered taskbar icons:
 
-任务栏监控默认位于**托盘旁**，可改为**任务栏左侧**（垂直任务栏上为顶部）。Windows 11 原生任务栏须按钮居中，按钮靠左排列时监控仍位于托盘旁；任务栏显示小组件按钮时，监控向内让出它的位置，其他显示器的任务栏同样如此；小组件按钮被组策略禁用时不让出。
+- Both positions compute available room relative to the Start button, taking symmetry of centered icons into account.
+- If readings exceed available room, only the first items that fit are shown in order, with the overflow counted as `+N`; if not even one reading fits on the chosen side, it falls back to the other side.
+- As windows open and close, the visible count adjusts automatically.
 
-空间放不下全部读数时，各样式都只显示完整的读数：磁盘与网络的两项速率同时显示或同时略去。显示的读数之后（垂直任务栏上为下方）是“+N”，N 为未显示的项数；连“+N”也放不下时省略。未显示的读数可在卡片与面板中查看，见[单击与面板](#单击与面板)。
+When taskbar buttons are left-aligned (or top-aligned vertically), readings sit next to the tray after the Start button and may overlap part of the taskbar button strip.
 
-资源管理器重新启动后，监控自动回到任务栏。任务栏移到屏幕的其他边时，监控随之改为相应的排列。在任务栏设置中更改按钮的对齐方式或小组件按钮后，监控随即按新设置调整位置，无需重新启动 Argus；以管理员身份运行时同样如此。
+On Windows 10 or StartAllBack enhanced classic taskbars, the monitor uses the space yielded by the task button area, hides temporarily if not even one item fits, shifts as the tray grows or shrinks, and returns its space when turned off or when Argus exits.
 
-#### Windows 11 原生任务栏
+Whenever space is tight, only complete readings are shown (both disk rates or both network rates show or hide together), followed by `+N` (below on vertical taskbars) for hidden readings, omitting `+N` too if it cannot fit. Hidden readings remain accessible from the card and panel; see [Clicking and panel](#clicking-and-panel).
 
-Windows 11 原生任务栏的读数不遮挡开始按钮、任务按钮与小组件按钮：
+If Windows Explorer restarts, the monitor reattaches automatically; moving the taskbar to another screen edge adapts the layout automatically.
 
-- 两处位置都按这些按钮的实际位置计算空余，任务按钮显示标签时同样如此。
-- 读数多于空余时只显示放得下的前几项，按读数的顺序选取，其余的以“+N”计数；所选位置一项都放不下时改用另一处。
-- 打开或关闭窗口使按钮增减、标签变宽时，读数约 1 秒内随之调整。
+### Clicking and Panel
 
-按钮靠左（垂直任务栏上靠上）排列时，读数位于托盘旁、最后一个任务按钮之后。
+Click the Taskbar monitor to show or hide the Argus window, just like clicking the tray icon. Hovering highlights the hovered reading (each row in two-row Labels, both rates together for disk/network, or the whole tile/capsule/`+N`; Battery and Up time have no card and do not highlight) and after a short pause opens that device's [Detail card](#detail-cards) above it. Hovering `+N` lists all hidden readings by full name in the taskbar's number format, capped to the display work area with scrolling if needed.
 
-#### Windows 10 与经典任务栏
+Adjacent readings belonging to the same device share one highlight block and open one combined card above the block (for example, adjacent CPU utilization, temperature, and power merge into a single highlight, and adjacent Capsules or Curves tiles brighten together).
 
-在 Windows 10 与经典任务栏（StartIsBack、StartAllBack 等）上，监控按任务按钮区能让出的空间显示前几项读数。连一项都放不下时，监控暂时隐藏。托盘区随图标增减变宽或变窄时，读数随之移动。关闭监控或退出 Argus 时，监控归还占用的空间。两种位置如下：
+Once a card is open, moving within the same block keeps the card steady; moving to another block glides the card over and cross-fades its contents (switching immediately when **Window transition animations** or Windows animation effects are off). You can move the pointer onto the card to interact; leaving both monitor and card closes it shortly, and clicking the monitor closes it immediately.
 
-- **托盘旁**：任务按钮区从末端缩短，监控位于其后。
-- **任务栏左侧**：监控位于开始按钮及其后的搜索、任务视图等按钮之后，任务按钮区从起点缩短、整体后移，末端不变。StartAllBack 的按钮靠左或**图标居中**而开始按钮仍在最左侧时同样如此。
-- 经典任务栏把开始按钮与任务按钮一同居中时（如 StartAllBack 的**图标居中：连同开始按钮**），**任务栏左侧**改用开始按钮之前的空白（位于天气等按钮之后），不收窄任务按钮；该处一项读数都放不下时，监控位于托盘旁。
+Right-clicking opens the Taskbar monitor panel above the monitor (beside it on vertical taskbars):
 
-TrafficMonitor 等程序同样收窄经典任务栏的任务按钮区以放置自己的窗口时，监控保留其收窄，两者并排显示。监控位于任务栏左侧而其他程序位于托盘旁时同样如此。
+- **Style**: Four live preview cards of your first two readings; click to switch.
+- **Display**: Lists Main display and all connected displays on multi-monitor setups; clicking moves the monitor and closes the panel.
+- **Readings shown**: Rows for CPU, Memory, GPU, Disk, Network, and Other in Taskbar monitor order. Active readings highlight in their device color; readings hidden for lack of space show a dashed outline labeled "Not shown" with a count above the list.
 
-### 偏移
+Drag category names or readings inside the panel to reorder them just like on the Components page. Multiple GPUs or disks switch via tabs (a dot marks tabs with selected readings, and hovering shows the model); network adapters appear individually.
 
-**位置**下方的**偏移**设定监控与托盘（或任务栏左缘、垂直任务栏的顶端）之间留出的距离，可为其他程序放在任务栏上的小组件让出位置。偏移按 100% 缩放的像素计算，随任务栏所在显示器的缩放放大；默认为 0。
+The bottom of the panel provides **Component settings…** and **Turn off taskbar monitor**. Switching styles or toggling readings keeps the panel open and saves immediately; click outside, press Esc, or right-click the monitor again to close.
 
-- 拖动滑块或在框中输入像素数后，监控随即移动；**恢复默认**回到 0。
-- 滑块只能拖到仍显示一项读数的位置，滑块下的刻度标出读数全部显示的最远位置，下方的说明给出还可移动的像素数。
-- **托盘旁**与**任务栏左侧**分别保存偏移。监控所选的位置放不下读数而改到托盘旁时，使用托盘旁的偏移，此时偏移行调整的也是托盘旁的偏移。
-- 托盘旁的偏移从托盘算起；Windows 10 显示资讯和兴趣时从它算起。在 Windows 10 与经典任务栏上，监控之前的任务按钮区随之缩短。
-- 任务栏左侧的偏移从任务栏左缘算起；在 Windows 10 与经典任务栏上从任务按钮区原本的起点算起，监控之后的任务按钮区随之缩短。
-- 偏移超出空余（例如任务按钮增多）时，监控停在空余的尽头，放不下的读数以“+N”标出；偏移本身保持不变，空余变大后读数恢复显示。
+### Detail Cards
 
-也可在任务栏上直接移动监控：右键单击任务栏监控，在面板中单击**调整位置**。任务栏上以虚线框标出监控可放置的空余，监控上方的浮动条显示它与托盘（或任务栏左缘、垂直任务栏的顶端）之间的距离。
+Detail cards appear when hovering a reading on the Taskbar monitor or a device group on the [Desktop monitor](#window-position-and-controls), updating live with each sample:
 
-- 拖动监控即可移动；靠近空余的一端或读数全部显示的最远位置时，监控吸附到该处。方向键每次移动 1 像素，按住 Shift 时每次移动 10 像素。
-- 单击**完成**、按 Enter 或单击任务栏以外的位置时保存；单击**取消**或按 Esc 时回到原来的位置。**恢复默认**把监控移回偏移为 0 的位置。
-- 移过读数全部显示的最远位置时，浮动条给出未显示的读数项数。
+- **Device**: Name and model ("All network adapters" when unspecified, busiest disk when unspecified, or "Not connected" with blank values for a disconnected specific adapter).
+- **Primary reading**: Utilization for CPU/GPU, percentage for Memory, active time for Disk, receive/send rates for Network, beside a 60-sample curve.
+- **Three stats**: Temperature, Clock, Power for CPU; In use, Available, Committed for Memory; Temperature, Memory, Power for GPU; Read, Write, Temperature for Disk; Connection, Type, Link speed for Network.
+- **Busiest**: Top 5 apps summed across all their processes (with process count after each name) plus a combined row for remaining processes. GPU cards count only that GPU's engines and label each app's busiest engine. Disk and network app rates are totals across all disks or adapters (noted when viewing a specific device); when per-process disk requires the privileged service or per-process network is unavailable, the card explains why.
 
-### 单击与面板
+Click an app to locate it on the Processes page. Hovering reveals `⋯`; click `⋯` or right-click to **Go to process**, **Open file location**, or end the process (**End all N processes** for multi-process apps, confirmed in the main window).
 
-单击任务栏监控显示或隐藏窗口，与单击托盘图标相同。指针所在的读数显示底色，表示停留在此可打开它的卡片。两行标签中每项读数各占一行，磁盘与网络的两项速率作为一项；胶囊、曲线卡片与“+N”自身变亮。电池电量、电池功率与正常运行时间没有卡片，不显示底色。停留片刻后在指针所在的读数上方打开该设备的[读数卡片](#读数卡片)。停在“+N”上时，卡片以完整名称列出未显示的读数，数值的写法与任务栏上相同；读数较多时卡片不超出所在显示器的工作区，列表可滚动。
+Footer links **Open in Performance** (hidden for disconnected adapters) and **View history** jump to those pages. Hiding the Taskbar or Desktop monitor closes any open card.
 
-相邻且属于同一设备的读数打开同一张卡片，合为一块，一起显示底色，卡片在整块上方打开。如 CPU 的占用、温度与功耗相邻时，三项的标签连同其间的空隙连成一片底色，指针在其中任一项上都打开 CPU 的卡片；同一块的胶囊与曲线卡片一起变亮。
+## Components Page
 
-卡片打开后，指针在同一块中移动时卡片保持不变；移到另一块时，卡片滑到该块上方并换为它的卡片，内容随之淡入。关闭设置页的**窗口过渡动画**或 Windows 的动画效果时，卡片直接换到新的位置。电池与正常运行时间没有卡片。指针可移到卡片上操作，离开监控与卡片片刻后卡片关闭；单击监控时卡片立即关闭。
+The Components page centralizes settings for the System tray, Desktop monitor, Taskbar monitor, and Thresholds, plus a preview of the planned Crow's nest component. Its left sidebar lists five sections—System tray, Desktop monitor, Taskbar monitor, Thresholds, and More components—behaving like [Settings](settings.md): highlighting follows scroll, clicking jumps directly, content caps at 960 px wide, and the sidebar hides in narrow windows.
 
-右键单击打开任务栏监控的面板，位于监控上方（垂直任务栏上位于监控旁）。面板包含：
+Opening Components from **Tray settings** in the quick panel or **Component settings…** in the Desktop or Taskbar monitor jumps straight to the matching section. The **Tray and components** card under **Settings → Startup and tray** also links here.
 
-- **样式**：四张卡片按所选的前两项读数显示各样式的实际效果，单击即切换。
-- **显示器**：有多个显示器时，列出主显示器与各显示器的名称。单击后监控移到该显示器的任务栏，面板随之关闭。
-- **显示的读数**：按任务栏监控的顺序分行列出 CPU、内存、GPU、磁盘、网络与其他，选项与组件页相同。选中的读数以该设备在任务栏上的颜色标示；因空间不足未显示的读数改用虚线框并注明“未显示”，列表上方注明其项数。
+Settings in the System tray section:
 
-按住类别名称上下拖动可调整类别的顺序，拖动读数可调整它在本类别中的顺序，与在组件页调整相同。GPU 与磁盘有多个设备时以标签切换设备，标签上的圆点表示该设备有已选读数，指针停留在标签上时显示型号；网卡各自作为一项。
-
-面板底部为**组件设置**、**调整位置**与**关闭任务栏监控**。屏幕放不下整个面板时，样式与读数部分可滚动，底部的按钮始终显示。切换样式与勾选读数时面板保持打开，更改立即显示在任务栏上并保存。单击面板以外的位置、按 Esc 或再次右键单击任务栏监控时，面板关闭。
-
-### 读数卡片
-
-读数卡片在指针停在任务栏监控的读数或[桌面监控](#小窗口的位置与操作)的一组读数上时打开，显示读数所属设备的概况与占用它最多的应用，随采样更新：
-
-- **设备**：名称与型号。网络读数未指定网卡时注明“全部网卡”，磁盘读数未指定磁盘时注明最繁忙的磁盘。指定的网卡未连接时，显示其名称并注明“未连接”，各项数据留空。
-- **主读数**：CPU 与 GPU 为利用率，内存为占比，磁盘为活动时间，网络为接收与发送速率，旁边是最近 60 次采样的曲线。
-- **三项数据**：CPU 为温度、频率与功耗，内存为用量、可用与已提交，GPU 为温度、显存与功耗，磁盘为读取、写入速度与温度，网络为连接、类型与链路速度。
-- **占用最高**：按应用合计其全部进程的占用，列出前 5 个应用，名称与进程页按应用视图中的行一致，名称后注明进程数；其余进程合计为一行。GPU 卡片只统计该 GPU 的引擎，应用的占用取其最忙的引擎，名称后另注明该引擎。进程的磁盘与网络速率是它在全部磁盘或网卡上的合计，指定了磁盘或网卡时，卡片注明这一点。进程的磁盘读数需要特权服务、或暂无逐进程网络流量数据时，此处说明原因。
-- **显存读数**：从显存读数打开的卡片，占用最高改按专用 GPU 内存排列，用量为全部 GPU 的合计。
-
-单击某个应用，在进程页中定位它。指针移到应用上时显示“⋯”，单击“⋯”或右键单击该应用，可**转到进程**、**打开文件位置**或结束进程；应用有多个进程时为**结束全部 N 个进程**，在主窗口中确认后执行；关闭[**结束进程前确认**](settings/appearance.md)后立即执行。
-
-卡片底部的**在性能页打开**转到该设备的性能页（指定的网卡未连接时不显示），**查看历史**打开历史页。任务栏监控或桌面监控隐藏时，卡片随之关闭。
-
-## 组件页
-
-组件页集中托盘、桌面监控、任务栏监控与读数阈值的设置，并列出规划中的瞭望台。左侧列出托盘、桌面监控、任务栏监控、阈值与更多组件五个分组，与[设置页](settings.md)相同：列表跟随滚动标出当前位置，单击分组可直接跳转；内容随窗口适当加宽，最宽 960 px；窗口较窄时不显示列表。
-
-从以下入口打开组件页时，直接显示对应的分组：快捷面板的**托盘设置**、桌面监控菜单的**组件设置**、任务栏监控面板的**组件设置**。设置页**启动与后台**分组中的**托盘与组件**卡片也可直接打开本页。
-
-桌面监控与任务栏监控关闭时，分组中仅显示开关，其余设置收起；开启后依次展开。任务栏监控的**行数**与**数值颜色**仅用于标签样式，选择其他样式时同样收起。收起与展开的方式与[设置页](settings.md)相同。
-
-托盘分组的设置项如下：
-
-| 设置项 | 取值 | 作用 |
+| Setting | Options | Effect |
 | --- | --- | --- |
-| 显示托盘图标 | 开启（默认）、关闭 | 关闭后 Argus 仍在后台运行，见[隐藏托盘图标](#隐藏托盘图标) |
-| 托盘图标 | 应用图标（默认）、走势、占比、数字、奔跑 | 托盘图标的样式，见[托盘图标](#托盘图标) |
-| 悬停卡片 | 开启（默认）、关闭 | 见[悬停卡片与快捷面板](#悬停卡片与快捷面板) |
-| 右键单击托盘图标 | 快捷面板（默认）、菜单 | 右键单击托盘图标时打开的内容 |
-| 关闭窗口时保留在托盘 | 开启（默认）、关闭 | 关闭这一项后，关闭窗口即退出 Argus |
-| 从托盘打开 | 保留当前页面（默认）、打开默认页面 | 从托盘重新打开窗口时显示的页面 |
-| 后台常驻时的刷新间隔 | 每 0.5、1、2、5（默认）、10 或 30 秒 | 隐藏到托盘时的采样间隔 |
+| Tray icon | App icon (default), Trend, Share, Number, Runner | Visual style of the tray icon; see [Tray icon](#tray-icon) |
+| Hover card | On (default), Off | Toggle rich hover card vs. system tooltip; see [Hover card and quick panel](#hover-card-and-quick-panel) |
+| Right-clicking the tray icon | Quick panel (default), Menu | Action when right-clicking the tray icon |
+| Keep in the system tray when closed | On (default), Off | When off, closing the window exits Argus |
+| Reopen from tray | Keep current page (default), Open default page | Which page appears when reopening from the tray |
+| Refresh interval in the tray | Every 0.5, 1, 2, 5 (default), 10, or 30 s | Sampling interval while hidden in the tray |
 
-**关闭窗口时保留在托盘**开启时，窗口隐藏期间按**后台常驻时的刷新间隔**采样，历史记录和规则照常进行。
+When **Keep in the system tray when closed** is on, Argus samples at **Refresh interval in the tray** while hidden, keeping history and rules active.
 
-### 从托盘打开
+### Reopen From Tray
 
-**从托盘打开**在窗口隐藏到托盘后生效，即通过快捷键、托盘图标、快捷面板、托盘菜单或再次启动 Argus 重新打开窗口时。最小化恢复与已显示窗口的激活保留当前页面。
+**Reopen from tray** applies only after the window was hidden to the tray—when reopened via the global shortcut, tray icon, quick panel, tray menu, or launching Argus again. Restoring from minimized or focusing an already-visible window always keeps the current page.
 
-有未关闭的对话框时保留原页面，便于继续操作。页面内的筛选和排序继续保留。
+If an open dialog is pending, Argus keeps that page so you can finish your action. In-page filters and sort orders are also preserved.
 
-### 后台常驻时的刷新间隔
+### Refresh Interval in the Tray
 
-**后台常驻时的刷新间隔**用于隐藏到托盘时，包括开机启动后未打开窗口的情况；托盘图标与系统提示按此间隔更新。间隔越长后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。
+**Refresh interval in the tray** governs sampling while hidden in the tray, including after sign-in autostart before the window is opened, and drives tray icon and tooltip updates. Longer intervals reduce background overhead, though rules apply to newly started apps up to one interval later, and intervals longer than 5 seconds make history frames sparser.
 
-桌面监控或任务栏监控显示期间按**刷新频率**采样，此项不生效。其中任一开启、且此项与**刷新频率**不同时，下拉框变淡（仍可选择，监控关闭后生效），说明下方展开一行，注明开启的监控与实际的采样间隔。
+While the Desktop monitor or Taskbar monitor is visible, sampling uses **Refresh rate** instead. When either monitor is active and this interval differs from **Refresh rate**, the dropdown dims (still editable to take effect once monitors close) and a note underneath names the active monitor and actual sampling rate.
 
-### 阈值
+### Thresholds
 
-组件页的**阈值**分组以表格列出可设阈值的读数，桌面监控、任务栏监控与托盘图标共用这些设置。**当前**一列显示读数的当前值，并按阈值着色。各列的作用如下：
+The **Thresholds** section lists every threshold-capable reading in a table shared by the Desktop monitor, Taskbar monitor, and tray icon. The **Now** column shows the live value colored by the active thresholds:
 
-- **偏高**：达到后变为琥珀色。输入框留空时使用默认值。
-- **严重**：默认不设，勾选后填写数值；达到后变为红色。
-- **持续**：**立即**（默认）、3、5 或 10 秒。
+- **High**: Turns amber when reached; leave blank to use the default.
+- **Critical**: Off by default; check and enter a value to turn red when reached.
+- **Hold**: **At once** (default), 3 s, 5 s, or 10 s.
 
-阈值可精确到十分位，利用率、占比、温度与电量按阈值的精度判定。一行的阈值均为整数时，读数先取整再比较，与默认显示的整数一致：79.6% 显示为 80%，即达到 80% 的偏高阈值。任一阈值带小数时，读数取到十分位再比较：阈值为 80.2% 时，80.3% 变色，80.1% 不变色。频率、功耗、风扇转速和传输速率按原值比较。
+Thresholds support tenths (one decimal place), and percentages, temperatures, and battery charge evaluate at the threshold's precision. When a row's thresholds are whole numbers, readings round to whole numbers before comparison to match default integer display (so `79.6%` displays as `80%` and triggers an `80%` High threshold). When any threshold on a row has a decimal, readings evaluate to tenths (for an `80.2%` threshold, `80.3%` triggers and `80.1%` does not). Network rates compare raw values.
 
-**持续**不为**立即**时，读数越过阈值并保持这段时间后才变色，回到阈值以内超过 3 个百分点（温度为 3 °C，频率、功耗、风扇转速和传输速率为阈值的 10%）后恢复。读数在阈值附近波动时，颜色不会来回切换。
+When **Hold** is not **At once**, a reading must remain past the threshold for the full hold duration before changing color, and must drop back inside the threshold by more than 3 percentage points (3 °C for temperature, or 10% of the threshold for network rates) before resetting—preventing rapid flickering near the boundary.
 
-各读数的默认偏高阈值如下：
+Default High thresholds:
 
-| 读数 | 默认偏高阈值 | 说明 |
+| Reading | Default High threshold | Notes |
 | --- | --- | --- |
-| CPU 利用率、GPU 利用率、内存占比、GPU 显存、磁盘活动时间 | 80% | 内存用量按内存占比判断 |
-| CPU 温度、GPU 温度 | 80 °C | 无 |
-| 磁盘温度 | 磁盘报告的警告温度，未报告时为 70 °C | 输入框留空时显示“自动” |
-| 电池电量 | 20% | 仅在未接通电源时判断，电量不高于阈值时变色 |
-| CPU 与 GPU 频率 | 不设 | 以 GHz 设置 |
-| CPU 功耗与 GPU 功耗 | 不设 | 以瓦特设置。GPU 只报告功耗占比时，使用已知的硬件功耗上限换算。缺少上限时，该读数无法判定瓦特阈值 |
-| GPU 风扇转速 | 不设 | 以 RPM 设置 |
-| 磁盘读写速率 | 不设 | 采用字节每秒，读取与写入中较快的一项变色 |
-| 网络收发速率 | 不设 | 勾选后填写，单位跟随**网络速率单位**设置；接收与发送中较快的一项变色 |
+| CPU utilization, GPU utilization, Memory percentage, GPU memory, Disk active time | 80% | Memory in use follows Memory percentage |
+| CPU temperature, GPU temperature | 80 °C | Standard fixed threshold |
+| Disk temperature | Drive-reported warning temperature, or 70 °C if unreported | Shows "Auto" when left blank |
+| Battery charge | 20% | Evaluated on battery power only; triggers at or below threshold |
+| Network send & receive | None | Check to set; follows **Network rate unit** and highlights whichever direction exceeds it |
 
-修改过的行末尾显示恢复按钮，单击即恢复该行的默认值；表格下方的**恢复全部默认值**清除全部阈值设置。回退到仅支持 10 项阈值的旧版本前，先备份 `%APPDATA%\dev.argus.taskmanager\settings.json`。旧版本保存设置时会丢弃新增指标的阈值，即使修改的是其他选项。重新升级并退出 Argus 后，可用备份恢复设置。
+Modified rows display a reset button at the end of the row to restore defaults, and **Restore all defaults** below the table resets every row.
 
-窗口较窄时，各行的阈值、持续时间与恢复按钮排在读数下方，仍放不下时分为多行；最小窗口中较长的读数名称截短显示。
+In narrow windows, thresholds, hold duration, and reset buttons wrap below each reading name (splitting onto extra lines if needed), and very long names truncate at minimum window widths.

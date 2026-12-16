@@ -1,314 +1,275 @@
-# 进程与系统采集
+# Process and system collection
 
-本页说明进程与整机的采样：进程快照与附加计数、CPU 占用与内存的计算、进程的名称、图标与分组，以及每进程的 GPU、显存、磁盘、网络、电源读数与泄漏检测。
+This page describes process and system-wide sampling: process snapshots and additional counters, CPU usage and memory calculations, process names, icons, and grouping, as well as per-process GPU, VRAM, disk, network, and power readings and leak detection.
 
-## 进程快照
+## Process snapshot
 
-进程模块分为无平台依赖的模型（`process/model.rs`）与 Windows 采集实现（`process/{rates,query,roster,handles,facts,on_demand}.rs`）。`ProcessTracker` 经一次 `SystemProcessInformation` 取得全部进程与线程，计算 CPU 占用（见 [CPU 占用](#cpu-占用)）和 I/O 速率，并通过 `last_rows.clone_from` 原地复用行缓冲。
+The process module is split into a platform-independent model (`process/model.rs`) and Windows collection implementations (`process/{rates,query,roster,handles,facts,on_demand}.rs`). `ProcessTracker` fetches all processes and threads in a single `SystemProcessInformation` call, computes CPU usage (see [CPU usage](#cpu-usage)) and I/O rates, and reuses row buffers in place via `last_rows.clone_from`.
 
-按需查询复用 `nt.rs` 的线程局部对齐缓冲。缓冲不超过 2 MiB 时留给该线程的下一次查询，与采样缓冲不回缩的下限相同；进程突增时扩大到 2 MiB 以上的缓冲在查询结束后缩回 512 KiB，线程此后不再查询也不会一直占用。暂停或恢复进程时，预查与确认状态的轮询接连读取进程表：`nt::ProcessQueries` 让这些查询沿用同一块缓冲，操作结束才按上述规则缩回，进程表常态较大时不必每次轮询都重新扩大。
+On-demand queries reuse a thread-local aligned buffer from `nt.rs`. Buffers up to 2 MiB are kept for the thread's next query, matching the lower bound below which the sampling buffer does not shrink; buffers that grow beyond 2 MiB during a process spike shrink back to 512 KiB once the query finishes so that a thread that stops querying does not retain the extra memory. When suspending or resuming a process, the pre-check and confirmation polls read the process table back-to-back: `nt::ProcessQueries` lets those queries share the same buffer and only shrinks it under the same rule once the operation finishes, avoiding repeated reallocation when the process table is normally large.
 
-`collector.rs` 通过 `CollectorWith<S, P, G, H>` 泛化系统、进程、每进程 GPU 与硬件四类数据源端口。每轮采样在读取系统计数后立即调用 `ProcessSource::prefetch`，使后台线程上的内核进程查询与采样线程上的 GPU、硬件查询并行执行。随后将活跃 GPU 的 LUID 整理为 `BusyGpuSet` 传给硬件采样，附上任务栏窗口标记与泄漏检测结果，最后经 `SnapshotBuilder::seal` 在外部内核传感器补充完成后合并单插槽核显读数。
+`collector.rs` abstracts the four data-source ports—system, process, per-process GPU, and hardware—via `CollectorWith<S, P, G, H>`. On each sampling cycle, immediately after reading system counters, it calls `ProcessSource::prefetch` so that the kernel process query on a background thread runs in parallel with GPU and hardware queries on the sampling thread. It then collects the LUIDs of active GPUs into a `BusyGpuSet` for hardware sampling, attaches taskbar window flags and leak detection results, and finally merges single-socket integrated GPU readings in `SnapshotBuilder::seal` after external kernel sensors are populated.
 
-`identity.rs` 将原始 NT 100 ns 时间戳 `NtBirthTicks` 与快照传输所用的毫秒值 `ProcessBirthMs`（透传 `i64`）分离。`BirthTime` 区分待确认（`Pending`）、内核启动（`KernelBoot`）与已核验的正时间戳（`Verified(UnixBirthMs)`）。进程突发退出后，跟踪表与缓冲自动按当前规模回缩高水位容量。
+`identity.rs` separates raw NT 100 ns timestamps (`NtBirthTicks`) from the millisecond values carried in snapshots (`ProcessBirthMs`, pass-through `i64`). `BirthTime` distinguishes pending (`Pending`), kernel boot (`KernelBoot`), and verified positive timestamps (`Verified(UnixBirthMs)`). After a burst of process exits, tracking tables and buffers automatically shrink their high-water capacities back down to match the current count.
 
-### 查询线程与等待
+### Query thread and waiting
 
-`process/query.rs`（`argus-process-query` 线程）执行有时限的原生进程查询，每轮采样从 `prefetch` 起最多等待 50 ms。同一时间最多有一个在途查询。常规采样复用一个对齐缓冲区。迟到的结果需要保留到新查询结束时，临时启用第二个缓冲区。连续一分钟无需保留迟到结果后释放备用缓冲区。进程数量回落后，查询线程也会收缩过大的缓冲区。
+`process/query.rs` (the `argus-process-query` thread) runs time-bounded native process queries, waiting at most 50 ms from `prefetch` on each sampling cycle. At most one query is in flight at a time. Regular sampling reuses a single aligned buffer. When a late result must be preserved until a new query completes, a second buffer is temporarily allocated; after one continuous minute without needing to retain a late result, the spare buffer is freed. Once the process count drops back down, the query thread also shrinks oversized buffers.
 
-稍后完成的成功回复在下次采样时接收。时钟与系统周期计数随原始回复保存，速率按两次实际采集的时间间隔计算。
+A successful reply that arrives late is picked up on the next sampling cycle. The clock and system cycle counts are stored alongside the raw reply so rates are computed over the actual elapsed interval between two captures.
 
-等待期间保留最近一次有效读数，悬停可查看更新状态。有效读数超过 10 秒未更新时，以 `stale` 标记并淡化显示。系统、设备及独立采集的 GPU、网络指标继续更新。
+While waiting, the last valid readings are retained, and hovering shows the update status. If valid readings have not been updated for more than 10 seconds, they are marked `stale` and dimmed. System, device, and independently collected GPU and network metrics continue updating.
 
-复用的读数标记为 `sampleReused`。进程及应用曲线保留缺失区间，历史平均值排除重复使用的计数。
+Reused readings are flagged `sampleReused`. Process and app charts preserve the gap, and historical averages exclude reused counts.
 
-### 轻量名单
+### Lightweight roster
 
-支持 `SystemBasicProcessInformation` 的系统上，`process/roster.rs`（`argus-process-roster` 线程）更新进程的 PID、父 PID、实例序号和名称，每轮采样最多等待 5 ms。解码时按 `(pid, sequence)` 缓存 `Arc<str>` 进程名并原地合并行列表；该接口不可用时，自动沿用完整快照。
+On systems that support `SystemBasicProcessInformation`, `process/roster.rs` (the `argus-process-roster` thread) updates each process's PID, parent PID, sequence number, and name, waiting at most 5 ms per sampling cycle. During decoding, it caches `Arc<str>` process names by `(pid, sequence)` and merges the row list in place; when this interface is unavailable, it automatically falls back to the full snapshot.
 
-名单按实例序号识别 PID 复用。完整快照的计数通过已校验句柄的实例序号合并；受限进程则要求轻量名单在查询前后确认同一实例存活。迟到的快照不会恢复已退出的行，也不会将旧实例的计数移给新实例。
+The roster detects PID reuse by sequence number. Counters from a full snapshot are merged using the sequence number of a verified handle; for restricted processes, the lightweight roster must confirm that the same instance was alive both before and after the query. Late snapshots neither resurrect exited rows nor transfer an old instance's counters to a new instance.
 
-### 查询句柄与按需读取
+### Query handles and on-demand reads
 
-`process/handles.rs` 按运行实例缓存轻量查询句柄，每个实例一个，打开时按 `NtBirthTicks` 核对 `GetProcessTimes` 以防止 PID 复用。句柄用于读取效率模式、I/O 与内存优先级及进程退出后的最终周期读数；挂起进程仅在全部线程处于挂起状态时才查询冻结标记（`frozen`）。窗口最小化或隐藏到托盘期间（`Collector::set_background(true)`），已读取过优先级与效率模式的运行实例直接复用缓存属性，省去后台轮询的逐进程内核查询。
+`process/handles.rs` caches one lightweight query handle per running instance, verifying `GetProcessTimes` against `NtBirthTicks` when opening to guard against PID reuse. Handles are used to read efficiency mode, I/O and memory priorities, and final cycle counts after a process exits; suspended processes are queried for the frozen flag (`frozen`) only when all of their threads are suspended. While the window is minimized or hidden to the system tray (`Collector::set_background(true)`), running instances whose priority and efficiency mode have already been read reuse their cached attributes, skipping per-process kernel queries during background polling.
 
-完整快照中的线程数归零时，立即释放句柄；首次发现的零线程记录也不建立缓存句柄。这样，采集器持有的引用不会让已退出的进程长期驻留。退出前最后一段 CPU 与 I/O 计数仍从该快照计算。挂起的进程保留线程和查询句柄。
+When the thread count in a full snapshot reaches zero, the handle is released immediately; a zero-thread record seen for the first time does not create a cached handle either. This ensures references held by the collector do not keep exited processes resident. The final slice of CPU and I/O counters before exit is still computed from that snapshot. Suspended processes retain their threads and query handles.
 
-可选列所需的命令行、架构与提升状态由 `process/facts.rs` 的独立线程按 `(pid, NtBirthTicks)` 重新打开实例读取，不占用采样线程。读取不完整时最多再读两次，结果随实例缓存，队列容量在峰值过后自动回缩。
+The command line, architecture, and elevation status needed by optional columns are read on a separate thread in `process/facts.rs` by reopening the instance by `(pid, NtBirthTicks)`, keeping the sampling thread unblocked. Incomplete reads are retried up to twice, results are cached per instance, and queue capacity shrinks automatically after spikes.
 
-### 新进程
+### New processes
 
-新进程先于完整计数出现时，以 `countersPending` 标记：先显示身份信息，等待完整计数。`ProcessTracker` 在运行实例上缓存一次 `instanceKey`，供界面、选择、历史与进程曲线稳定关联同一行。
+When a new process appears before its full counters are available, it is marked `countersPending`: its identity is shown first while awaiting full counters. `ProcessTracker` caches an `instanceKey` once per running instance so the UI, selection, history, and process charts stay stably bound to the same row.
 
-创建时间尚未确认时记为 `ProcessBirthMs::PENDING`（`-1`），此时暂停进程操作与规则提交。
+While the creation time is not yet confirmed, it is recorded as `ProcessBirthMs::PENDING` (`-1`), and process actions and rule applications are held off until it is verified.
 
-历史按各进程的缺测次数计算分母，计数待补齐的行不产生虚假的零值，也不放大其他进程的平均值；文件格式保持兼容。整机线程与句柄数直接来自已有的 `GetPerformanceInfo` 读取。
+History computes denominators from each process's missing-sample count, so rows with pending counters neither produce spurious zeros nor inflate other processes' averages; the file format remains compatible. System-wide thread and handle counts come directly from the existing `GetPerformanceInfo` call.
 
-### 暂停刷新时的请求
+### Requests while updates are paused
 
-暂停刷新时，进程操作触发的刷新请求保留到采集器接受操作后开始的原生进程查询。收到以下结果时，请求继续保留：
+While updates are paused, a refresh triggered by a process action remains pending until a native process query starts after the collector accepts the action. The request stays pending when receiving any of the following:
 
-- 复用的旧读数
-- 操作前开始、稍后返回的查询
-- 仅更新身份名单的结果
+- Reused previous readings
+- A query that started before the action and returned later
+- A result that only updates the identity roster
 
-后续采样沿用原有间隔，取得新状态后恢复暂停显示。
+Subsequent sampling keeps the existing interval and returns to the paused display once the new state is obtained.
 
-## 进程附加计数
+## Additional process counters
 
-进程列的附加计数来自进程快照所用的同一次 `SystemProcessInformation`，采样不增加逐进程的系统调用。`ProcessCounters` 内联在 `ProcessRow` 中（序列化为扁平 JSON 字段），界面直接通过共享的 `Arc<Snapshot>` 读取，并以 PID 与 `ProcessBirthMs` 关联进程实例。
+Additional counters for process columns come from the same `SystemProcessInformation` call used for the process snapshot, adding no per-process system calls to sampling. `ProcessCounters` is inlined into `ProcessRow` (serialized as flat JSON fields); the UI reads it directly through the shared `Arc<Snapshot>` and matches process instances by PID and `ProcessBirthMs`.
 
-各计数的单位如下：
+The units for each counter are:
 
-- 用户态与内核态 CPU 时间按 100 ns 转为毫秒。
-- 工作集峰值、虚拟地址空间与累计 I/O 保持字节。
-- 缺页保留次数。
+- User-mode and kernel-mode CPU times are converted from 100 ns units to milliseconds.
+- Peak working set, virtual address space, and cumulative I/O remain in bytes.
+- Page faults remain a raw count.
 
-虚拟地址空间包含预留与已提交的范围；它和工作集峰值均按单进程展示。结构字段与单位可参考 [Windows 进程快照](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntquerysysteminformation)及[内存计数](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters)。
+Virtual address space includes both reserved and committed ranges; both it and peak working set are shown per process. For structure fields and units, see [Windows process snapshots](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntquerysysteminformation) and [memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters).
 
-### 可选列的计数
+### Optional column counters
 
-另一组可选列的计数同样取自这次查询，放在 `ProcessExtra` 中：
+A second group of optional column counters comes from the same query and is stored in `ProcessExtra`:
 
-- I/O 读写与其他操作的次数及每秒次数
-- 硬缺页、每秒缺页与每秒硬缺页
-- 上下文切换（现有线程之和，已退出的线程不计入）
-- 共享工作集（工作集减去专用工作集）
-- 分页池与非分页池
-- 提交大小与虚拟地址空间的峰值，以及线程峰值
-- 按区间内核态与用户态时间之比拆分的 CPU 占用
-- 子进程数与运行时长
-- 磁盘的累计字节和读写请求数
+- I/O read, write, and other operation counts and per-second rates
+- Hard page faults, page faults per second, and hard faults per second
+- Context switches (sum across existing threads; exited threads are excluded)
+- Shared working set (working set minus private working set)
+- Paged pool and non-paged pool
+- Peak commit size, peak virtual address space, and peak thread count
+- CPU usage split by the ratio of kernel-mode to user-mode time in the interval
+- Child process count and uptime
+- Cumulative disk bytes and disk read/write request counts
 
-每秒次数四舍五入为整数，字节速率仍向下取整。
+Per-second operation rates are rounded to the nearest integer; byte rates remain floored.
 
-### 按需输出
+### On-demand emission
 
-`ProcessExtra` 以 `Option<Box<ProcessExtra>>` 按需构造（`ExtraCounters`），避免在未展示可选列时为每个进程分配扩展结构、统计子进程系谱或在夹具序列化时放大体积。历史测量中（i5-13500HX、发布构建、约 590 个进程），为全部进程附带并序列化这些字段会使单次快照耗时从约 8 ms 增至 11–14 ms。
+`ProcessExtra` is constructed on demand as `Option<Box<ProcessExtra>>` (`ExtraCounters`) to avoid allocating the extended struct for every process, computing child-process lineage, or inflating fixture serialization when no optional columns are shown. In historical measurements (i5-13500HX, release build, ~590 processes), attaching and serializing these fields for every process increased single-snapshot duration from ~8 ms to 11–14 ms.
 
-输出的范围如下：
+Emission scope is determined as follows:
 
-- 选中其中一列时，为每个进程输出。
-- 否则只为详细信息面板所示的进程（或应用组的成员）输出。
-- 两者都没有时不输出。
+- When any of these columns is selected, emitted for every process.
+- Otherwise, emitted only for the process (or members of the app group) shown in the details pane.
+- When neither applies, not emitted at all.
 
-界面经 `Control::SetExtraCounters` 通知采样线程。没有输出的行 `extra` 为 `None`，序列化为 JSON 时不出现这些键；反序列化夹具时也仅在存在扩展键时分配 `ProcessExtra`。
+The UI notifies the sampling thread via `Control::SetExtraCounters`. Rows without extended output have `extra` set to `None` and omit these keys when serialized to JSON; fixture deserialization likewise allocates `ProcessExtra` only when extended keys are present.
 
-各实例的累计值始终保留，开始输出的那次采样即有速率。新增的列或新选中的进程会立即触发一次采样，受最小采样间隔限制；暂停时选中进程不触发，以免列表变动。应用组新增的成员从下一次采样起输出。
+Cumulative values per instance are always maintained, so rates are immediately available on the first sample that enables emission. Adding a column or selecting a new process triggers an immediate sample subject to the minimum sampling interval; selecting a process while paused does not trigger a sample, avoiding list movement. Newly added members of an app group start emitting on the next sample.
 
-## CPU 占用
+## CPU usage
 
-`cpu.rs` 按处理器组读取独立空闲计数与周期计数，校验处理器时钟与原生计数的单位、连续性和分母；异常时重新建立基线，或回退到时间计数。整体与各逻辑处理器的占用优先按空闲周期计算，进程占用按周期计数的差量计算。这些查询均使用标准权限。
+`cpu.rs` reads independent idle counters and cycle counters per processor group, validating the processor clock and native counter units, monotonicity, and denominators; on anomalies it re-establishes the baseline or falls back to time counters. Overall and per-logical-processor utilization prefer idle cycles, while per-process utilization uses cycle-count deltas. All of these queries run with standard permissions.
 
-### 空闲周期
+### Idle cycles
 
-整体与各逻辑处理器的占用按空闲周期计算（`cpu::cycle_usage`）。空闲周期取 `SystemProcessorIdleCycleTimeInformation` 的空闲线程周期差量，与进程占用所用的同一处理器时钟增量相比。每个逻辑处理器分得时钟增量的一份，覆盖的区间与进程占用相同。
+Overall and per-logical-processor utilization are computed from idle cycles (`cpu::cycle_usage`). Idle cycles take the idle-thread cycle delta from `SystemProcessorIdleCycleTimeInformation` and compare it against the same processor clock delta used for per-process usage. Each logical processor receives one share of the clock delta, covering the exact same interval as per-process usage.
 
-周期逐个计数，时钟中断之间的短时运行计入占用。空闲循环本身（进入和退出低功耗状态）计为空闲，与 Windows 的时间计数一致。
+Cycles are counted individually, so short bursts between clock ticks count as utilization. The idle loop itself (entering and exiting low-power states) counts as idle, matching Windows time counters.
 
-独立空闲时间（`SystemProcessorIdleInformation`）只把处理器停止运行的时间算作空闲，空闲循环被计为占用。
+Independent idle time (`SystemProcessorIdleInformation`) only counts time when the processor is halted as idle, counting the idle loop as utilization.
 
-在开发机（20 个逻辑处理器，Windows 11 26300）上，负载为 30–50% 时，按独立空闲时间算出的占用比性能监视器的 `% Processor Time` 平均高约 2 个百分点。逐秒读数最多高约 6 个点，唤醒越频繁，偏高越多。改用空闲周期后，30 秒平均值与 `% Processor Time` 相同（34.4%），逐秒读数不再随时钟刻度跳动。
+On a development machine (20 logical processors, Windows 11 26300) at 30–50% load, utilization from independent idle time averaged about 2 percentage points higher than Performance Monitor's `% Processor Time`, with single-second readings up to ~6 points higher—the more frequent the wakeups, the larger the over-report. After switching to idle cycles, the 30-second average matched `% Processor Time` (34.4%), and single-second readings no longer jittered with clock ticks.
 
-处理器时钟未通过[进程的 CPU 占用](#进程的-cpu-占用)一节的校验时，整体与各逻辑处理器沿用[时间计数](#时间计数)。
+When the processor clock fails the validation in [Per-process CPU usage](#per-process-cpu-usage), overall and per-logical-processor usage fall back to [Time counters](#time-counters).
 
-### 时间计数
+### Time counters
 
-时间计数使用独立空闲时间，以及 `SystemProcessorPerformanceInformation` 的总时间差量。独立空闲时间可避开部分系统的旧 `IdleTime` 将短时运行计入空闲的问题。
+Time counters use independent idle time together with total time deltas from `SystemProcessorPerformanceInformation`. Independent idle time avoids the issue on some systems where legacy `IdleTime` counts short bursts of work as idle.
 
-处理器按 `(group, processor)` 配对。整体占用先合计原始时间再换算，避免将各核的量化误差截断后累加。来源缺失时只使用同一来源的成对读数，计数重置或分组变化时重新建立基线。
+Processors are paired by `(group, processor)`. Overall utilization sums raw times before converting to percentages, avoiding accumulation of per-core truncation error. When a source is missing, only paired readings from the same source are used; on counter resets or group changes, a new baseline is established.
 
-独立空闲查询成功但计数不变、旧空闲计数仍增长时，该处理器在当前区间回退到旧空闲差量；两者均不增长时仍按满载计算。独立计数恢复增长后自动恢复使用，回退区间不参与进程 CPU 的精确空闲比例校验。
+If the independent idle query succeeds but its counter stops advancing while the legacy idle counter still advances, that processor falls back to the legacy idle delta for the current interval; if neither advances, it still reports 100% load. Once the independent counter resumes advancing, it is automatically used again, and fallback intervals are excluded from exact idle-ratio validation for per-process CPU.
 
-内核占用始终取自时间计数，保留 Windows 时间计数器实际报告的内核运行量，不把新旧空闲时间的差额归为内核工作。每个逻辑处理器的内核占用（`coreKernel`，与 `cores` 同序）取自同一次查询的同一间隔，无需额外的系统调用。
+Kernel utilization always comes from time counters, preserving the actual kernel runtime reported by Windows time counters rather than attributing the difference between new and legacy idle times to kernel work. Per-logical-processor kernel usage (`coreKernel`, in the same order as `cores`) comes from the same query and interval with no extra system calls.
 
-独立空闲计数与旧计数在短间隔内可相差一个时钟刻度，因此内核占用以该处理器（或整体）最终显示的占用为上限。
+Because independent idle counters and legacy counters can differ by one clock tick over short intervals, kernel utilization is capped at the final displayed utilization of that processor (or the overall total).
 
-### 进程的 CPU 占用
+### Per-process CPU usage
 
-进程占用使用 `SystemProcessInformation.CycleTime` 差量，分母为经过校验的处理器时钟增量乘以全机逻辑处理器数。该分母覆盖整个采样间隔，包括期间创建并退出的进程。
+Per-process utilization uses `SystemProcessInformation.CycleTime` deltas divided by the validated processor clock delta times the total number of logical processors in the machine. This denominator covers the entire sampling interval, including processes that started and exited during the interval.
 
-这一算法仅在以下条件都满足时使用：
+This method is used only when all of the following conditions hold:
 
-- Windows 选择无内核切换的 QPC 时基。
-- 周期单位与独立空闲计数或完整原生周期总量相符。
-- 时钟速率、计数单调性、采样间隔和处理器数量通过检查。
+- Windows selects a QPC timebase without kernel transitions.
+- Cycle units match either the independent idle counter or the complete native cycle total.
+- Clock rate, counter monotonicity, sampling interval, and processor count pass validation.
 
-无法确认时基或某条进程计数失效时，改用 CPU 时间差。累计 CPU 时间直接取 Windows 用户态与内核态时间。
+When the timebase cannot be verified or a process's counter is invalid, CPU time deltas are used instead. Cumulative CPU time is taken directly from Windows user-mode and kernel-mode times.
 
-## 内存
+## Memory
 
-`system.rs` 以标准权限查询 `SystemMemoryListInformation`，取得已修改页、各优先级的备用页、空闲与已清零页。内存组成按互不重叠的页列表显示，已缓存为备用与已修改之和。查询不可用时显示总量，组成明细留空。
+`system.rs` queries `SystemMemoryListInformation` with standard permissions to obtain modified pages, standby pages by priority, free pages, and zeroed pages. Memory composition is displayed using non-overlapping page lists, with cached equal to standby plus modified. When the query is unavailable, only the total is shown and the composition breakdown is left empty.
 
-已压缩内存以标准权限查询 `SystemStoreInformation` 的 `MemCompressionInfoRequest`（版本 3，Windows 10 起）：
+Compressed memory is queried with standard permissions via `MemCompressionInfoRequest` (version 3, Windows 10 and later) on `SystemStoreInformation`:
 
-- 驻留量取进程列表中内存压缩进程的工作集。应答里的工作集字段为 32 位，超过 4 GiB 会回绕。
-- 存储的数据量按存储区的压缩比估算。
+- Resident size comes from the working set of the Memory Compression process in the process list. The working set field in the response is 32-bit and wraps past 4 GiB.
+- Stored data size is estimated from the store's compression ratio.
 
-## 名称、图标与分组
+## Names, icons, and grouping
 
-元数据的解析与采样分离。解析器繁忙或外壳扩展无响应时，待解析的程序路径最多 512 项、文本负载最多 4 MiB，应用包最多 64 项。提交采用非阻塞队列，容量恢复后由后续采样重试。未取得的名称与图标沿用进程名和通用图标。
+Metadata resolution is decoupled from sampling. When the resolver is busy or a shell extension hangs, pending executable paths are capped at 512 items and 4 MiB of text payload, and packaged apps at 64 items. Submissions use a non-blocking queue and are retried on subsequent samples once capacity frees up. Unresolved names and icons fall back to the process name and a generic icon.
 
-### 映像路径
+### Image paths
 
-`paths.rs` 优先用 `SystemProcessIdInformation` 取得标准权限可查询的映像路径，再映射为 DOS 路径。设备映射缺失时，用有限查询权限取得 Win32 路径，并缓存经路径后缀核验的盘符映射。
+`paths.rs` prefers `SystemProcessIdInformation` to retrieve image paths with standard permissions, then maps them to DOS paths. When a device mapping is missing, it queries the Win32 path with limited query access and caches drive-letter mappings verified by path suffix.
 
-进程拒绝打开时，使用 `GLOBALROOT` 扩展路径供文件接口读取。设备映射查询失败时，记录原始错误码。
+When a process refuses to be opened, a `GLOBALROOT` extended path is used for file APIs. Device-mapping query failures record the raw error code.
 
-路径按 PID 查询。`rates.rs` 在快照中首次见到一个进程时，先按创建时间打开该实例（`handles::open_instance`），持有句柄期间读取路径，PID 不会在读取时转给其他进程；实例已退出（PID 不存在或已属于另一进程）时不读取路径。
+Paths are queried by PID. When `rates.rs` first sees a process in a snapshot, it opens that instance verified by creation time (`handles::open_instance`) and reads the path while holding the handle so the PID cannot be reassigned mid-read; if the instance has already exited (the PID no longer exists or belongs to another process), no path is read.
 
-当前账户无法打开（受保护或拒绝访问）或打开后读不出创建时间的进程，无从核对读取时 PID 是否仍属于该实例。按 PID 读到的路径先暂存在 `path_candidates`，读取之后开始的快照（通常即下一次）仍列出同一实例（PID 与创建时间均相同）时才归它所有：实例在两次快照中都存在，读取时 PID 不会转给其他进程；不再列出时丢弃。这类进程的路径、描述与图标因此晚一次采样出现。
+For processes that the current account cannot open (protected or access-denied) or whose creation time cannot be read after opening, it is impossible to confirm mid-read that the PID still belongs to that instance. Paths read by PID are staged in `path_candidates` and assigned to the instance only when a snapshot started after the read (usually the next one) still lists the same instance (same PID and creation time): because the instance existed in both snapshots, the PID could not have been reassigned during the read; if it is no longer listed, the candidate is discarded. As a result, the path, description, and icon of such processes appear one sample later.
 
-### 文件描述与图标
+### File descriptions and icons
 
-`meta.rs` 在后台线程解析文件描述、公司名和图标（PNG），按路径缓存，不在采样线程重复读取文件。普通路径使用外壳图标，`GLOBALROOT` 等扩展路径通过 `SHDefExtractIconW` 读取可执行文件的资源。Windows 组件结合系统组件目录与版本资源识别。
+`meta.rs` resolves file descriptions, company names, and icons (PNG) on a background thread and caches them by path, avoiding repeated file reads on the sampling thread. Regular paths use shell icons; extended paths such as `GLOBALROOT` extract resources from the executable via `SHDefExtractIconW`. Windows components are identified by combining system component directories with version resources.
 
-缓存每分钟检查一次空闲条目，超过 10 分钟的路径和包版本随其独占的图标回收。内容相同的图标共用一份 PNG。显示中的快照持有 PNG 引用，暂停和隐藏后仍可显示原图标。回收后的图标 ID 永不复用。
+The cache checks for idle entries once a minute, reclaiming paths and package versions unused for more than 10 minutes along with their exclusive icons. Icons with identical content share a single PNG. Displayed snapshots hold references to their PNGs, so original icons remain visible while paused or hidden. Reclaimed icon IDs are never reused.
 
-### 应用包
+### Packaged apps
 
-`package.rs` 读取 MSIX 包的 AUMID、包全名和本地化显示名，并用清单的 `Executable` 识别应用主进程、用 `VisualElements` 的 `AppListEntry` 判断开始菜单是否列出该应用；其他进程保留各自的文件描述。新进程出现时，`process.rs` 用缓存的查询句柄读取应用包标识，每个约 5 µs。
+`package.rs` reads the AUMID, package full name, and localized display name of MSIX packages, and uses the manifest's `Executable` entry to identify the app's main process; other processes keep their own file descriptions. When a new process appears, `process.rs` reads its package identity using the cached query handle (~5 µs each).
 
-进程行的 `app_id` 为 AUMID，按应用视图据此合并同一应用的进程（`argus_view_logic::model::AppKeys`）。外壳不认识的 AUMID（各应用包 Runtime Broker 的专用标识）在解析后清除，进程只保留 `package`；解析完成前先按 AUMID 分组。`listed_app` 标记开始菜单列出的应用的主进程，被 Windows 冻结后仍归入**应用**分组。
+Packaged app names are resolved on a separate background thread in `meta.rs`, cached per package version and app. Shell resolution takes ~10–50 ms per app, so isolating it on its own thread keeps it from slowing down icon loading. Name resolution waits at most 3 seconds.
 
-普通权限打不开的进程读不到应用包标识，如以 LocalSystem 运行的打包服务。这类进程的映像位于 `WindowsApps\<包全名>\` 下时，取该包全名作为 `package`，按应用视图把它归入该包唯一运行的应用。
+### WebView2 processes
 
-应用包的名称由 `meta.rs` 的另一后台线程解析，按包版本与应用缓存。外壳解析每个应用约 10–50 ms，放在单独的线程中不拖慢图标。名称解析最多等待 3 秒。
+`webview.rs` identifies WebView2 processes launched by other apps, grouping them by parent process, creation time, session, and runtime path, with results cached per instance. Failed launch-argument reads are retried up to three times. Snapshots carry only the host name, icon, and process role. WebView2 processes reuse the command line already read during resolution.
 
-### WebView2 进程
+### App windows
 
-`webview.rs` 识别其他应用启动的 WebView2 进程，按父进程、创建时间、会话和运行时路径归组，解析结果按实例缓存。启动参数读取失败时最多尝试三次。快照仅包含宿主名称、图标和进程角色。WebView2 进程的命令行复用解析时读到的值。
+`app_windows.rs` uses `EnumWindows` to find processes that own taskbar windows, which the UI uses to decide whether a process belongs in the **Apps** group (~0.3–0.7 ms per call). A window counts as a taskbar window under the following rules:
 
-与系统任务管理器相同，按应用视图把同一运行时实例的 WebView2 进程显示为单独的一行，不并入启动它的程序。应用包宿主的 WebView2 继承宿主的 AUMID，按应用包合并。
+- Visible and unowned, excluding tool windows, the desktop, and the taskbar.
+- Excludes DWM-cloaked windows, while including windows on other virtual desktops.
+- Packaged app frame windows are attributed to the process owning their core window.
 
-### 应用窗口
+The **Window** submenu in the process context menu reuses the same rules to locate the process's topmost taskbar window. When the menu opens, `app_windows::window` returns that window's handle and its normal, minimized, or maximized state from `GetWindowPlacement`, and each command carries that handle.
 
-`app_windows.rs` 用 `EnumWindows` 找出拥有任务栏窗口的进程，界面据此判断是否归入**应用**分组，每次约 0.3–0.7 ms。任务栏窗口按以下规则判断：
+`app_windows::control` verifies the PID and creation time before locating the window. When a command includes a handle, it executes only if that window still exists, is still a top-level window (not reparented by the app), and still qualifies as a taskbar window of that process under the rules above; otherwise it returns `NotFound` without falling back to another window of the same process. When no handle is supplied (test control), it targets the process's current topmost taskbar window.
 
-- 窗口可见、无所有者，排除工具窗口、桌面与任务栏。
-- 排除被 DWM 隐藏的窗口，计入其他虚拟桌面上的窗口。
-- 打包应用的外框窗口归到其中核心窗口所属的进程。
+Actions are performed via `ShowWindowAsync`, `SetForegroundWindow`, or `PostMessageW(WM_CLOSE)`. If another app holds the foreground (for instance, focus switched before the command ran), Windows refuses to bring the window to the front without returning an error code, and Argus returns `WindowRejected`.
 
-每轮采样同时经 `app_windows::windows` 按从前到后的枚举顺序，将这些任务栏窗口连同所属 PID、顶层窗口句柄与标题记入 `Snapshot::windows`。标题用 `InternalGetWindowText` 读入固定栈缓冲（最多 512 个 UTF-16 码元）。不使用 `GetWindowTextW` 或 `GetWindowTextLengthW`：它们向窗口发送 `WM_GETTEXT`，采样线程可能与 Argus 自身的界面线程互相等待，也可能卡在无响应的窗口上。
+The process handle opened during verification is held until after the window is located, preventing PID reuse in between. For processes the current account cannot open (other accounts or protected processes), Argus instead reads a process snapshot after locating the window and proceeds only if the same instance is still listed; if reading fails, it returns `AccessDenied` without sending any action to the window.
 
-进程右键菜单的**窗口**子菜单复用同一规则定位该进程位于最前的任务栏窗口。菜单打开时，`app_windows::window` 返回该窗口的句柄与 `GetWindowPlacement` 读取的普通、最小化或最大化状态，各项命令都带上这个句柄。
+The crosshair picker (`app_windows::pick_at`) likewise enumerates top-level windows in Z-order, skipping invisible, minimized, DWM-cloaked, and click-through layered overlay windows. Hit testing prefers `DWMWA_EXTENDED_FRAME_BOUNDS` and any custom window clip region, and resolves hung ghost windows (`HungWindowFromGhostWindow`) and `ApplicationFrameWindow` hosts to the actual owning process instance.
 
-`app_windows::control` 先校验 PID 与创建时间，再定位窗口。命令带有句柄时，仅当该窗口仍然存在、仍是顶层窗口（未被应用嵌入其他窗口），且按上述规则仍是该进程的任务栏窗口时才执行，否则返回 `NotFound`，不改用同一进程的其他窗口；不带句柄时（测试控制）取该进程此刻位于最前的任务栏窗口。
+## Per-process resources
 
-操作经 `ShowWindowAsync`、`SetForegroundWindow` 或 `PostMessageW(WM_CLOSE)` 执行。另一应用占据前台时（命令执行前已切换到其他应用），Windows 拒绝置于前台且不给出错误码，此时返回 `WindowRejected`。
+Per-process GPU, VRAM, disk, network, and power readings are computed by the modules below, and leak detection reuses the same process snapshot.
 
-校验时打开的进程句柄保持到定位窗口之后，期间 PID 不会被复用。当前账户无法打开的进程（其他账户或受保护的进程）改为在定位窗口之后读取进程快照，仍列出同一实例时才执行；读取失败时返回 `AccessDenied`，不向窗口发送任何操作。
+### GPU usage
 
-准星拾取使用的 `app_windows::pick_at` 同样按 Z 序枚举顶层窗口，跳过不可见、最小化、被 DWM 隐藏以及鼠标穿透的分层叠层窗口。命中范围优先取 `DWMWA_EXTENDED_FRAME_BOUNDS` 与窗口自定义裁剪区，并将停止响应的替代窗口（`HungWindowFromGhostWindow`）及 `ApplicationFrameWindow` 解析到实际所属进程实例。
+`gpu_process.rs` executes a single PDH query per sample, covering only adapters listed on the **Performance** page and excluding software renderers such as Microsoft Basic Render Driver; no query is created if no adapters are listed on the **Performance** page.
 
-### 分类
+When reading the wildcard `GPU Engine` counter, `pdh::each_where` filters values for positive utilization first, skipping UTF-16 name scanning and decoding for idle engine instances. The aligned buffer shared with `GPU Process Memory` decides whether to shrink based on the peak over 16 consecutive non-growing reads (`AlignedBuf::fit_windowed`, floor 256 KiB), avoiding repeated reallocation when large and small counters alternate.
 
-按名称排序时的三类分组沿用系统任务管理器的规则（Windows 11 26300 上实测，名单取自 `Taskmgr.exe`）。进程行带两个 Windows 标记：
+When a counter reports an LUID not returned by enumeration, `collector.rs` re-enumerates adapters at most once every 10 seconds, and both the **Performance** and **Processes** pages update starting on the next sample. This happens when a driver update restarts an adapter with a new LUID or when a GPU is connected later.
 
-- `windows_core`：**Windows 进程**分组，由 `process/category.rs` 判断。进程须是关键进程（`IsProcessCritical`）、内核伪进程，或是系统任务管理器固定列出的系统程序。
-- `windows_process`：系统目录内具有 Windows 组件版本信息的程序与内核伪进程，范围更大，供**隐藏系统进程**、泄漏检测与自动化接口使用。
+If no GPU is present at startup, no query is created; a GPU connected afterward appears after restarting Argus.
 
-固定列出的系统程序包括 Windows 目录下的 `explorer.exe`，以及 `System32` 下的 `svchost.exe`、`csrss.exe`、`lsass.exe`、`dwm.exe`、`conhost.exe`、`sihost.exe` 等会话与服务程序。名单另含后台任务宿主、`WerFault.exe`，以及 Internet Explorer 与旧版 Defender 目录下的程序，完整名单见源码。路径按 Windows 目录与 Program Files 目录比较，不区分大小写。
+In addition to the busiest engine, non-zero node contributions and their full identities are preserved for app and category aggregation.
 
-关键标记用缓存的查询句柄读取，每次约 0.3 µs。服务宿主在启动服务时才把自己标为关键进程，因此每个实例在前 10 次采样中重复读取，读到后不再读取。当前账户无法打开的进程只按路径与内核伪进程判断。
+### GPU memory
 
-按应用视图的合并（`model::AppKeys`）同样沿用系统任务管理器的规则。应用包进程按 AUMID 或包全名合并，WebView2 按运行时实例合并。其余进程的父进程名称相同（不区分大小写，不比较路径）且先于它启动时，归入父进程所在的行，沿父进程链合并到链首；链首是应用包进程时整条链归入该应用。进程启动或退出时，界面时间线重新计算全部进程所属的行。
+Per-process GPU memory uses the `Local Usage` / `Non Local Usage` residency counters from `GPU Process Memory`, matching DXGI's budget usage semantics. Readings are deduplicated by PID, full LUID, and physical adapter, distinguishing missing values from zero.
 
-界面按一行的全部成员决定分类（`model::SectionKind::of`）。任一成员拥有任务栏窗口，或是被冻结的开始菜单应用主进程（`ProcessRow::in_apps`），整行归入**应用**。除 WebView2 外的成员全部为 `windows_core` 时归入 **Windows 进程**，其余为**后台进程**。历史页的实时分类使用同一组标记。进程表的**类型**列（`Row::column_text`）与图标下方的应用标示（`Row::app_mark`）按同一规则逐行判断，不依赖排序列与分组标题。
+On discrete GPUs, the local segment group is VRAM and the non-local group is shared system memory. Unified-memory (integrated) GPUs place shared system memory in the local group as well.
 
-## 每进程资源
+`hardware/gpu.rs` identifies unified-memory adapters by a zero non-local capacity from `KMTQAITYPE_GETSEGMENTGROUPSIZE`. On those adapters, only the portion up to `Dedicated Usage` (committed amount) is counted as dedicated, and the remainder is counted as shared.
 
-进程的 GPU、显存、磁盘、网络与电源读数由以下各节的模块计算，泄漏检测复用同一份进程快照。
+`Dedicated Usage` / `Shared Usage` belong to a separate set of commit counters that can accumulate erratically on certain Windows/driver combinations. They are therefore never used as a fallback for residency counters, and serve only as an upper bound for the dedicated portion on unified-memory GPUs. For background, see [System Informer's GPU counter implementation](https://github.com/winsiderss/systeminformer/blob/master/plugins/ExtendedTools/counters.c) and [Microsoft's note on inaccurate GPU process memory counters](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/gpu-process-memory-counters-report-wrong-value).
 
-### GPU 占用
+App groups sum valid readings across their members and stay unknown if any member is missing. System-wide GPU memory continues to use adapter statistics so shared resources are not double-counted in physical totals.
 
-`gpu_process.rs` 每次采样执行一个 PDH 查询，只统计性能页列出的适配器，Microsoft Basic Render Driver 等软件渲染器不计入；性能页没有列出任何适配器时不建立查询。
+### Disk read and write
 
-读取 `GPU Engine` 通配计数器时，`pdh::each_where` 先按正利用率过滤数值，跳过空闲引擎实例的 UTF-16 名称扫描与解码。与 `GPU Process Memory` 共用的对齐缓冲区按连续 16 次非扩容读取的窗口峰值判断是否缩容（`AlignedBuf::fit_windowed`，下限 256 KiB），避免大小计数器交替读取触发反复重分配。
+`disk_process.rs` prefers the disk-counter trailer in regular process information and falls back to the extended records of full process information on older systems. Full process information is queried by a background reader in an elevated host or by the privileged service. Rates are converted using PID, creation time, and the source's sample timestamp.
 
-计数器出现枚举未返回的 LUID 时，`collector.rs` 重新枚举适配器，至多每 10 秒一次，性能页与进程页从下一次采样起随之更新。驱动更新后适配器以新 LUID 重启，或之后接入了显卡，都会出现这种情况。
+Parsing bounds-checks every extended thread array and disk record without reading strings or account data. The regular trailer must pass system-version, returned-length, and image-name boundary checks. On Windows 10, the full-record trailer is UTF-16-aligned and numeric fields are decoded byte-by-byte to handle subsequent records that are not 8-byte aligned.
 
-启动时没有显卡则不建立查询，此时之后接入的显卡在重启 Argus 后显示。
+Read and write request counts are read alongside bytes; flush counts are not read. Snapshots from the privileged service attach request counts in an optional `operations` field; when an older service omits it, request counts remain unknown, byte readings are unaffected, and the IPC protocol version stays unchanged.
 
-除最忙的引擎外，还保留非零的节点贡献及其完整身份，供应用与分类汇总使用。
+Counter attribution was verified with controlled reads and writes on Windows 11 (26300):
 
-### 显存
+- Unbuffered 256 MiB reads and writes match physical disk counters.
+- Buffered 256 MiB writes are attributed when the write call is issued, not to System when flushed to disk.
+- Cache-hit reads are not counted; cache-miss read-ahead is attributed to the reader.
 
-进程显存使用 `GPU Process Memory` 的 `Local Usage` / `Non Local Usage` 驻留计数，与 DXGI 的预算用量口径对应。读数按 PID、完整 LUID 与物理适配器去重，区分缺失和零值。
+### Network traffic
 
-独立显卡的 local 组是显存，non-local 组是共享的系统内存。统一内存（集成）显卡把共享的系统内存也归入 local 组。
+`net_process.rs` tracks per-process network bytes sent and received via ETW. It prefers a private system ETW session with an independent GUID enabling only `NETWORK_TCPIP`. When the system session is unavailable, it falls back to `Microsoft-Windows-Kernel-Network`. Starting a session requires appropriate privileges.
 
-`hardware/gpu.rs` 按 `KMTQAITYPE_GETSEGMENTGROUPSIZE` 的 non-local 容量为零识别统一内存适配器。这类适配器只把不超过 `Dedicated Usage`（已提交量）的部分计为专用，其余计为共享。
+Event IDs and opcodes are distinguished per provider. TCP/UDP and IPv4/IPv6 send/receive bytes are parsed, excluding retransmissions and copy events.
 
-`Dedicated Usage` / `Shared Usage` 属于另一组提交计数，在部分 Windows／驱动组合下会累积异常。因此它们不作为驻留计数的回退来源，只在统一内存显卡上作为专用部分的上限。来源关系可参照 [System Informer 的 GPU 计数实现](https://github.com/winsiderss/systeminformer/blob/master/plugins/ExtendedTools/counters.c)与 [Microsoft 的计数异常说明](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/gpu-process-memory-counters-report-wrong-value)。
+Both local and service clients convert rates over the sampling period with a minimum 0.5-second window, tolerating 50 ms of scheduling and IPC jitter and verifying process instances. The service maintains cumulative counts for multiple readers via `take_bytes`.
 
-应用分组累加成员的有效读数，任一成员缺失时保留未知。整机显存继续取适配器统计，避免重复归属的共享资源进入物理总量。
+During fast sampling, a dedicated thread flushes events to the real-time consumer every 250 ms. After 1.5 seconds without fast reads, extra flushes stop and ETW's own one-second flush timer is used. The flush thread is stopped before closing the session.
 
-### 磁盘读写
+The GUI and the service keep separate session names and each cleans up its own leftover sessions. Logs record the chosen source and check ETW lost-event counts 5 seconds after startup and every 30 seconds thereafter.
 
-`disk_process.rs` 优先复用普通进程信息中的磁盘计数尾部，旧系统回退到完整进程信息的扩展记录。完整信息的查询由管理员宿主的后台读取器或特权服务执行。速率按 PID、创建时间和来源的采样时间换算。
+### Power usage
 
-解析时逐条检查扩展线程数组与磁盘记录的边界，不读取字符串及账户数据。普通尾部须同时通过系统版本、返回长度及映像名称边界的校验。Windows 10 的完整记录尾部按 UTF-16 对齐，数值按字节解码，以兼容未按 8 字节对齐的后续记录。
-
-读写请求数与字节一同读取，刷新次数不读取。特权服务的快照以可选的 `operations` 字段附带请求数；旧版服务不发送该字段时，请求数保持未知，字节读数不受影响，IPC 协议版本不变。
-
-计数的归属在 Windows 11（26300）上以受控读写实测：
-
-- 不经缓存读写 256 MiB 时，进程计数与物理磁盘计数一致。
-- 经缓存的 256 MiB 写入在调用写入时即计入，刷到磁盘时不计入 System。
-- 命中缓存的读取不计入，未命中时的预读计入读取方。
-
-### 网络收发
-
-`net_process.rs` 经 ETW 统计每进程的网络收发字节。它优先使用独立 GUID 的私有系统 ETW 会话，仅启用 `NETWORK_TCPIP`。系统会话不可用时，回退到 `Microsoft-Windows-Kernel-Network`。启动会话需要相应的权限。
-
-#### 来源选择与重试
-
-采样线程送出首份快照后再启动本地会话。在本地启动结果确定前，宿主暂缓向服务请求网络数据。管理员窗口在首份快照中保留空的网络列，普通权限窗口等待读数来源可用后再显示。
-
-快照中的 `local_network` 记录本地状态，`process_network` 决定网络列是否显示。首次尝试结束后，本地会话运行或服务提供有效数据时显示网络列。本地状态不写入历史和进程观察文件。
-
-系统记录器的 `StartTraceW` 返回 1450 时，Argus 继续尝试普通会话。普通会话也返回 1450 时归为会话总数已满，`EnableTraceEx2` 返回 1450 时归为提供程序订阅已满。后续打开跟踪或启动消费者失败时保留该阶段的错误码。本地拒绝访问时转向服务，不在本地重试。
-
-管理员权限下首次启动失败时，`network ETW unavailable` 记录两次调用的阶段和错误码。附带会话总数、系统记录器数、同名会话数和只读的 `EtwMaxLoggers` 值（未配置时为 `default`）。启用提供程序失败时还记录订阅它的会话数。日志不含其他会话名称。
-
-名额用尽时，服务和以管理员身份运行的宿主依次等待 30 秒、1 分钟、2 分钟、5 分钟，随后每 10 分钟重试。重试由已有读取或采样触发。故障持续期间每小时至多记录一次尝试次数和持续时间。恢复时记录一次并重置间隔。
-
-本地消费者意外停止后，采样线程在 10 秒后首次尝试重启，连续重启最多 5 次。服务提供临时读数期间，本地仍按计划重启。恢复后宿主停止请求服务，连续运行 10 分钟后重置重启次数。
-
-#### 事件与速率
-
-事件 ID 与操作码按提供者区分。解析 TCP / UDP、IPv4 / IPv6 的收发字节，排除重传和复制事件。
-
-本地与服务客户端随采样周期换算速率，最短统计窗口为 0.5 秒，容许 50 ms 的调度与 IPC 抖动，并校验进程实例。服务通过 `take_bytes` 维护多读者的累计计数。
-
-快速采样时，独立线程每 250 ms 将事件送入实时消费者。最近 1.5 秒没有快速读取时，停止额外的刷新，采用 ETW 自身的一秒刷新定时器。关闭会话前先停止刷新线程。
-
-GUI 与服务保留独立的会话名，各自清理残留的会话。日志记录选用的来源，并在启动后 5 秒及之后每 30 秒检查 ETW 的丢失计数。
-
-### 电源使用情况
-
-`power.rs` 估算每个进程的电源使用情况，单位为一个持续忙碌的逻辑处理器。宿主的采样线程在补齐特权服务提供的磁盘速率之后计算。
+`power.rs` estimates each process's power usage in units of one continuously busy logical processor. The host's sampling thread computes it after filling in disk rates from the privileged service.
 
 > [!NOTE]
-> 电源使用情况的权重与分级由 Argus 设定，表示相对水平而非瓦数：Windows 未公开任务管理器同名列的权重与分级。
+> Power usage weights and levels are defined by Argus to indicate relative usage rather than watts: Windows does not publish the weights or thresholds used by Task Manager's column of the same name.
 
-各项资源的折算方式如下：
+Each resource is converted as follows:
 
-- **CPU**：占用折算为忙碌的逻辑处理器数。
-- **GPU**：最忙引擎满载计 4 个单位。
-- **磁盘**：读写每 512 MiB/s 计 1 个单位，至多 1.5 个单位，与驱动器满速时的功耗相当。进程的磁盘计数可在单个区间内报告驱动器达不到的速率。
+- **CPU**: utilization converted to busy logical processors.
+- **GPU**: busiest engine at full load counts as 4 units.
+- **Disk**: 1 unit per 512 MiB/s of read/write throughput, capped at 1.5 units, comparable to a drive at full speed. Per-process disk counters can report rates in a single interval that exceed what the drive can sustain.
 
-界面在 0.1、0.3、0.8、2 个单位处分出非常低至非常高五级，应用分组取成员之和。
+The UI divides the scale into five levels from Very low to Very high at 0.1, 0.3, 0.8, and 2 units; app groups sum their members.
 
-趋势为约两分钟内（12 个 10 秒分段）按采样间隔加权的平均值，同一进程实例累计满 10 秒后提供。沿用的旧读数与新进程的首个读数不计入。
+The trend is a sample-interval-weighted average over roughly two minutes (12 ten-second buckets), shown once a process instance has accumulated 10 seconds of data. Reused readings and a new process's first reading are excluded.
 
-### 泄漏检测
+### Leak detection
 
-`leaks.rs` 复用进程快照识别三类问题，不做额外的系统查询：
+`leaks.rs` reuses process snapshots to detect three classes of issues without extra system queries:
 
-- **句柄泄漏**：按句柄总数或分段最低值的增长识别。
-- **子进程累积**：按存活子进程数的增长识别。
-- **长期空闲的实例**：按路径汇总父进程已退出的长期空闲实例。
+- **Handle leaks**: detected from growth in total handle count or bucket minimums.
+- **Child process accumulation**: detected from growth in live child process count.
+- **Long-idle instances**: long-idle instances whose parent process has exited, aggregated by path.
 
-检测按快照时间每 30 秒记录一次：记下各进程的句柄数、存活子进程数与处理器时间，计数保留最近一小时，并重新判定。快照时间倒退时，清空已有记录与结果，重新开始观察。两次记录之间，每次采样只按当前进程列表核对已有结果：进程已退出的项立即移除，句柄数、子进程数与残留实例数随列表更新，低于判定门槛的项一并移除。
+Detection records a sample every 30 seconds of snapshot time: it records each process's handle count, live child count, and processor time, retaining counts for the last hour and re-evaluating findings. If snapshot time moves backward, existing records and results are cleared and observation restarts. Between recordings, each sample only checks existing findings against the current process list: exited processes are removed immediately, handle counts, child counts, and lingering instance counts are updated from the list, and entries that fall below the threshold are removed.

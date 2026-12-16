@@ -1,38 +1,38 @@
-# 连接页
+# Connections
 
-连接页列出 TCP 与 UDP 端点及其所属进程，可按端口搜索、按状态与协议筛选、断开 IPv4 TCP 连接，并可按应用分组。
+The Connections page lists TCP and UDP endpoints and their owning processes, with exact port search, status and protocol filters, IPv4 TCP disconnection, and grouping by app.
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/connections-dark.png">
-<img src="../images/guide/connections-light.png" alt="连接页：每行显示所属进程、PID、协议、本地地址与端口、远程地址与端口和状态，按本地端口排序，前几行是正在监听的端口与 UDP 端点，其后是 Microsoft Edge、Visual Studio Code 与 QQ 已连接的 TCP 连接">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/connections-en-dark.png">
+<img src="../../docs/images/guide/connections-en-light.png" alt="Connections page: each row shows the owning process, PID, protocol, local address and port, remote address and port, and state, sorted by local port, with listening ports and UDP endpoints at the top followed by established TCP connections for Microsoft Edge, Visual Studio Code, and QQ">
 </picture>
 
-连接可添加备注或置顶，见[备注与置顶](README.md#备注与置顶)；列表的复制方式见[复制](processes.md#复制)，文字列的排序规则见[排序规则](processes.md#排序规则)。
+Connections support notes and pinning; see [Notes and pinning](README.md#notes-and-pinning). For copying list rows, see [Copying](processes.md#copying); for text-column sorting rules, see [Sorting rules](processes.md#sorting-rules).
 
-## 刷新与搜索
+## Refresh and Search
 
-页面可见时，连接页每 2 秒刷新 TCP / UDP 端点及其所属进程。搜索框可按端口精确搜索。
+While visible, the Connections page refreshes TCP and UDP endpoints and their owning processes every 2 seconds. The search box supports exact port matching.
 
-## 筛选连接
+## Filtering Connections
 
-单击**状态**列表头右端的 ⌄，可选择**全部**、**监听**或**已连接**。**协议**列另有协议筛选，可选**全部**、**TCP**、**TCPv6**、**UDP** 或 **UDPv6**，与状态筛选同时生效。筛选生效时的显示与服务页相同，见[筛选服务](services.md#筛选服务)。
+Click ⌄ at the right edge of the **State** column header to choose **All**, **Listening**, or **Connected**. The **Protocol** column has its own filter for **All**, **TCP**, **TCPv6**, **UDP**, or **UDPv6**, which combines with the state filter. Active filter indicators work the same way as on the Services page; see [Filtering services](services.md#filtering-services).
 
-## 转到进程与断开连接
+## Going to Process and Disconnecting
 
-双击连接可转到所属进程。连接页支持断开 IPv4 TCP 连接。
+Double-click a connection to jump to its owning process. The Connections page supports closing IPv4 TCP connections.
 
-## 隐藏无所属进程的记录
+## Hiding Entries Without an Owning Process
 
-连接页的**隐藏系统进程**按钮与进程页相同，见[隐藏系统进程](processes.md#隐藏系统进程)。开启后，连接页还会过滤 PID 为 0 的“无所属进程”记录。
+The **Hide system processes** button on the Connections page works like the one on the Processes page; see [Hiding system processes](processes.md#hiding-system-processes). When enabled, the Connections page also hides PID 0 entries that have no owning process.
 
-这类记录常见于 TCP 关闭后的 `TimeWait` 阶段，等待协议回收；UDP 的 PID 为 0 表示系统未提供归属。它们没有可供定位或结束的用户进程。其他 PID 暂时缺少身份信息时，记录保留显示。
+These entries typically appear during the TCP `TimeWait` state after a connection closes while the protocol stack waits to reclaim it; for UDP, PID 0 means Windows did not report an owner. They have no user process to inspect or end. Entries with other PIDs whose identity is temporarily unavailable remain visible.
 
-## 按应用分组
+## Grouping by App
 
-连接页默认显示**列表**。切换到**按应用**后，同一可执行文件路径的连接归入一组，路径缺失时按文件名分组。无所属进程和所属进程已退出的连接分别归组。
+The Connections page defaults to **List** view. Switching to **Apps** groups connections by executable path, falling back to filename when the path is unavailable. Entries with no owning process and entries whose owning process has exited are grouped separately.
 
-分组行显示应用名称与连接数。单击箭头、双击分组行或按 Enter 可展开或折叠，也可用左右方向键操作。只有一条连接时，直接显示该连接。
+Each group row displays the app name and connection count. Click the arrow, double-click the group row, press Enter, or use ← and → to expand or collapse it. Apps with only a single connection are shown directly as that connection.
 
-筛选和排序先于分组生效，搜索时自动展开匹配结果。视图与手动展开的分组在重启后保留。
+Filtering and sorting apply before grouping, and searching automatically expands matching groups. The selected view and manually expanded groups are preserved across restarts.
 
-分组内的连接由同一进程持有时，可从分组行的右键菜单转到或结束该进程。备注与置顶作用于单条连接。
+When all connections in a group belong to the same process, the group row's context menu lets you jump to or end that process. Notes and pins apply to individual connections.

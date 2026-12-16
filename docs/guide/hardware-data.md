@@ -1,323 +1,318 @@
-# 硬件数据的来源与限制
+# Hardware Data Sources and Limitations
 
-本页列出性能页各项硬件数据的来源、统计方法与限制，以及 Argus 支持的系统版本与消费级硬件范围。
+This page documents the sources, calculation methods, and limitations of hardware readings on the Performance page, along with supported Windows versions and consumer hardware coverage.
 
-## 数据来源
+## Data Sources
 
-Argus 默认从标准用户可访问的 Windows 接口和显卡驱动读取数据。开启**设置 → 权限 → 内核传感器**后，特权服务通过 PawnIO 补充处理器内部读数。Argus 按需请求授权以安装或启动驱动，准备成功后保存开关状态。性能页显示硬件实际提供的指标。
+By default, Argus reads from standard-user Windows APIs and graphics drivers. Enabling **Settings → Permissions → Kernel sensors** lets the privileged service supplement internal processor sensors via PawnIO. PawnIO is not installed by Argus: install it yourself first, and Argus then uses it together with its bundled modules and saves the toggle state once the driver is ready. The Performance page displays whichever metrics your hardware actually provides.
 
 ### CPU
 
-CPU 与主板各项数据的来源如下：
+Sources for CPU and motherboard metrics:
 
-| 数据 | 来源 | 说明 |
+| Metric | Source | Notes |
 | --- | --- | --- |
-| CPU 占用 | Windows 空闲周期计数、处理器时钟和进程周期计数 | 按空闲线程未用的时钟周期计算，见[CPU 占用](#cpu-占用) |
-| 累计 CPU 时间、内核占用 | Windows 用户态与内核态时间计数 | 保留系统原始时间口径；系统计时粒度可使短时运行的累计时间差量与占用率换算值产生差异 |
-| CPU 标识 | CPUID、Windows 硬件注册表、处理器拓扑 API | 厂商、家族／型号／步进、微码、硬件指令集、物理核心与逻辑处理器、缓存 |
-| CPU 频率 | 性能计数器 `Processor Information`；内核 MSR | 整体、逻辑处理器与每核的频率，见[CPU 频率](#cpu-频率) |
-| CPU 基准速度 | Windows 处理器电源接口，缺失时使用 CPUID `0x16` | 指针悬停在读数上可查看来源 |
-| CPU 空闲状态 | Windows `Processor Information`、已映射的 AMD SMU 表 | Windows 的 C1／C2／C3 表示系统空闲类别；支持的 AMD 处理器另列 SMU 的 C0／C1／CC6 |
-| CPU 限制状态 | Intel `IA32_THERM_STATUS` 和封装热状态 MSR | 温度、PROCHOT、临界温度、功耗及支持的电流／跨域限制；当前位与历史锁存位分别呈现，读取不清除记录 |
-| CPU 温度 | 处理器内部传感器（PawnIO） | 需启用内核传感器，优先采用封装温度，缺失时取最高核心温度 |
-| CPU 功耗 | Windows `Energy Meter`、内核传感器提供的 RAPL／AMD 能量计数器 | 封装与核心功耗，见[CPU 功耗](#cpu-功耗) |
-| 每核温度、CPU 电压 | PawnIO 固定 CPU／SMU 模块，经特权服务读取 | Intel DTS 与 AMD SMU 表的读数，见[内核传感器读数](#内核传感器读数) |
-| 功耗与限制 | Intel RAPL；AMD 能量计数器和 SMU 表 | Intel 功耗、PL1／PL2、TDP 与温度上限；AMD 每核功耗及表中的 PPT／TDC／EDC 与温度上限 |
-| AMD 扩展数据 | SMU 表，按精确版本匹配 | 供电轨、内存与 I/O 芯粒等读数，见[内核传感器读数](#内核传感器读数) |
-| 主板传感器 | Nuvoton NCT6779／NCT679x | 按硬件通道编号显示风扇转速，见[主板传感器](#主板传感器) |
+| CPU utilization | Windows idle cycle counts, processor clock, and process cycle counts | Computed from clock cycles not spent in the idle thread; see [CPU utilization](#cpu-utilization) |
+| Total CPU time, kernel utilization | Windows user-mode and kernel-mode time counters | Preserves native OS time accounting; OS timer granularity can cause small differences between short-run cumulative deltas and utilization percentages |
+| CPU identity | CPUID, Windows hardware registry, processor topology API | Vendor, family/model/stepping, microcode, instruction sets, physical cores and logical processors, caches |
+| CPU clock speed | `Processor Information` performance counters; kernel MSRs | Overall, per-logical-processor, and per-core clocks; see [CPU clock speed](#cpu-clock-speed) |
+| CPU base speed | Windows processor power API, falling back to CPUID `0x16` | Hover over the reading to view its source |
+| CPU idle states | Windows `Processor Information`, mapped AMD SMU tables | Windows C1/C2/C3 represent OS idle buckets; supported AMD processors also list SMU C0/C1/CC6 |
+| CPU throttle status | Intel `IA32_THERM_STATUS` and package thermal status MSRs | Thermal, PROCHOT, critical temperature, power, and supported current/cross-domain limits; active and sticky log bits are shown separately without clearing logs |
+| CPU temperature | Internal processor sensors (PawnIO) | Requires Kernel sensors; prefers package temperature, falling back to highest core temperature |
+| CPU power | Windows `Energy Meter`, RAPL / AMD energy counters via Kernel sensors | Package and core power; see [CPU power](#cpu-power) |
+| Per-core temperature, CPU voltage | Fixed PawnIO CPU/SMU modules via privileged service | Intel DTS and AMD SMU table readings; see [Kernel sensor readings](#kernel-sensor-readings) |
+| Power and limits | Intel RAPL; AMD energy counters and SMU tables | Intel power, PL1/PL2, TDP, and TjMax; AMD per-core power plus SMU PPT/TDC/EDC and thermal limit |
+| AMD extended telemetry | SMU tables matched by exact version | Voltage rails, memory and I/O die telemetry; see [Kernel sensor readings](#kernel-sensor-readings) |
+| Motherboard sensors | Nuvoton NCT6779 / NCT679x | Fan speeds labeled by hardware channel number; see [Motherboard sensors](#motherboard-sensors) |
 
-#### CPU 占用
+#### CPU Utilization
 
-整体与各逻辑处理器的占用按空闲线程未用的时钟周期计算：时钟中断之间的短时运行计入占用，空闲循环计为空闲。平均值与 Windows 11 24H2 起的任务管理器及性能监视器的 `% Processor Time` 一致，逐秒读数更平稳。Windows 10 与 Windows 11 23H2 的任务管理器按频率放大（Processor Utility），睿频时高于 Argus。
+Overall and per-logical-processor utilization is computed from clock cycles not consumed by the idle thread: brief bursts between timer interrupts count as active, while idle loops count as idle. Averages match Windows 11 24H2+ Task Manager and Performance Monitor `% Processor Time` with smoother second-by-second readings. Windows 10 and Windows 11 23H2 Task Manager scale by frequency (`Processor Utility`), reporting higher numbers during boost.
 
-进程占用按整机逻辑处理器容量归一化：单线程占满一个逻辑处理器时，进程占用率约为 `100% ÷ 逻辑处理器数`。
+Per-process utilization is normalized to total logical processor capacity: one thread saturating one logical processor reads roughly `100% ÷ logical processors`.
 
-处理器时钟无法校验时，整体与各核改用独立空闲计数和处理器总时间，进程改用 CPU 时间差。
+If processor clocks cannot be validated, overall and per-core utilization fall back to independent idle counts and total processor time, and processes fall back to CPU time deltas.
 
-CPU 总使用率、每逻辑处理器使用率及两者的内核时间覆盖全部处理器组。内核时间与使用率取自同一采样间隔，按占该间隔处理器时间的比例换算，并以对应的使用率为上限。缺失的每核采样保留曲线间断。
+Total CPU utilization, per-logical-processor utilization, and kernel times cover all processor groups. Kernel time and total utilization come from the same sampling interval, scaled by that interval's processor time and capped by total utilization. Missing per-core samples leave gaps in the curve.
 
-#### CPU 频率
+#### CPU Clock Speed
 
-读数包括整体与每个逻辑处理器的频率，以及每核实际频率、有效频率、倍频与 C0 活跃比例；支持的 Intel 型号另有 Ring 频率、倍频及频率上下限。频率和空闲状态按 NUMA 节点及节点内序号对应到各逻辑处理器。
+Readings include overall and per-logical-processor speed plus per-core actual clock, effective clock, multiplier, and C0 residency; supported Intel models also show Ring clock, multiplier, and clock limits. Clocks and idle states map to logical processors by NUMA node and node-local index.
 
-CPU 整体速度和逻辑处理器频率优先使用与 Windows 10 任务管理器相同的原始计数，按相邻两次采样计算，普通权限即可读取。缺少读数时的处理方式：
+Overall CPU speed and logical-processor speeds prefer the same raw counters as Windows 10 Task Manager, computed between consecutive samples with standard permissions. Fallbacks when direct readings are missing:
 
-- 缺少直接读数时，可按各逻辑处理器的标称频率和实时性能百分比估算。
-- 已启用内核传感器时，还可由对应物理核心的时钟补齐缺失项。
-- 缺少整体读数时，对完整的逻辑处理器读数求均值。
-- 速度仍不可用时，性能页显示“—”。
+- Estimate from each logical processor's nominal clock and live performance percentage.
+- When Kernel sensors are enabled, fill missing entries from the corresponding physical core clock.
+- When overall speed is missing, average complete logical-processor readings.
+- Display "—" on the Performance page if speed remains unavailable.
 
-详情中的有效频率按 APERF 计数的时间差单独计算，每核的有效频率与 C0 为所属逻辑线程的平均值；休眠或计数器重置后重新建立基线。
+Effective clock on the Details subpage is calculated separately from APERF deltas, with per-core effective clock and C0 averaged across sibling SMT threads; baselines reset after sleep or counter resets.
 
-#### 核心类型
+#### Core Types
 
-Windows 报告多种效率类别时，类别最高的核心为性能核，其余为能效核。Windows 将 Intel 混合架构处理器的所有核心列为同一类别时，Argus 以普通权限读取每个物理核心的类型。识别出两类核心后，CPU 多核视图可分别显示和筛选性能核与能效核。
+When Windows reports multiple efficiency classes, the highest class is treated as performance cores and the rest as efficiency cores. When Windows places all cores of an Intel hybrid CPU in one class, Argus reads each physical core's type with standard permissions so the Logical processors view can distinguish and filter P-cores and E-cores.
 
-Intel Core Ultra 的低功耗能效核（LP E-core）按三级缓存的覆盖范围与其他能效核区分。Core Ultra 200V 系列的 4 个能效核均显示为低功耗能效核。
+Intel Core Ultra low-power efficiency cores (LP E-cores) are distinguished from standard E-cores by L3 cache coverage. All 4 efficiency cores on Core Ultra 200V series processors are labeled LP E-cores.
 
-#### CPU 温度
+#### CPU Temperature
 
-CPU 温度取自处理器内部传感器，需开启**设置 → 权限 → 内核传感器**；未开启或读取失败时，各处显示的状态与入口见[读数缺失时的提示](settings/kernel-sensors.md#读数缺失时的提示)。性能页标明温度来源，温度曲线按每次采样实际采用的读数保存：优先封装温度，其次为最高核心温度。
+CPU temperature comes from internal processor sensors and requires **Settings → Permissions → Kernel sensors**. The Performance page labels the active source, and the temperature curve records whichever reading each sample used: package temperature first, then highest core temperature.
 
-AMD Ryzen 和 Threadripper 的封装、控制及各 CCD 温度短暂缺测时，各自沿用最近 3 秒内的有效读数。
+On AMD Ryzen and Threadripper, brief misses in package, Tctl, or CCD temperatures hold their last valid reading for up to 3 seconds.
 
-来源或最高温核心变化时，保留已有历史；读数缺失时，在对应时间留下间断，历史曲线保留到显示范围结束。
+If the source or hottest core changes, existing curve history is preserved; missing readings leave gaps in the curve while keeping earlier history until it scrolls out of range.
 
-#### CPU 功耗
+#### CPU Power
 
-概览优先显示封装功耗，缺测时显示核心功耗。CPU 详情分别绘制封装与核心曲线，核显功耗在对应 GPU 页查看。休眠和异常能量差会重建基线，零瓦读数与缺测分开处理。
+The Overview prefers package power and falls back to core power. CPU Details plots package and core power separately, while integrated GPU power appears on the GPU page. Sleep and abnormal energy deltas reset baselines, and 0 W readings are distinguished from missing data.
 
-ARM64 电脑（如骁龙）没有 RAPL 封装或核心计量时，按 Microsoft 的[计量命名规范](https://learn.microsoft.com/windows-hardware/drivers/powermeter/rail_naming)读取：
+On ARM64 PCs (such as Snapdragon) without RAPL package/core meters, Argus reads Windows power meters following Microsoft's [rail naming convention](https://learn.microsoft.com/windows-hardware/drivers/powermeter/rail_naming):
 
-- 名为 `CPU` 的计量作为核心功耗，没有时取各 `CPU_*` 计量之和。
-- `GPU`、`NPU` 等其他计量暂不对应到设备。
+- A meter named `CPU` is used as core power, falling back to the sum of `CPU_*` meters.
+- Other meters such as `GPU` and `NPU` are not yet mapped to devices.
 
-#### 内核传感器读数
+#### Kernel Sensor Readings
 
-Intel DTS 提供核心温度、温度余量和节流状态；AMD 按明确的 SMU 表版本读取每核温度。SVI2／SVI3 供电电压与 VID 请求电压分别标注；SMT 线程共享的核心传感器只统计一次。
+Intel DTS provides core temperatures, thermal headroom, and throttling status; AMD reads per-core temperatures from exact SMU table versions. SVI2/SVI3 telemetry voltage and requested VID are labeled separately, and core sensors shared by SMT threads are counted once.
 
-AMD 扩展数据来自 SMU 表，按精确版本匹配，包括核心、SoC、Misc 供电电压／VID／电流／VRM 温度，FCLK／UCLK／MCLK、VDDP／VDDG、I/O 芯粒和 L3 温度。供电轨功耗由同一快照的电压与电流相乘计算。
+AMD extended telemetry from exact-matched SMU tables includes core, SoC, and Misc voltages/VIDs/currents/VRM temperatures, FCLK/UCLK/MCLK, VDDP/VDDG, I/O die, and L3 temperatures. Rail power is computed by multiplying voltage and current from the same snapshot.
 
-性能页的**内部传感器**按功耗、电压、频率、温度分组，**每核读数**单独列出，悬停可查看来源；检测到温度上限时，CPU 概览页同步显示该项。
+**Internal sensors** on the Performance page groups readings by Power, Voltage, Clock, and Temperature, with **Per-core readings** listed separately (hover for source). When a thermal limit is detected, it also appears on CPU Overview.
 
-#### 主板传感器
+#### Motherboard Sensors
 
-主板传感器按硬件通道编号显示风扇转速。ROG STRIX X670E-A / NCT6799D 另提供 +5 V、+12 V、+3.3 V、AVCC、待机电压、已启用的电池电压，以及主板与供电温度。
+Motherboard sensors display fan speeds by hardware channel number. ROG STRIX X670E-A / NCT6799D also exposes +5 V, +12 V, +3.3 V, AVCC, standby voltage, enabled battery voltage, and motherboard/VRM temperatures.
 
-未知主板不套用分压与接线，不将未确认的通道标为 CPU 或水泵接口。
+Unknown motherboards never guess voltage dividers or header wiring, and never label unverified channels as CPU or pump headers.
 
-#### 详情页与多核视图
+#### Details Subpage and Logical Processors View
 
-CPU 详情页保留当前启用期间已检测到的传感器字段、核心行及列。某次读数缺失时显示“—”，恢复后更新数值；关闭内核传感器或处理器身份变化后，重新识别可用字段。
+CPU Details retains sensor fields, core rows, and columns detected during the current enabled session, showing "—" during brief misses and updating when values return; disabling Kernel sensors or changing processor identity rediscovers available fields.
 
-逻辑处理器图框的上沿表示 100%。框上方列出核心类型、编号和频率，右侧为当前占用率。
+The top of each logical-processor mini-chart represents 100%, with core type, index, and clock above on the left and current utilization on the right.
 
-行列数随可用空间调整，小图保持接近原生任务管理器的比例，不排成扁长的横条；临界尺寸附近保持现有排列。空间不足时，框上方先省去频率，再整行隐藏，曲线占用该行；省去的频率与占用率改在悬停提示中显示。开启界面动画时，文字随排列变化淡入或淡出。
+Grid rows and columns adapt to available space while keeping proportions close to Windows Task Manager (avoiding flat wide strips and resisting flicker near breakpoints). As space tightens, mini-charts drop clock speed first and then hide the header row so the curve uses that height, moving omitted clock and utilization into hover tooltips. With interface animations on, header text fades in and out smoothly.
 
-实时数字与规格留给小图的高度不足约 300 px 时，小图占用可见区域的相应高度，实时数字与规格移至下方，纵向滚动查看。
+When live metrics and specifications leave less than ~300 px of height for mini-charts, mini-charts claim sufficient viewport height and live metrics and specifications move below for vertical scrolling.
 
-### 磁盘
+### Disk
 
-磁盘各项数据的来源如下：
+Sources for disk metrics:
 
-| 数据 | 来源 | 说明 |
+| Metric | Source | Notes |
 | --- | --- | --- |
-| 磁盘 | 存储 IOCTL | 活动时间、读写速率、响应时间、型号、容量、SSD / HDD、所含的卷与温度，见[磁盘温度](#磁盘温度) |
-| 磁盘详情 | 存储属性、故障预测、NVMe 协议查询、PnP 设备树；现有特权服务补充 ATA／SAT／SCSI 只读查询 | 设备身份、健康信息与 SMART 属性，见[磁盘详情](#磁盘详情) |
-| 每进程磁盘读写 | `PROCESS_DISK_COUNTERS` | 按 PID、创建时间和采样时间计算磁盘字节速率，见[每进程磁盘读写](#每进程磁盘读写) |
+| Disk | Storage IOCTLs | Active time, read/write rates, response time, model, capacity, SSD/HDD type, volumes, and temperature; see [Disk temperature](#disk-temperature) |
+| Disk details | Storage properties, failure prediction, NVMe protocol queries, PnP device tree; existing privileged service adds read-only ATA/SAT/SCSI queries | Device identity, health status, and SMART attributes; see [Disk details](#disk-details) |
+| Per-process disk read/write | `PROCESS_DISK_COUNTERS` | Disk byte rates keyed by PID, creation time, and sample time; see [Per-process disk read and write](#per-process-disk-read-and-write) |
 
-#### 磁盘温度
+#### Disk Temperature
 
-由 Windows 自带存储驱动管理的 NVMe、SATA 与 ATA 磁盘提供温度时，Argus 显示温度。由厂商存储驱动（Intel RST／VMD、厂商 NVMe 或 RAID 驱动）管理的磁盘，以及 USB、SCSI、SAS 等总线上的磁盘不查询温度，依据见[存储驱动的限定](../architecture/core/hardware.md#存储驱动的限定)。
+Argus displays temperature for NVMe, SATA, and ATA drives managed by Windows inbox storage drivers whenever the drive reports it. Drives behind vendor storage drivers (Intel RST/VMD, vendor NVMe, or RAID drivers) and drives on USB, SCSI, or SAS buses are not queried for temperature; see [Storage driver restrictions](../architecture/core/hardware.md#storage-driver-restrictions).
 
-已停转或断电的磁盘不查询温度，恢复工作后重新读取。机械硬盘仅在有读写后更新温度，空闲时保留上次读数，Windows 可按电源设置将其关闭。
+Spun-down or powered-off disks are not queried until active again. Mechanical HDDs refresh temperature only after I/O activity, holding the last reading while idle so Windows can spin them down according to power settings.
 
-#### 磁盘列表与卷计数
+#### Disk List and Volume Counters
 
-磁盘列表独立于性能计数建立，结合设备接口、物理磁盘编号和卷映射识别设备。驱动暂不提供性能计数时，仍保留磁盘及可读的型号、容量、卷和温度；活动时间、读写速率及响应时间显示“—”，详情页仍可打开。恢复采样后重新建立速率基线。
+The disk list is built independently of performance counters by combining device interfaces, physical disk numbers, and volume mappings. When a driver does not expose performance counters, the disk remains listed with readable model, capacity, volumes, and temperature while active time, read/write rates, and response time show "—" (Details remains accessible), rebuilding rate baselines once counters return.
 
-确认没有介质的可移动读卡器不列为磁盘。存在缺测磁盘时，概况带的总吞吐量也保持未知。
+Empty removable card readers without media are excluded. When any disk has missing throughput counters, total disk throughput in the overview band stays unknown.
 
-物理磁盘性能接口不可用时，Argus 尝试读取明确属于该盘的已挂载卷计数，并在性能页标明来源：
+If physical disk performance counters are unavailable, Argus tries reading counters from mounted volumes unambiguously belonging to that disk and labels the source on the Performance page:
 
-- 单卷提供活动时间、读写速率和响应时间。
-- 多个卷合计读写速率，响应时间按操作次数加权，活动时间保留缺失。
-- 重复盘符对应的同一个卷只统计一次，跨磁盘卷不用于此回退。
+- A single volume provides active time, read/write rates, and response time.
+- Multiple volumes sum read/write rates, weight response time by operation count, and leave active time blank.
+- Multiple drive letters pointing to the same volume are counted once, and spanned/multi-disk volumes are excluded from this fallback.
 
-卷计数覆盖对应卷的 I/O，统计范围不包含未挂载分区及直接访问物理磁盘的操作；卷层同样不可读时，相关指标继续显示“—”。来源、卷集合或计数器变化时，重新建立基线。
+Volume counters cover I/O on those mounted volumes only, excluding unmounted partitions and raw physical disk access; if volume counters are also unreadable, metrics remain "—". Baselines reset whenever the source, volume set, or counters change.
 
-#### 设备移除
+#### Device Removal
 
-磁盘采样收到 Windows 的设备移除请求时，会关闭所持设备句柄并暂停读取和重新扫描；弹出取消后恢复采样，并重新建立速率基线。此处理同样覆盖被驱动报告为固定磁盘的 USB 外置硬盘。
+When Windows sends a device removal request for a disk, Argus closes its device handles and pauses polling and rescanning; if ejection is canceled, polling resumes with fresh rate baselines. This also covers external USB drives reported by their driver as fixed disks.
 
-设备移除后退出列表，重新接入后在后续扫描中发现。驱动不支持移除通知时，查询结束即关闭句柄。
+Removed devices leave the list and reappear on a later scan when reconnected. For drivers without removal notifications, handles are closed immediately after each query.
 
-#### 磁盘详情
+#### Disk Details
 
-序列号优先显示厂商 SN。各类磁盘提供的详情如下：
+Serial numbers prefer vendor serial numbers. Details by drive type:
 
-- NVMe：健康日志与 PCIe 链路，支持控制器级和设备级标准查询回退。由厂商存储驱动管理的磁盘不发送 NVMe 协议查询。
-- ATA／SATA 机械盘与 SSD、支持 SAT 的 USB／RAID 桥接设备：身份、SMART 属性与阈值、ATA 标准、SATA 链路、PATA UDMA 模式及设备报告的功能和转速。
-- 已适配的 SATA SSD：按型号解析剩余寿命、累计读写、通电与异常断电统计。
-- HDD：通电、启停、磁头加载、扇区异常和接口 CRC 计数。
-- SCSI／SAS：健康状态、温度与读写错误统计。
+- NVMe: Health log and PCIe link speed, supporting standard controller-level and device-level query fallbacks. Drives under vendor storage drivers do not receive NVMe protocol queries.
+- ATA/SATA HDDs and SSDs, and SAT-capable USB/RAID bridges: Identity, SMART attributes and thresholds, ATA standard, SATA link, PATA UDMA mode, reported features, and spindle RPM.
+- Supported SATA SSDs: Model-specific remaining life, cumulative host reads/writes, power-on stats, and unexpected power losses.
+- HDDs: Power-on, start/stop, load cycle, sector anomalies, and interface CRC counts.
+- SCSI/SAS: Health status, temperature, and read/write error counts.
 
-SATA SSD 与 HDD 读数的型号与单位见[ATA 健康数据](../architecture/core/disk-details.md#ata-健康数据)。
+Supported SATA SSD and HDD models and units are listed in [ATA health data](../architecture/core/disk-details.md#ata-health-data).
 
-打开详情页或单击**重新读取**时读取一次。上次读取后 Argus 未正常退出时，打开详情页不读取，由用户单击后读取，见[磁盘详情](performance.md#磁盘详情)。
+Details are read once when opening the Details subpage or clicking **Re-read**. If Argus exited abnormally after the previous read, opening Details skips automatic reading until you click manually; see [Disk details](performance.md#disk-details).
 
-扩展数据需要已运行且协议兼容的特权服务，设备和驱动需开放对应查询；厂商专用桥接协议见路线图。
+Extended queries require a running, protocol-compatible privileged service plus drive and driver support; vendor-specific bridge tunnels are tracked in the roadmap.
 
-磁盘详情页的正常健康状态、剩余寿命、温度与备用空间统一使用绿色，底槽与阈值刻度使用中性色。剩余寿命条与健康状态标记同色；注意为黄色，异常为红色。温度达到设备报告的警告／严重阈值时分别显示黄色／红色，备用空间低于阈值时显示红色。
+On the Disk Details page, healthy status, remaining life, normal temperature, and normal spare space use green with neutral tracks and threshold ticks. The remaining life bar matches the health badge color (yellow for Caution, red for Critical). Temperature turns yellow/red at the drive's warning/critical thresholds, and spare space turns red below its threshold.
 
-#### 每进程磁盘读写
+#### Per-Process Disk Read and Write
 
-Windows 11 24H2 及以上优先复用普通进程查询，其他布局通过特权服务或管理员权限读取。缺测显示“—”，已采到的空闲值显示“0”。
+Windows 11 24H2 and later prefer standard process queries; earlier versions read via the privileged service or administrator permissions. Unavailable readings show "—" while measured idle values show "0".
 
-### GPU 与 NPU
+### GPU and NPU
 
-GPU 与 NPU 各项数据的来源如下：
+Sources for GPU and NPU metrics:
 
-| 数据 | 来源 | 说明 |
+| Metric | Source | Notes |
 | --- | --- | --- |
-| GPU | D3DKMT、PnP 驱动属性与 DXGI 查询；AMD ADL2、Intel IGCL、NVIDIA NVML | 引擎利用率、显存、温度、频率与驱动信息，见[GPU 读数](#gpu-读数) |
-| GPU 功耗（瓦） | NVIDIA NVML、AMD ADL2、Intel IGCL | 板卡或芯片功耗，见[GPU 功耗](#gpu-功耗) |
-| NPU | DXCore（`DXCORE_HARDWARE_TYPE_ATTRIBUTE_NPU`）与 D3DKMT 节点计时 | 性能页按硬件 NPU 适配器显示名称、最忙节点的利用率和曲线；空闲时显示 0%，缺少有效读数时显示“—” |
-| 每进程 GPU | 性能计数器 `GPU Engine` 与 `GPU Process Memory`（与系统任务管理器同源） | 进程在每个引擎上的占用和使用的 GPU 内存；标准权限即可读取所有进程 |
+| GPU | D3DKMT, PnP driver properties, DXGI queries; AMD ADL2, Intel IGCL, NVIDIA NVML | Engine utilization, VRAM, temperature, clocks, and driver info; see [GPU readings](#gpu-readings) |
+| GPU power (watts) | NVIDIA NVML, AMD ADL2, Intel IGCL | Board or chip power; see [GPU power](#gpu-power) |
+| NPU | DXCore (`DXCORE_HARDWARE_TYPE_ATTRIBUTE_NPU`) and D3DKMT node timing | Performance page shows each hardware NPU adapter's name, busiest node utilization, and curve; idle shows 0%, missing shows "—" |
+| Per-process GPU | `GPU Engine` and `GPU Process Memory` performance counters (same source as Task Manager) | Per-engine utilization and GPU memory for every process with standard permissions |
 
-#### GPU 读数
+#### GPU Readings
 
-GPU 读数来自 D3DKMT、进程引擎计数、PnP 驱动属性、DXGI/Direct3D 能力查询，以及 AMD ADL2、Intel IGCL 遥测；NVIDIA 可补充 NVML 核心利用率。
+GPU telemetry combines D3DKMT, per-process engine counters, PnP driver properties, DXGI/Direct3D capability queries, and AMD ADL2 / Intel IGCL telemetry, with NVIDIA NVML supplementing core utilization.
 
-读数包括各引擎利用率、专用 / 共享显存、温度、核心 / 显存频率，以及当前 GPU 的驱动版本、驱动日期、DirectX API 版本和功能级别（FL）。多显卡编号顺序与系统任务管理器一致；驱动日期采用设备 INF 报告的日期，静态信息在枚举时读取并缓存。
+Metrics include per-engine utilization, dedicated/shared VRAM, temperature, core/memory clocks, driver version, driver date (from device INF), DirectX API version, and Feature Level (FL). Multi-GPU numbering matches Windows Task Manager; static properties are read and cached at enumeration.
 
-检测到驱动为 Argus 启用了 [NVIDIA Smooth Motion](settings/animation.md#硬件加速) 时，NVIDIA 显卡的 DirectX 版本和功能级别暂时显示为“—”。显卡的占用率、显存与传感器读数仍按原方式采集。
+Overall GPU utilization takes the busiest engine combined with valid per-process engine counts and NVIDIA core utilization, labeling the active source in the UI (sources may differ in scope and sampling window).
 
-整体取最忙引擎，结合有效进程计数及 NVIDIA 核心读数，界面标明来源；不同来源的覆盖范围与采样窗口可能不同。
+Temperature, fan speed, clocks, and voltage appear when supported by the driver without hiding valid 0 MHz or 0 V readings; invalid disconnected fan sentinels (such as `65,535 RPM`) are suppressed, and NVIDIA does not report voltage. Some drivers report power as a percentage of power budget (% TDP).
 
-温度、风扇、频率与电压按驱动支持情况显示，支持的零频率、零电压不隐藏；未接线的无效转速哨兵值（如 `65,535 RPM`）不显示，NVIDIA 不提供电压。部分驱动以占功耗预算的百分比报告功耗。
+#### Low-Power GPUs
 
-#### 低功耗状态的显卡
+When Windows powers down an idle GPU (such as a hybrid laptop's discrete GPU), Argus skips querying temperature, fan speed, clocks, voltage, and power so it does not wake the GPU. Those fields stay blank and **Power state** shows "Asleep" on the Performance page, while utilization and VRAM continue working.
 
-空闲时由 Windows 断电的显卡（如混合显卡笔记本的独立显卡）处于低功耗状态时，Argus 不读取温度、风扇、频率、电压与功耗，以免将其唤醒。对应项缺测，性能页的**电源状态**显示“已休眠”。利用率与显存不受影响。
+Maximum core clock is a static hardware capability and keeps its last read value; if the GPU is already powered down at launch, it appears after the first wake.
 
-最高核心频率是显卡的能力上限，沿用此前读到的值；启动时显卡已断电，则在首次唤醒后显示。
+Telemetry updates immediately when a GPU wakes from sleep, every 20 seconds while powered on with no load, and on every sample while node or process engines are active.
 
-显卡从休眠回到工作状态后立即更新一次，通电但无负载期间每 20 秒更新一次；节点或进程引擎有负载时随每次采样更新。
+#### GPU Power
 
-#### GPU 功耗
+NVML, ADL2, and IGCL load vendor libraries from System32 and match adapters by PCI bus, device, and function number:
 
-NVML、ADL2 与 IGCL 均从 System32 加载厂商库，按 PCI 总线、设备与功能号匹配适配器：
+- NVML provides board power and limits.
+- ADL prefers board power and falls back to chip power; AMD percentage power-limit offsets are not converted to watts.
+- IGCL prefers microjoule energy and device-time deltas on a single GPU power domain plus active sustained power limits, falling back to supported GPU chip energy/time deltas when power domains are unavailable.
 
-- NVML 提供板卡功耗和限制。
-- AMD 独显优先显示板卡功耗，其次为芯片功耗。AMD 核显只显示驱动单独报告的图形核心功耗，缺少该读数时可显示 Windows 提供的 TDP 百分比。
-- Granite Ridge 核显（PCI 设备 ID 为 `13C0`）的 ADL 图形核心读数在空闲时仍可达数十瓦，测量范围尚未确认。Raphael 核显（`164E`）与它同为 Radeon 610M，按同样方式处理。这两款核显保留 Windows 提供的 TDP 百分比，瓦数留空。
-- IGCL 优先对单一 GPU 电源域的微焦耳计数与设备时间求差，并读取启用的持续功耗限制。电源域不可用时，可由受支持的 GPU 芯片能量和时间差分补充。核显不采用 IGCL 功耗，见 [Intel 显卡](#intel-显卡)。
+The UI labels power-domain vs. chip sources separately and resets baselines after misses or counter resets.
 
-界面分别标明电源域与芯片来源，缺测或计数重置后重新建立基线。
+### Battery, Memory, and Network
 
-### 电池、内存与网络
+Sources for other devices:
 
-其他设备的数据来源如下：
-
-| 数据 | 来源 | 说明 |
+| Metric | Source | Notes |
 | --- | --- | --- |
-| 电池 | 电池类驱动（`powercfg /batteryreport` 背后的接口） | 电量、充放电功率、电压、设计 / 完全充电容量、健康度、循环次数 |
-| 内存条 | SMBIOS | 速度、插槽、外形规格、DDR 代数 |
-| 网络 | 接口表与适配器地址 | 吞吐量、IP 地址 |
-| 每进程网络 | 内核网络事件（ETW 提供程序 `Microsoft-Windows-Kernel-Network`，与资源监视器同源） | TCP 与 UDP 的发送、接收字节数 |
+| Battery | Battery class driver (same API behind `powercfg /batteryreport`) | Charge level, charge/discharge power, voltage, design / full charge capacity, health, cycle count |
+| Memory modules | SMBIOS | Speed, slots, form factor, DDR generation |
+| Network | Interface table and adapter addresses | Throughput, IP addresses |
+| Per-process network | Kernel network events (ETW provider `Microsoft-Windows-Kernel-Network`, same source as Resource Monitor) | TCP and UDP bytes sent and received |
 
-每进程网络的速率使用约一秒的统计窗口，0.5 秒刷新期间复用最近完整测量；整窗无流量时归零。
+Per-process network rates use a ~1-second aggregation window, reusing the latest completed measurement during 0.5-second refreshes and dropping to zero when a full window has no traffic.
 
-每进程网络的会话可由管理员权限的 Argus 或已授权的特权服务启动；本地与服务采集都不可用时，不显示这项数据。
+The per-process network ETW session can be started by an elevated Argus instance or an authorized privileged service; when neither is available, per-process network data is hidden.
 
-## 系统兼容范围
+## System Compatibility
 
-安装版与免安装版支持 Windows 10 22H2（内部版本 19045）及以上的 x64 与 ARM64 系统，包括 Windows 11，需要支持 DirectX 11 的图形设备与驱动。完整功能验证以 Windows 10 22H2 为最低基线；CPU 采集专项验证还覆盖 Windows 10 LTSC 2019（17763）和 21H2。
+Both installed and portable builds support Windows 10 22H2 (build 19045) and later on x64 and ARM64—including Windows 11—and require a DirectX 11-capable GPU and driver. Full feature verification uses Windows 10 22H2 as the baseline, while dedicated CPU collection verification also covers Windows 10 LTSC 2019 (17763) and 21H2.
 
-CPU 占用统计已验证的 x64 系统包括 Windows 10 LTSC 2019（17763）、21H2、22H2，以及 Windows 11 21H2、22H2、23H2、24H2、25H2 和 26H2。整体、各逻辑处理器和进程占用均可在标准权限下采集。
+Verified x64 systems for CPU utilization accounting include Windows 10 LTSC 2019 (17763), 21H2, 22H2, and Windows 11 21H2, 22H2, 23H2, 24H2, 25H2, and 26H2. Overall, per-logical-processor, and per-process utilization all work with standard permissions.
 
-各功能在两个系统上的差异如下：
+Feature differences between Windows 10 and Windows 11:
 
-| 功能 | Windows 10 22H2 | Windows 11 |
+| Feature | Windows 10 22H2 | Windows 11 |
 | --- | --- | --- |
-| 进程、性能、服务、启动项、连接与历史界面 | 支持；管理操作按账户权限或特权服务授权执行 | 相同 |
-| 每进程磁盘读写 | 需要已授权的特权服务或管理员权限 | 24H2 及以上支持标准权限读取；更早版本需要特权服务或管理员权限 |
-| 每进程网络流量 | 需要已授权的特权服务或管理员权限 | 相同 |
-| 内核传感器 | 支持的 x86_64 硬件，需要已授权的特权服务和 PawnIO 2.2.0 及以上 | 相同 |
-| 窗口背景 | 随主题切换的实色背景 | 22H2 及以上使用 Mica；21H2 使用实色背景 |
+| Processes, Performance, Services, Startup, Connections, and History UI | Supported; admin actions follow account permissions or privileged service authorization | Same |
+| Per-process disk read/write | Requires authorized privileged service or administrator | Standard permissions supported on 24H2+; earlier builds require privileged service or administrator |
+| Per-process network traffic | Requires authorized privileged service or administrator | Same |
+| Kernel sensors | Supported x86_64 hardware; requires authorized privileged service and PawnIO 2.2.0+ | Same |
+| Window backdrop | Solid theme-matched background | Mica on 22H2+; solid background on 21H2 |
 
-ARM64 系统使用 Windows 标准接口与特权服务，不提供内核传感器开关。
+ARM64 systems use standard Windows APIs and the privileged service; the Kernel sensors toggle is not shown.
 
-PawnIO 的安装、官方 2.0.1／2.1.0 升级与启动均由手动开启触发，并在需要时请求 UAC 授权。完成开启后，应用重启及 Windows 重启会保留设置，通过特权服务恢复读取。具体温度、电压等项目取决于硬件与驱动接口。安装与故障处理见[内核传感器设置](settings/kernel-sensors.md)。
+Argus never downloads or installs PawnIO. Install PawnIO 2.2.0 or later manually; starting the driver is triggered only when you manually turn on Kernel sensors, requesting UAC when needed. Once enabled, the setting persists across app and Windows restarts via the privileged service. Specific temperature, voltage, and power fields depend on hardware and driver support; see [Kernel sensors](settings/kernel-sensors.md) for installation and troubleshooting.
 
-## 消费级硬件兼容范围
+## Consumer Hardware Compatibility
 
-兼容目标为 2010 年后发布的消费级产品，按接口能力及处理器代际选择采集方法。传感器可用性取决于驱动、虚拟化环境、显卡配置、厂商固件及系统安全策略。
+Argus targets consumer hardware released since 2010, selecting collection methods based on interface capabilities and processor generation. Sensor availability depends on drivers, virtualization, GPU configuration, OEM firmware, and OS security policies.
 
-各产品范围的采集方法如下，边界与例外见后文各节：
+Collection methods by product family (details and boundaries follow below):
 
-| 产品范围 | 采集方法 | 说明 |
+| Product family | Collection method | Notes |
 | --- | --- | --- |
-| Intel Core / Pentium / Celeron / Atom | DTS、封装温度与 RAPL MSR | 请求电压仅对已明确编码的型号开放，见[Intel 处理器](#intel-处理器) |
-| AMD Phenom II / Athlon / FX / A 系列及早期 APU | PCI / SMU 温度接口与 COFVID | 旧式 Tctl 标为“控制温度”，见[AMD 早期处理器](#amd-早期处理器) |
-| AMD Ryzen / Threadripper，含 Ryzen 9 9950X | SMN 温度、每核及封装能量、APERF／MPERF 与 SMU 表 | 每核字段需映射到已校验的 SMU 槽位，见[AMD Ryzen 与 Threadripper](#amd-ryzen-与-threadripper) |
-| AMD Radeon / 集成显卡 | ADL2 PMLog；接口缺失时使用 Overdrive 6／5 | 见[AMD 显卡](#amd-显卡) |
-| Intel HD / UHD / Iris / Arc | D3DKMT 与 IGCL；Comet Lake S/H 另用 IntelMCHBAR 模块 | 见[Intel 显卡](#intel-显卡) |
+| Intel Core / Pentium / Celeron / Atom | DTS, package temperature, and RAPL MSRs | Requested VID enabled only for explicitly encoded models; see [Intel processors](#intel-processors) |
+| AMD Phenom II / Athlon / FX / A-series and early APUs | PCI/SMU thermal interfaces and COFVID | Legacy Tctl labeled "Control temp"; see [Early AMD processors](#early-amd-processors) |
+| AMD Ryzen / Threadripper, including Ryzen 9 9950X | SMN temperatures, per-core & package energy, APERF/MPERF, and SMU tables | Per-core fields require mapping to verified SMU slots; see [AMD Ryzen and Threadripper](#amd-ryzen-and-threadripper) |
+| AMD Radeon / integrated GPUs | ADL2 PMLog, falling back to Overdrive 6/5 | See [AMD GPUs](#amd-gpus) |
+| Intel HD / UHD / Iris / Arc | D3DKMT and IGCL; Comet Lake S/H adds IntelMCHBAR module | See [Intel GPUs](#intel-gpus) |
 
-### Intel 处理器
+### Intel Processors
 
-支持的 Family 6 处理器使用 DTS、封装温度与 RAPL MSR。Argus 校验温度有效位和温度目标；Atom 部分代际使用不同能量单位。请求电压仅对已明确编码的型号开放。
+Supported Family 6 processors use DTS, package temperature, and RAPL MSRs. Argus validates temperature valid bits and TjMax, accounts for distinct Atom energy units, and exposes requested VID only on models with verified encodings.
 
-当前官方 PawnIO Intel 模块未开放完整的性能限制原因寄存器和硬件核心／封装 C-state 计数器。因此，Intel 提供已允许的热状态与功耗／电流限制，以及 Windows 空闲类别。PL1／PL2 精细原因、原生封装 C6／C10、笔记本 EC 风扇与供电控制器遥测不以估算值代替。
+Current official PawnIO Intel modules do not expose full performance-limit-reason registers or hardware core/package C-state counters. Accordingly, Intel shows permitted thermal status, power/current limits, and Windows idle buckets; fine-grained PL1/PL2 reasons, native package C6/C10, laptop EC fans, and VRM telemetry are never fabricated by estimates.
 
-### AMD 早期处理器
+### Early AMD Processors
 
-Family 10h–16h 使用对应模块的 PCI / SMU 温度接口与 COFVID。旧式 Tctl 按其控制用途标为“控制温度”。
+Family 10h–16h processors use their module's PCI/SMU thermal interface and COFVID, labeling legacy Tctl as "Control temp" to reflect its control purpose.
 
-### AMD Ryzen 与 Threadripper
+### AMD Ryzen and Threadripper
 
-Family 17h–1Ah 使用 SMN 温度、每核及封装能量、APERF／MPERF 与 SMU 表。Zen 4／Zen 5 的供电电压从 SVI3 遥测字段读取。
+Family 17h–1Ah processors use SMN temperatures, per-core and package energy, APERF/MPERF, and SMU tables. Zen 4 and Zen 5 supply voltages are read from SVI3 telemetry fields.
 
-Granite Ridge 的 `0x00620205`（双 CCD，16 个核心槽位）、`0x00620105`（单 CCD，8 个槽位）与单 CCD Raphael 的 `0x00540104`（8 个槽位）使用各自的布局。任意核心数量的型号均读取 PPT／TDC 当前值、PPT／TDC／EDC 上限、频率与供电电压。每核温度／电压与 C0／C1／CC6 仅在每个核心都映射到已校验的 SMU 槽位时读取。
+Granite Ridge `0x00620205` (dual CCD, 16 core slots), `0x00620105` (single CCD, 8 slots), and single-CCD Raphael `0x00540104` (8 slots) each use their own layout. Models of any core count read PPT/TDC current values, PPT/TDC/EDC limits, clocks, and supply voltages; per-core temperature, voltage, and C0/C1/CC6 are shown only when every core maps cleanly to a verified SMU slot.
 
-`0x00380905` 为 6 核 Vermeer 提供每核温度、电压和驻留比例。
+`0x00380905` provides per-core temperatures, voltages, and residencies on 6-core Vermeer.
 
-AMD `0x00620205` 的 SoC 设定电压明确标注为设定值，不代替 SVI3 遥测电压；不能确认含义的字段不作为 VID 上限显示。PPT／TDC／EDC 上限反映当前固件配置，UCLK／MCLK 反映实际内存分频，不按标称默认值覆盖。
+On AMD `0x00620205`, SoC target voltage is explicitly labeled as a target rather than substituting for SVI3 telemetry voltage, and unverified fields are never shown as VID limits. PPT/TDC/EDC limits reflect live firmware settings, and UCLK/MCLK reflect actual memory dividers rather than nominal defaults.
 
-#### 禁用核心的映射
+#### Disabled Core Mapping
 
-6 核 Vermeer 及 CCD 内有禁用核心的 Raphael、Granite Ridge（如 Ryzen 5 7500F 或 12 核的 Ryzen 9 9900X3D），通过现有 PawnIO 模块读取固定的 CCD／核心禁用位图。Argus 逐个 CCD 校验核心数量与 CoreId 后映射 SMU 槽位，跳过禁用核心。位图缺失或不一致时，每核字段保留未知并重试，封装级读数照常显示。
+On 6-core Vermeer and Raphael/Granite Ridge CPUs with disabled cores inside a CCD (such as Ryzen 5 7500F or 12-core Ryzen 9 9900X3D), Argus reads fixed CCD/core disable bitmaps via the existing PawnIO module, validating core counts and CoreIds per CCD to skip disabled SMU slots. If the bitmap is missing or inconsistent, per-core fields remain unknown and retry while package-level readings continue working.
 
-Vermeer、Raphael 与 Granite Ridge 的 CCD／核心禁用位图采用 [ZenStates-Core 的固定寄存器布局](https://github.com/irusanov/ZenStates-Core/blob/869b7e82572337e5a673e92230edc92bddf0e44b/Cpu.cs#L251)，通过已有签名模块仅读取。
+CCD/core disable bitmaps for Vermeer, Raphael, and Granite Ridge follow [ZenStates-Core's fixed register layout](https://github.com/irusanov/ZenStates-Core/blob/869b7e82572337e5a673e92230edc92bddf0e44b/Cpu.cs#L251), read-only via the signed module.
 
-CoreId 在每个 CCD 内可以连续，SMU 表仍按 CCD 保留禁用槽位；禁用槽位的零电压和 100% CC6 不计作真实核心读数。CCD 内 8 个核心全部启用时 CoreId 即为槽位，无需读取位图。
+Because CoreIds may be contiguous within a CCD while the SMU table still reserves slots for disabled cores, zero voltage and 100% CC6 from disabled slots are never attributed to active cores. When all 8 cores in a CCD are enabled, CoreId equals slot index and no bitmap read is needed.
 
-#### SMU 布局表
+#### SMU Layout Table
 
-SMU 布局表收录 73 个明确版本，定义来自固定提交的 ZenStates-Core、SMUDebugTool、LibreHardwareMonitor、GNR-SMU、RyzenAdj 与 TuxTimings；排除未有明确身份的候选字段。APU 在 SMU 暂态拒绝更新表时短暂等待后重试一次。
+The SMU layout table covers 73 exact versions compiled from pinned commits of ZenStates-Core, SMUDebugTool, LibreHardwareMonitor, GNR-SMU, RyzenAdj, and TuxTimings, excluding unverified candidate fields. On APUs, transient SMU table-update refusals wait briefly and retry once.
 
-`0x00620205` 不套用 `0x00621202` 的头部与供电布局，不将 FIT 字段当作实时频率，也不显示未经确认的 EDC 实时值和 VRM／L3 候选。
+`0x00620205` does not reuse `0x00621202`'s header or power layout, never treats FIT fields as live clocks, and omits unverified live EDC and VRM/L3 candidates.
 
-未知版本继续提供 MSR／SMN 基础读数，并显示表版本以便定位；不套用相邻版本。大型 Threadripper 表只读取签名模块允许的首个 4 KiB 页面。
+Unknown table versions still provide basic MSR/SMN readings and display the table version for identification without guessing from neighboring versions. Large Threadripper tables read only the first 4 KiB page permitted by the signed module.
 
-### AMD 显卡
+### AMD GPUs
 
-AMD 显卡使用 ADL2 PMLog。独显可用 Overdrive 6 补充芯片功耗，核显采用 PMLog 的图形核心读数。温度、频率与电压可由 Overdrive 5 补充。更早驱动或不提供这些接口的型号保留 D3DKMT 数据。
+AMD Radeon discrete and integrated GPUs use ADL2 PMLog, falling back to Overdrive 6 for power and Overdrive 5 for temperature, clocks, and voltage when PMLog is absent. Older drivers or models without these APIs keep D3DKMT data.
 
-### Intel 显卡
+### Intel GPUs
 
-Intel HD、UHD、Iris 与 Arc 以 D3DKMT 为基础；支持 IGCL 的设备按各字段的支持标记补充温度、频率、电压与功耗。IGCL 不支持第 10 代 Core。
+Intel HD, UHD, Iris, and Arc GPUs build on D3DKMT and add temperature, clocks, voltage, and power via IGCL according to each field's support flags. IGCL does not support 10th-generation Core.
 
-温度等 IGCL 遥测不要求存在电源域，多个未标明范围的电源域不求和。未开放的字段保持不可用，不以 CPU 温度或封装功耗代替核显数据。
+IGCL telemetry such as temperature does not require a power domain, and multiple unlabeled power domains are never summed. Unexposed fields stay unavailable rather than substituting CPU temperature or package power for integrated GPU telemetry.
 
-核显与 CPU 核心同在处理器封装内，IGCL 报告的 GPU 芯片能量包含 CPU 核心在内的整个封装（第 13 代 Core 上与 RAPL 封装读数一致），电源域也未标明范围，因此核显不采用 IGCL 功耗。单插槽 Intel 处理器的核显功耗取自 RAPL PP1：开启内核传感器时优先直接读取，否则使用 Windows 能量计量；两者均不可用时缺测。
+### Comet Lake Integrated Graphics
 
-### Comet Lake 核显
+On single-socket Comet Lake S/H (Family 6, Model A5h, such as i7-10700K / UHD 630) with Kernel sensors enabled, the fixed IntelMCHBAR module reads GT temperature, clock, and requested VID, and RAPL PP1 power maps to the integrated GPU by hardware identity.
 
-单插槽 Comet Lake S/H（Family 6、Model A5h，例如 i7-10700K / UHD 630）开启内核传感器后，通过固定 IntelMCHBAR 模块读取 GT 温度、频率与请求电压 VID。RAPL PP1 功耗按硬件身份对应到核显。
+Comet Lake slice clocks can drop to 0 MHz during RC6 sleep or slice power-gating, and the GPU page preserves valid 0 MHz readings. Current clock is derived from register multipliers and nominal step size, while min/max clocks reflect hardware capability bounds. Shared memory clock converts from controller configuration to DCLK (DDR transfer rate is roughly double) using the nominal reference clock.
 
-Comet Lake 的切片频率在 RC6 休眠或切片关闭时可为零，GPU 页保留有效的 0 MHz 读数。当前频率按寄存器倍率与标称步进换算，最低／最高工作频率表示硬件能力范围。共享内存频率按控制器配置换算为 DCLK，DDR 传输率约为其两倍；换算以标称基准时钟为准。
+GT/media activity comes from hardware counters without overwriting Windows engine curves. Integrated GPU power prefers valid direct RAPL PP1 deltas from the service and falls back to Windows counters when unavailable; both power and activity reflect their respective sampling windows, and asynchronous service caching can trail by one refresh cycle.
 
-GT／媒体活动率来自硬件计数器，不改写 Windows 引擎曲线。核显功耗优先采用服务直接读取的有效 RAPL PP1 差分，缺失时回退 Windows 计数器。功耗与活动率均反映各自采样区间，异步服务缓存也可能落后一个刷新周期。
+Performance limit indicators display verified states with tooltips for active and sticky log bits, without fabricating undocumented voltage limits.
 
-性能限制显示已确认的状态，悬停可查看各项当前与历史锁存状态，不生成没有明确寄存器定义的电压限制值。
+Register layout reference: [10th Generation Intel Core Processor Datasheet, 615212-003](https://cdrdv2-public.intel.com/615212/615212-003.pdf), sections 9.8, 9.9, 9.30–9.32, 9.36, 9.38, and 9.41.
 
-布局依据：[Intel 第十代 Comet Lake 数据手册，615212-003](https://cdrdv2-public.intel.com/615212/615212-003.pdf)，第 9.8、9.9、9.30–9.32、9.36、9.38、9.41 节。
+### Polling and Retries
 
-### 采集与重试
+AMD and Intel vendor SDKs poll on dedicated threads while the UI and main sampler read time-bounded caches. When Kernel sensors are disabled or go unread for 15 consecutive seconds, the privileged service releases module handles while leaving the shared PawnIO driver installed.
 
-AMD／Intel SDK 在独立线程采集，界面与主采样线程读取有时效的缓存。内核传感器停用或连续 15 秒无人读取后，特权服务释放模块句柄，系统保留共享的 PawnIO 驱动。
+Transient D3DKMT performance query and IGCL telemetry failures retry every 5 seconds without carrying forward stale readings (except maximum core clock). Available telemetry depends on GPU model and driver APIs; older Intel integrated GPUs may lack public telemetry for some fields.
 
-GPU 的 D3DKMT 性能查询和 IGCL 遥测暂时失败后会间隔 5 秒重试，期间除最高核心频率外不沿用旧值。遥测项目按显卡型号与驱动接口能力提供；旧 Intel 核显的部分指标可能需要专用硬件监控接口。
+## References
 
-## 参考资料
-
-采集所用接口的资料：
+Documentation for the underlying collection interfaces:
 
 - [Intel IGCL](https://github.com/intel/drivers.gpu.control-library)
 - [AMD ADL](https://github.com/GPUOpen-LibrariesAndSDKs/display-library)
-- [PawnIO 模块](https://github.com/namazso/PawnIO.Modules)
+- [PawnIO Modules](https://github.com/namazso/PawnIO.Modules)
 - [AMD Family 17h OSRR](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/programmer-references/56255_OSRR.pdf)
 
-实现细节见[硬件采集](../architecture/core/hardware.md)。
+For implementation details, see [Hardware collection](../architecture/core/hardware.md).

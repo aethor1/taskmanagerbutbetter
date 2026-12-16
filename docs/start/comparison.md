@@ -1,77 +1,77 @@
-# 与系统任务管理器对比
+# Comparison with Windows Task Manager
 
-本页比较 Argus 与 Windows 自带的任务管理器，列出两者的共同功能、响应速度与功能差异，并说明各自适合的场合。
+This page compares Argus with the built-in Windows Task Manager, covering shared features, responsiveness, functional differences, and when each tool is the better fit.
 
-## 共同的功能
+## Shared features
 
-两者都提供日常管理进程与查看性能所需的基本功能：
+Both tools provide the core capabilities needed for everyday process management and performance monitoring:
 
-- 按应用查看进程的资源占用，结束进程或进程树。
-- 查看 CPU、内存、磁盘、网络与 GPU 的实时曲线。
-- 启动、停止服务；启用、禁用登录时启动的程序。
-- 设置优先级、开启效率模式、创建内存转储文件。
-- 运行新任务、重新启动 Windows 资源管理器。
+- View per-app resource usage and end individual processes or process trees.
+- Monitor real-time charts for CPU, memory, disk, network, and GPU.
+- Start and stop services; enable and disable apps that run at sign-in.
+- Set process priority, turn on efficiency mode, and create memory dump files.
+- Run new tasks and restart Windows Explorer.
 
-Argus 中的同类操作与系统任务管理器保持一致。例如效率模式同样把进程安排到能效核并降低优先级，启动项的开关与系统任务管理器共用同一个状态。
+Equivalent actions in Argus behave consistently with Windows Task Manager. For example, efficiency mode likewise schedules processes onto efficiency cores and lowers priority, and startup app toggles share the same underlying state as Windows Task Manager.
 
-## 响应速度
+## Responsiveness
 
-同样的操作，Argus 的响应比系统任务管理器快得多。下表是从单击（冷启动从启动程序）到窗口完整显示目标画面的耗时中位数，分别在一台空闲电脑与一台繁忙电脑上测得：
+For the same operations, Argus responds significantly faster than Windows Task Manager. The table below shows the median time from the mouse click (for a cold start, from launching the program) until the window shows the complete target view, measured on an idle PC and on a busy PC:
 
-| 操作 | 空闲电脑：Argus | 空闲电脑：任务管理器 | 繁忙电脑：Argus | 繁忙电脑：任务管理器 |
+| Operation | Idle PC: Argus | Idle PC: Task Manager | Busy PC: Argus | Busy PC: Task Manager |
 | --- | --- | --- | --- | --- |
-| 进程 → CPU 性能 | 30 ms | 204 ms | 70 ms | 604 ms |
-| CPU 性能 → 进程 | 33 ms | 236 ms | 88 ms | 441 ms |
-| 服务 → 进程 | 28 ms | 159 ms | 86 ms | 293 ms |
-| 进程 → 服务 | 29 ms | 127 ms | 78 ms | 302 ms |
-| 按 PID 排序 | 52 ms | 871 ms | 73 ms | 2550 ms |
-| 选中另一行 | 28 ms | 251 ms | 71 ms | 4858 ms |
-| 冷启动 | 739 ms | 2970 ms | 1015 ms | 6215 ms |
-| 程序运行时再次启动 | 192 ms | 616 ms | 339 ms | 1332 ms |
-| 从最小化恢复 | 177 ms | 253 ms | 117 ms | 1246 ms |
+| Processes → CPU performance | 30 ms | 204 ms | 70 ms | 604 ms |
+| CPU performance → Processes | 33 ms | 236 ms | 88 ms | 441 ms |
+| Services → Processes | 28 ms | 159 ms | 86 ms | 293 ms |
+| Processes → Services | 29 ms | 127 ms | 78 ms | 302 ms |
+| Sort by PID | 52 ms | 871 ms | 73 ms | 2550 ms |
+| Select another row | 28 ms | 251 ms | 71 ms | 4858 ms |
+| Cold start | 739 ms | 2970 ms | 1015 ms | 6215 ms |
+| Start again while running | 192 ms | 616 ms | 339 ms | 1332 ms |
+| Restore from minimized | 177 ms | 253 ms | 117 ms | 1246 ms |
 
-切换页面、排序和选中另一行，Argus 在两台电脑上都不超过 90 ms；系统任务管理器在空闲电脑上需要 127–871 ms，是 Argus 的 4–17 倍。电脑繁忙时，系统任务管理器的排序和选中另一行要等 2.5–4.9 秒，Argus 仍在 100 ms 以内。冷启动快 4–6 倍；在空闲电脑上从最小化恢复，两者相差不大。
+Switching pages, sorting and selecting another row take Argus no more than 90 ms on either PC; on the idle PC Windows Task Manager needs 127–871 ms, 4 to 17 times as long. On the busy PC, sorting and selecting another row in Windows Task Manager take 2.5–4.9 seconds while Argus stays under 100 ms. Cold starts are 4 to 6 times faster; restoring from minimized on the idle PC is close between the two.
 
-空闲电脑为 AMD Ryzen 9 9950X 台式机（3840×2160，150% 缩放，165 Hz），测量期间整机 CPU 占用约 12%。繁忙电脑为 Intel Core i5-13500HX 笔记本（3200×1800，125% 缩放，100 Hz），测量期间照常运行其他程序，整机 CPU 占用约 76%。
+The idle PC is an AMD Ryzen 9 9950X desktop (3840×2160, 150% scaling, 165 Hz) with about 12% CPU in use during the runs; the busy PC is an Intel Core i5-13500HX laptop (3200×1800, 125% scaling, 100 Hz) that kept running its usual programs, with about 76% CPU in use.
 
-两台均为 Windows 11 26H2，运行同一个 Argus 发布构建（0.8.0+1736）与系统自带的任务管理器，两者均以管理员身份运行。窗口客户区均为 1240×800 DIP，CPU 性能页均显示总体利用率。页面切换、启动与恢复每项测 6 次，排序与选中另一行各测 12 次。测量方法与原始数据见[首页实测数据的说明](../../website/src/data/README.md)。
+Both run Windows 11 26H2, the same Argus release build (0.8.0+1736) and their own Windows Task Manager, both programs as administrator, with a 1240×800 DIP client area and the CPU performance page showing overall utilization. Page switches, launches and restores were measured 6 times each, sorting and row selection 12 times each. See [homepage benchmark data notes](../../website/src/data/README.md) for methodology and raw data.
 
-## 功能对比
+## Feature comparison
 
-下表列出两者在信息与操作上的差异：
+The table below highlights differences in information and actions between the two tools:
 
-| 功能 | Argus | 系统任务管理器 |
+| Feature | Argus | Windows Task Manager |
 | --- | --- | --- |
-| 资源占用的历史 | 默认保留 30 天，可回看任一时刻占用最高的进程 | 性能页的曲线显示最近 60 秒 |
-| CPU 温度与功耗 | 显示；温度需要开启内核传感器，部分处理器的功耗也需要 | 不显示 CPU 温度 |
-| 磁盘健康 | 显示健康状况、剩余寿命与 SMART 属性 | 无 |
-| 网络连接 | 列出 TCP、UDP 端点及所属进程，可断开 IPv4 TCP 连接 | 无，资源监视器可查看 |
-| 文件占用 | 拖入文件或文件夹，列出占用它的进程 | 无，资源监视器可搜索关联的句柄 |
-| 服务 | 启动、停止、重新启动，修改启动类型，删除服务 | 启动、停止、重新启动 |
-| 启动项 | 启用、禁用、删除，标出已失效的项目 | 启用、禁用 |
-| 资源泄漏 | 标出可能泄漏句柄或残留进程的程序 | 无 |
-| 常驻显示 | 托盘图标、悬停卡片、桌面监控与任务栏监控 | 无桌面与任务栏监控 |
-| 自动规则 | 程序每次启动时自动套用优先级等设置 | 无 |
-| 界面语言 | 11 种，可独立于 Windows 的显示语言选择 | 跟随 Windows 的显示语言 |
-| 获取方式 | 下载安装版或免安装版 | 随 Windows 提供 |
+| Resource usage history | Keeps 30 days by default; inspect busiest processes at any past moment | Performance charts show only the last 60 seconds |
+| CPU temperature and power | Displayed; temperature requires kernel sensors, and so does power on some processors | Does not display CPU temperature |
+| Disk health | Shows health status, remaining life, and SMART attributes | Not available |
+| Network connections | Lists TCP and UDP endpoints with owning processes; can close IPv4 TCP connections | Not available (viewable in Resource Monitor) |
+| File locks | Drag in a file or folder to list processes holding it open | Not available (searchable via Associated Handles in Resource Monitor) |
+| Services | Start, stop, restart, change startup type, and delete services | Start, stop, and restart |
+| Startup apps | Enable, disable, delete, and highlight broken entries | Enable and disable |
+| Resource leaks | Highlights programs that may be leaking handles or leaving stray processes | Not available |
+| Persistent monitors | Tray icon, hover card, desktop monitor, and taskbar monitor | No desktop or taskbar monitor |
+| Automatic rules | Automatically applies priority and other settings each time a program starts | Not available |
+| Display language | 9 languages, selectable independently of Windows display language | Follows Windows display language |
+| Availability | Download installed or portable version | Included with Windows |
 
-各功能的用法见[使用指南](../guide/README.md)，读数的来源与限制见[硬件数据的来源与限制](../guide/hardware-data.md)。
+See the [User guide](../guide/README.md) for how each feature works and [Hardware data sources and limits](../guide/hardware-data.md) for data sources and limitations.
 
-## 适合的场合
+## When to use each
 
-系统任务管理器随 Windows 提供，无需下载，适合在任何一台电脑上临时查看或结束进程。
+Windows Task Manager comes built into Windows with no download required, making it convenient for quick one-off process checks or terminations on any PC.
 
-Argus 适合以下场合：
+Argus is a better fit when you need to:
 
-- 经常切换页面或排序，希望常用操作更快响应。
-- 需要回看过去某一时刻是哪个程序占用了资源。
-- 需要查看 CPU 温度、功耗或磁盘的健康状况。
-- 需要管理服务的启动类型、删除服务或启动项。
-- 需要排查网络连接、文件占用或资源泄漏。
-- 希望在桌面或任务栏上常驻显示读数。
+- Switch pages and sort frequently with faster response times.
+- Look back at which program consumed resources at a specific moment in the past.
+- Monitor CPU temperature, power draw, or disk health.
+- Change service startup types or delete services and startup entries.
+- Diagnose network connections, file locks, or resource leaks.
+- Keep live readings visible on the desktop or taskbar.
 
-## 替换系统任务管理器
+## Replacing Windows Task Manager
 
-Argus 可以替换系统任务管理器：开启后，按 Ctrl+Shift+Esc 或从任务栏菜单打开任务管理器时，打开的是 Argus。替换需要特权服务，开启与恢复的方法见[替换系统任务管理器](../guide/settings/task-manager.md)。
+Argus can replace Windows Task Manager: once enabled, pressing Ctrl+Shift+Esc or choosing Task Manager from the taskbar menu opens Argus instead. Replacement requires the privileged service; see [Replace Task Manager](../guide/settings/task-manager.md) for how to enable and restore it.
 
-替换后仍可临时打开系统任务管理器，也可随时恢复。替换的实现与卸载时的处理见[系统任务管理器替换](../architecture/task-manager.md)。
+You can still open Windows Task Manager on demand while replacement is active, and restore it at any time. See [Task Manager replacement](../architecture/task-manager.md) for how replacement works and how uninstalling handles it.

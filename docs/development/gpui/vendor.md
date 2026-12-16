@@ -1,112 +1,112 @@
-# vendored GPUI 的补丁与升级
+# Vendored GPUI Patches and Upgrades
 
-本页说明 vendored GPUI 的快照与本地补丁如何组织，以及查看补丁、在新克隆中建立上游分支和升级上游版本的方法。
+This page explains how vendored GPUI snapshots and local patches are organized, as well as how to inspect patches, initialize the upstream branch in a fresh clone, and upgrade to a newer upstream version.
 
-[`vendor/gpui-pre`](../../../vendor/gpui-pre) 与 [`vendor/gpui-pre-windows`](../../../vendor/gpui-pre-windows) 是 crates.io 上同名包的快照加本地补丁。本地补丁分别记录在 [GPUI](../../../vendor/gpui-pre/ARGUS-PATCHES.md) 和 [Windows 平台层](../../../vendor/gpui-pre-windows/ARGUS-PATCHES.md) 的 `ARGUS-PATCHES.md` 中。
+[`vendor/gpui-pre`](../../../vendor/gpui-pre) and [`vendor/gpui-pre-windows`](../../../vendor/gpui-pre-windows) are snapshots of the crates.io packages of the same names plus local patches. Local patches are documented in `ARGUS-PATCHES.md` inside [GPUI](../../../vendor/gpui-pre/ARGUS-PATCHES.md) and [the Windows platform layer](../../../vendor/gpui-pre-windows/ARGUS-PATCHES.md).
 
-快照省略 Cargo 打包时加入的文件：`Cargo.lock`、`Cargo.toml.orig`、`.cargo_vcs_info.json`。`gpui-pre` 另省略独立示例及其素材和基准测试，保留上游源码测试读取的 EXIF 样图。规则见 [`scripts/lib/vendor-patches.mjs`](../../../scripts/lib/vendor-patches.mjs) 的 `VENDORED`。
+Snapshots omit files added by Cargo during packaging: `Cargo.lock`, `Cargo.toml.orig`, and `.cargo_vcs_info.json`. `gpui-pre` also omits standalone examples, their assets, and benchmarks, while keeping the EXIF sample images read by upstream source tests. See `VENDORED` in [`scripts/lib/vendor-patches.mjs`](../../../scripts/lib/vendor-patches.mjs) for the exact rules.
 
-本地新增的类型、函数和整段逻辑放在独立的文件中，上游文件只保留接入点。例如：
+Locally added types, functions, and self-contained logic live in separate files, leaving only hook points in upstream files. For example:
 
-- `gpui-pre-windows/src` 下的 `scene_cache.rs`、`chart_composition.rs`、`retained_frame.rs`、`scroll_copy.rs`、`batch_constants.rs`
-- `gpui-pre/src` 下的 `window/argus_*.rs`、`elements/text/argus_text.rs`、`util/argus_layout.rs`、`text_style_stack.rs`
+- Under `gpui-pre-windows/src`: `scene_cache.rs`, `chart_composition.rs`, `retained_frame.rs`, `scroll_copy.rs`, `batch_constants.rs`
+- Under `gpui-pre/src`: `window/argus_*.rs`, `elements/text/argus_text.rs`, `util/argus_layout.rs`, `text_style_stack.rs`
 
-因此升级时，只有上游文件中的补丁可能与上游的改动冲突，其规模即 `stat` 中 `M` 一类的行数，见[补丁脚本](#补丁脚本)。
+During upgrades, only patches inside upstream files can conflict with upstream changes; their size is the `M` line count reported by `stat` (see [Patch script](#patch-script)).
 
-本地分支 `vendor-upstream` 按同样的路径与取舍保存各上游版本的原样包，每个版本一个提交，提交说明记录包的 SHA-256。该分支只在本地，不随克隆或拉取到来，建立方法见[新克隆与换机](#新克隆与换机)。
+The local branch `vendor-upstream` stores pristine upstream packages using the same paths and exclusions, one commit per version, with the package SHA-256 recorded in the commit message. This branch exists only locally and is not fetched by cloning or pulling; see [New clones and switching machines](#new-clones-and-switching-machines) to create it.
 
-`git diff vendor-upstream -- vendor/gpui-pre vendor/gpui-pre-windows` 即完整的补丁集。
+`git diff vendor-upstream -- vendor/gpui-pre vendor/gpui-pre-windows` produces the complete patch set.
 
-## 补丁脚本
+## Patch script
 
-`scripts/vendor-patches.mjs` 的命令：
+Commands in `scripts/vendor-patches.mjs`:
 
-| 命令 | 用途 |
+| Command | Purpose |
 | --- | --- |
-| `node scripts/vendor-patches.mjs init [--force]` | 按 `vendor/` 中清单的版本建立分支 |
-| `node scripts/vendor-patches.mjs stat [<路径>…]` | 按改动量列出各文件相对上游增删的行数 |
-| `node scripts/vendor-patches.mjs diff [<路径>…]` | 输出补丁 |
-| `node scripts/vendor-patches.mjs import <版本>` | 把该版本的原样包加为分支的新提交 |
-| `node scripts/vendor-patches.mjs upgrade <版本>` | 导入该版本，并把本地补丁合并到工作区，见[升级上游](#升级上游) |
+| `node scripts/vendor-patches.mjs init [--force]` | Create the branch from the versions in the `vendor/` manifests |
+| `node scripts/vendor-patches.mjs stat [<path>…]` | List added and deleted lines per file relative to upstream, sorted by change size |
+| `node scripts/vendor-patches.mjs diff [<path>…]` | Output the patch diff |
+| `node scripts/vendor-patches.mjs import <version>` | Add that version's pristine packages as a new commit on the branch |
+| `node scripts/vendor-patches.mjs upgrade <version>` | Import that version and merge local patches into the working tree; see [Upgrading upstream](#upgrading-upstream) |
 
-各命令的补充说明：
+Additional details:
 
-- `init`：包取自 Cargo 注册表缓存，缓存中没有时在临时工程中运行 `cargo fetch` 下载。`--force` 重建已有的分支。
-- `stat`：同时给出各包与全部的合计。`A` 为本地新增的文件，`M` 为改动过的上游文件。`--limit N` 只列前 N 个，`--json` 输出 JSON。
-- `diff`：其余以 `-` 开头的参数（如 `--stat`、`-U10`）传给 `git diff`。
+- `init`: fetches packages from the Cargo registry cache, or runs `cargo fetch` in a temporary project when missing from cache. `--force` rebuilds an existing branch.
+- `stat`: also prints per-crate and combined totals. `A` marks locally added files and `M` marks modified upstream files. `--limit N` shows only the top N files, and `--json` outputs JSON.
+- `diff`: additional arguments starting with `-` (such as `--stat` or `-U10`) are forwarded to `git diff`.
 
-`stat` 与 `diff` 比较工作区，`--rev <提交>` 改为比较该提交。上游一侧取分支中与被比较一侧清单版本相同的提交，`--upstream <引用>` 可直接指定。
+`stat` and `diff` compare the working tree by default; `--rev <commit>` compares that commit instead. The upstream side selects the commit on `vendor-upstream` matching the compared side's manifest version, or `--upstream <ref>` can specify a ref directly.
 
-路径相对 `vendor/` 或仓库根目录，不给路径时比较两个包。比较不计重命名：从上游文件移出的代码计为本地文件的新增行。
+Paths are relative to `vendor/` or the repository root; omitting paths compares both crates. Rename detection is disabled, so code moved out of an upstream file counts as added lines in the local file.
 
-## 新克隆与换机
+## New clones and switching machines
 
-`vendor-upstream` 不在 GitHub 上，`git clone`、`git pull` 都不会带来这个分支。换机时重新克隆仓库（而不是复制整个仓库目录），也要重新建立分支。
+`vendor-upstream` is not hosted on GitHub, so neither `git clone` nor `git pull` brings it in. Re-cloning the repository on a new machine (rather than copying the repository directory) requires recreating the branch.
 
-构建、运行与测试 Argus 都不需要这个分支，只有查看补丁（`stat`、`diff`）与升级上游（`import`、`upgrade`）时用到。缺少分支时，脚本提示先运行 `init`。
+Building, running, and testing Argus do not require this branch; it is needed only for inspecting patches (`stat`, `diff`) and upgrading upstream (`import`, `upgrade`). If the branch is missing, the script prompts you to run `init`.
 
-### 建立分支
+### Creating the branch
 
 > [!IMPORTANT]
-> `init` 需要联网下载原样包。Cargo 缓存为空时，实测下载约 830 MB。
+> `init` requires network access to download pristine packages. When the Cargo cache is empty, the measured download size is about 830 MB.
 
-在新的克隆里运行一次：
+Run once in a fresh clone:
 
 ```powershell
 node scripts/vendor-patches.mjs init
 ```
 
-`init` 读取 `vendor/` 中两个包清单的版本，取得这一版本的原样包，用 crates.io 索引核对 SHA-256，再提交到新建的分支。
+`init` reads the crate versions from both manifests under `vendor/`, obtains the pristine packages for that version, verifies their SHA-256 against the crates.io index, and commits them to the new branch.
 
-Argus 构建时这两个包走 `vendor/` 中的路径依赖，Cargo 缓存里通常没有它们。因此 `init` 在临时工程中运行 `cargo fetch`，从 crates.io 下载这两个包；它们的依赖一并下载，已在缓存中的跳过。
+Because Argus builds these two crates via path dependencies in `vendor/`, they are usually absent from the Cargo cache. `init` therefore runs `cargo fetch` in a temporary project to download both crates from crates.io; their dependencies are fetched alongside them, skipping any already cached.
 
-同一版本在任何机器上建出的分支内容相同（目录树哈希一致）。只有提交的作者与时间不同，因而提交哈希不同；比较只看内容，不受影响。
+The same version produces identical branch contents (same tree hash) on any machine. Only commit author and timestamp differ, so commit hashes differ; comparisons inspect contents only and are unaffected.
 
-### 更新与共用分支
+### Updating and sharing the branch
 
-之后有人提交了 vendored GPUI 的升级时，其他克隆的分支里还没有新版本，`stat` 与 `diff` 会提示用 `import <新版本>` 加入。分支损坏或想从头建立时，运行 `init --force`。
+After someone commits a vendored GPUI upgrade, other clones do not yet have the new version on their local branch, and `stat` and `diff` prompt you to run `import <new-version>`. If the branch is corrupted or needs a clean rebuild, run `init --force`.
 
-需要各克隆共用同一个分支时，也可以推送这个分支。分支只含两个包的原样源码，与 `main` 没有共同的历史。
+To share the same branch across clones, you can also push it. The branch contains only pristine source for the two crates and shares no history with `main`.
 
 ```powershell
-git push origin vendor-upstream                    # 推送分支
-git fetch origin vendor-upstream:vendor-upstream   # 在其他克隆中取得分支
+git push origin vendor-upstream                    # Push the branch
+git fetch origin vendor-upstream:vendor-upstream   # Fetch the branch in another clone
 ```
 
-## 升级上游
+## Upgrading upstream
 
-`gpui-kit` 以 `=x.y.z` 固定 `gpui-pre` 的版本，因此组件库与快照一起升级，`src-gpui/Cargo.toml` 中的 `gpui-kit`、`gpui_test`、`gpui_windows` 同步修改。
+`gpui-kit` pins `gpui-pre` with `=x.y.z`, so the component library upgrades together with the snapshots; update `gpui-kit`, `gpui_test`, and `gpui_windows` in `src-gpui/Cargo.toml` in lockstep.
 
-升级在 `target/worktrees/` 下的工作树中进行，以免主工作区的开发脚本因升级中途的源码反复重建。`upgrade` 要求 `vendor/` 没有未提交的改动。
+Perform upgrades inside a worktree under `target/worktrees/` so the main workspace's dev script does not repeatedly rebuild mid-upgrade. `upgrade` requires `vendor/` to have no uncommitted changes.
 
-升级的步骤：
+Upgrade steps:
 
-1. 运行 `node scripts/worktree.mjs add <名称>` 建立工作树，在其中进行以下各步。
-2. 运行 `node scripts/vendor-patches.mjs upgrade <新版本>`，导入新版本并合并本地补丁，处理方式见[合并的方式](#合并的方式)。
-3. 解决冲突与待定的文件。上游整体重写过的文件，从上游的新文件出发，按 `ARGUS-PATCHES.md` 的记录与旧补丁重新实现补丁。
-4. 合并完成后，更新两份 `ARGUS-PATCHES.md` 中的来源版本。此后 `stat` 与 `diff` 相对新版本比较，补丁量应与升级前相当。
-5. 按[验证升级](#验证升级)核对结果。
+1. Run `node scripts/worktree.mjs add <name>` to create a worktree, and perform all remaining steps inside it.
+2. Run `node scripts/vendor-patches.mjs upgrade <new-version>` to import the new version and merge local patches; see [How merging works](#how-merging-works).
+3. Resolve conflicts and pending files. For files rewritten wholesale upstream, start from the new upstream file and re-apply the patch using `ARGUS-PATCHES.md` and the previous diff.
+4. Once merging is complete, update the source version in both `ARGUS-PATCHES.md` files. Subsequent `stat` and `diff` runs compare against the new version and should show a patch footprint comparable to before the upgrade.
+5. Verify the result following [Verifying an upgrade](#verifying-an-upgrade).
 
-放弃升级时，运行 `git restore --source=HEAD --staged --worktree -- vendor/`。再次运行 `upgrade` 会沿用分支上已导入的版本。
+To abandon an upgrade, run `git restore --source=HEAD --staged --worktree -- vendor/`. Running `upgrade` again reuses the version already imported onto the branch.
 
-### 合并的方式
+### How merging works
 
-`upgrade` 把新版本的原样包提交到 `vendor-upstream`，再逐文件处理工作区：
+`upgrade` commits the new version's pristine packages to `vendor-upstream`, then updates the working tree file by file:
 
-- 没有本地补丁的文件改为新版本的内容；上游新增的文件加入工作区并以 `git add --intent-to-add` 登记，上游删除的文件随之删除。
-- 有补丁且上游也改动过的文件用 `git merge-file --diff3` 三方合并，基准为旧版本的原样包，冲突处留下标记。
-- 上游删除了带补丁的文件、本地删除的文件在上游有改动、双方新增了同名文件时，不做处理，列为待定。
+- Files without local patches are replaced with the new upstream version; newly added upstream files are added to the working tree and registered with `git add --intent-to-add`, and deleted upstream files are removed.
+- Files with local patches that also changed upstream are three-way merged via `git merge-file --diff3` using the old pristine package as the base, leaving conflict markers where needed.
+- Files deleted upstream while patched locally, deleted locally while changed upstream, or newly added on both sides with the same path are left untouched and reported as pending.
 
-结果留在工作区，不暂存内容也不提交。存在冲突或待定的文件时，`upgrade` 以非零状态退出。
+Results remain unstaged and uncommitted in the working tree. If any conflicts or pending files exist, `upgrade` exits with a non-zero status.
 
-### 验证升级
+### Verifying an upgrade
 
-1. 用升级前后的构建各运行一次 `node scripts/ui-smoke.mjs`，旧构建以 `--executable` 指定。脚本在每次布局检查时核对标题栏的拖动区域与最小化、最大化、关闭按钮，由此复验缓存重放后的标题栏按钮。
-2. 同样用两个构建各运行一次 `node scripts/ui-shots.mjs <标签> tools/window-probe/steps/localization.json`。
-3. 运行 `node scripts/compare-shots.mjs` 逐像素对照截图，页面只应在预期之处不同。
-4. 运行 `node scripts/perf-ab.mjs`，对照新旧发布构建。
-5. 用新构建运行 `node scripts/ui-smoke.mjs <标签> --live --fluid --move --exercise-updates`，复验窗口的移动与缩放。
-6. 运行 `cargo test -p argus --lib theme::tests::cjk`，复验中日文界面文案的断行。
-7. 运行 Windows 平台层自带的测试 `cargo test -p gpui-pre-windows --lib`，复验 Windows 渲染。各绘制路径的截图对照见[界面对照场景](../performance/scenarios.md)。
-8. 运行 `cargo tree -d -p argus` 检查重复依赖，再用 `cargo tree -p argus -i windows@<版本> -e features` 核对 `windows` 的份数。vendored GPUI、GPUI Kit 的组件库与 `accesskit_windows` 暂用 0.62，工作区用 0.101，两份并存。上游升到工作区的版本后应合并为一份，不应出现第三份。
-9. 运行 `node scripts/notices.mjs`。
+1. Run `node scripts/ui-smoke.mjs` with both the pre-upgrade and post-upgrade builds, specifying the old build with `--executable`. At every layout check, the script verifies the title-bar drag region and minimize, maximize, and close buttons, re-verifying title-bar buttons after cached replay.
+2. Run `node scripts/ui-shots.mjs <tag> tools/window-probe/steps/localization.json` with both builds as well.
+3. Run `node scripts/compare-shots.mjs` to compare screenshots pixel for pixel; pages should differ only where expected.
+4. Run `node scripts/perf-ab.mjs` to compare the old and new release builds.
+5. Run `node scripts/ui-smoke.mjs <tag> --live --fluid --move --exercise-updates` with the new build to re-verify window movement and resizing.
+6. Run `cargo test -p argus --lib theme::tests::cjk` to re-verify Chinese and Japanese UI text line wrapping.
+7. Run the Windows platform layer's own tests with `cargo test -p gpui-pre-windows --lib` to re-verify Windows rendering. See [UI comparison scenarios](../performance/scenarios.md) for screenshot comparisons across rendering paths.
+8. Run `cargo tree -d -p argus` to check duplicate dependencies, then `cargo tree -p argus -i windows@<version> -e features` to check how many versions of `windows` are present. Vendored GPUI, the GPUI Kit component library, and `accesskit_windows` currently use 0.62 while the workspace uses 0.101, so two copies coexist; once upstream moves to the workspace version they should collapse to one, and a third copy should never appear.
+9. Run `node scripts/notices.mjs`.

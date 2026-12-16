@@ -1,104 +1,103 @@
-# 开发指南
+# Development Guide
 
-本页列出开发环境的要求与常用命令，说明开发版的运行方式，并介绍验证采集数据与分析崩溃转储的工具。
+This page lists development environment requirements and common commands, explains how development builds run, and describes tools for verifying collected data and analyzing crash dumps.
 
-## 环境要求
+## Environment Requirements
 
-在 Windows 上开发，需要以下工具：
+Developing on Windows requires the following tools:
 
-- Visual Studio C++ Build Tools。
-- Rust：stable 版的 MSVC 工具链，最低版本见 [Cargo.toml](../../Cargo.toml)。
-- Node.js：版本见 [.node-version](../../.node-version)。
-- pnpm：版本见 [package.json](../../package.json)。
-- NSIS 3.13：构建安装包时使用。安装到默认目录即可，也可用 `ARGUS_NSIS` 指定 `makensis.exe` 的位置。
+- Visual Studio C++ Build Tools.
+- Rust: stable MSVC toolchain; see [Cargo.toml](../../Cargo.toml) for the minimum version.
+- Node.js: see [.node-version](../../.node-version) for the version.
+- pnpm: see [package.json](../../package.json) for the version.
+- NSIS 3.13: required for building installers. Install to the default directory, or point `ARGUS_NSIS` to `makensis.exe`.
 
-在仓库目录为 Rust 设置 MSVC 工具链的 override：
+Set the MSVC toolchain override in the repository directory:
 
 ```powershell
 rustup override set stable-x86_64-pc-windows-msvc
 ```
 
-构建产物与验证结果位于 `target/`，见[构建目录与缓存](build.md#构建目录与缓存)。
+Build artifacts and verification outputs are stored in `target/`; see [Build Directory and Cache](build.md#build-directory-and-cache).
 
-## 常用命令
+## Common Commands
 
-下表列出日常开发使用的命令，均在仓库根目录运行：
+The table below lists commands used in daily development, all run from the repository root:
 
-| 命令 | 用途 |
+| Command | Purpose |
 | --- | --- |
-| `start.bat`、`start.bat dev` | 启动原生 GPUI 开发版，监听 Rust 与资源的变更 |
-| `start-website.bat` | 启动官网开发服务器，实时预览页面、组件、样式与开发版文档 |
-| `start.bat check` | 完整检查：文案、格式、文档、脚本测试、Clippy 与 Rust 测试 |
-| `pnpm verify [文件…]` | 只运行改动涉及的检查，见[按改动运行检查](#按改动运行检查) |
-| `pnpm docs:lint [文件…]` | 检查文档，见[文档规范](docs-style.md#检查工具) |
-| `start.bat build` | 构建原生程序 `target/release/argus.exe`，内含任务管理器辅助程序 |
-| `start.bat build installer` | 构建原生程序并生成 NSIS 安装包 |
-| `start.bat clean` | 清理应用产物，保留依赖缓存 |
-| `start.bat clean all` | 清空 Cargo 构建缓存 |
-| `node scripts/vendor-patches.mjs init` | 新克隆或换机后运行一次，建立 vendored GPUI 的上游分支 |
+| `start.bat`, `start.bat dev` | Launch the native GPUI development build and watch Rust and resource changes |
+| `start.bat check` | Full check: locales, formatting, docs, script tests, Clippy, and Rust tests |
+| `pnpm verify [files...]` | Run only checks affected by changes; see [Running Checks by Changed Files](#running-checks-by-changed-files) |
+| `pnpm docs:lint [files...]` | Lint documentation; see [Linting Tools](docs-style.md#linting-tools) |
+| `start.bat build` | Build the native release executable `target/release/argus.exe` with embedded Task Manager helpers |
+| `start.bat build installer` | Build the native release executable and generate the NSIS installer |
+| `start.bat clean` | Clean application outputs while keeping the dependency cache |
+| `start.bat clean all` | Clear the entire Cargo build cache |
+| `node scripts/vendor-patches.mjs init` | Run once after a fresh clone or on a new machine to create the vendored GPUI upstream branch |
 
-`node scripts/vendor-patches.mjs init` 建立本地分支 `vendor-upstream`，即 vendored GPUI 的上游原样包，查看与升级 GPUI 补丁时使用。该分支不随克隆到来，见[新克隆与换机](gpui/vendor.md#新克隆与换机)。
+`node scripts/vendor-patches.mjs init` creates the local `vendor-upstream` branch containing pristine upstream packages for vendored GPUI, used for inspecting and upgrading GPUI patches. This branch is not fetched on clone; see [New clones and switching machines](gpui/vendor.md#new-clones-and-switching-machines).
 
-## 按改动运行检查
+## Running Checks by Changed Files
 
-`pnpm verify` 只运行改动的文件涉及的检查。不给文件时，取工作区的改动，包括未跟踪的文件。
+`pnpm verify` runs only the checks relevant to the specified files. When no files are passed, it inspects all workspace changes, including untracked files.
 
-各类文件对应的检查如下：
+Checks mapped by file type:
 
-- 文案：Biome 与译文检查。
-- 脚本：语法检查与脚本测试。
-- Rust：格式检查、Clippy 与测试。Clippy 连同依赖改动包的包一起检查；测试使用与 CI 相同的英文环境。`argus-core`、`argus-view-logic` 或 `argus-app` 有改动时，另以 macOS 目标运行 Clippy，见[工具链与发行配置](build.md#工具链与发行配置)。
-- 界面：受影响的界面步骤文件。
-- 文档：文档检查。
+- Locales: Biome and translation checks.
+- Scripts: Syntax checks and script tests.
+- Rust: Formatting, Clippy, and tests. Clippy includes crates depending on modified crates; tests run under the same English locale as CI. When `argus-core`, `argus-view-logic`, or `argus-app` changes, Clippy also runs against the macOS target; see [Toolchain and Release Profile](build.md#toolchain-and-release-profile).
+- UI: Affected UI step files.
+- Docs: Documentation lint.
 
-`pnpm verify` 的参数：
+Arguments for `pnpm verify`:
 
-| 参数 | 作用 |
+| Argument | Purpose |
 | --- | --- |
-| `--since <提交>` | 另加该提交以来的提交 |
-| `--no-ui` | 不运行步骤文件 |
-| `--plan` | 只列出要运行的检查，不运行 |
+| `--since <commit>` | Also include commits since `<commit>` |
+| `--no-ui` | Skip running UI step files |
+| `--plan` | List the checks to run without executing them |
 
-路径与检查的对应关系在 `scripts/lib/verify.mjs` 中定义。
+Path-to-check mappings are defined in `scripts/lib/verify.mjs`.
 
-## 模块依赖环
+## Module Dependency Cycles
 
-`node scripts/module-cycles.mjs` 列出各 crate 顶层模块之间的依赖环，以及构成每个环的引用所在的文件与行。各 crate 目前均无依赖环，基线 `scripts/module-cycles.json` 为空。脚本测试据此检查，`pnpm verify` 在这些 crate 的源文件有改动时运行该脚本。
+`node scripts/module-cycles.mjs` lists dependency cycles among top-level modules in each crate, along with the files and lines forming each cycle. Currently no crate has cycles and the baseline `scripts/module-cycles.json` is empty. Script tests enforce this baseline, and `pnpm verify` runs the check whenever source files in those crates change.
 
-有模块进入依赖环时，检查失败并列出相关的引用。解开其中一个方向的引用，不把环写进基线，常用的办法有三种：
+When a module introduces a cycle, the check fails and prints the offending references. Break one direction of the cycle instead of adding it to the baseline, typically in one of three ways:
 
-- 两个模块共用的类型移到二者都依赖的模块，原路径保留重导出，如 `argus-core` 的 `error.rs`。
-- 下层模块需要通知上层时，由上层在安装时传入回调（如 `window_motion::install`）；跨多个模块的流程放在 crate 根，如宿主的 `exit_now`。
-- 持有全部状态的对象只引用不依赖它的状态类型：宿主的 `Host` 引用 `hotkey.rs` 与 `update_state.rs`，用到 `Host` 的系统接入放在 `shell/hotkey.rs` 与 `updater.rs`。
+- Move shared types into a module both sides already depend on, keeping re-exports at the original path (for example, `error.rs` in `argus-core`).
+- When a lower layer needs to notify an upper layer, pass a callback from the upper layer at installation time (such as `window_motion::install`); place multi-module flows at the crate root (such as `exit_now` in the host).
+- Keep the top-level state owner referencing only state types that do not depend back on it: the host's `Host` references `hotkey.rs`, while system integrations that need `Host` live in `shell/hotkey.rs`.
 
-脚本从源码文本中读取 `crate::` 与 `super::` 路径，不含仅在测试中编译的代码。经 `use super::*` 引入后直接使用的名称不计入，结果是实际依赖的下限。
+The script scans source text for `crate::` and `super::` paths, excluding test-only code. Names used directly after `use super::*` are not counted, so the report is a lower bound on actual dependencies.
 
-## 开发版
+## Development Build
 
-开发版由 `start.bat` 启动。开发脚本在编译成功后，把 EXE 复制到独立的目录，再请求上一个开发实例退出；编译失败时，正在运行的版本继续可用。不同的工作区使用各自的设置与单实例锁。
+The development build is started with `start.bat`. After each successful build, the dev script copies the EXE into an isolated directory and requests the previous dev instance to exit; if compilation fails, the running instance remains usable. Separate workspaces use separate settings and single-instance locks.
 
-终端显示进程 ID、编译结果与退出状态，并持续监听源文件。开发版默认显示主窗口，传入 `--hidden` 时隐藏启动。按 Ctrl+C 结束开发会话。
+The terminal displays the PID, build result, and exit status while continuing to watch source files. The dev build shows the main window by default, or starts hidden when passed `--hidden`. Press Ctrl+C to end the development session.
 
-### 暂停自动重建
+### Pausing Automatic Rebuilds
 
-一次改动涉及多个文件，或中途的源码无法编译时，可先暂停自动重建，改完后再恢复：
+When a change spans multiple files or leaves source code temporarily uncompilable, pause automatic rebuilds and resume once finished:
 
 ```powershell
-node scripts/dev-hold.mjs on [--minutes N] [原因]   # 暂停自动重建
-node scripts/dev-hold.mjs off                      # 恢复自动重建
-node scripts/dev-hold.mjs                          # 显示当前的暂停
+node scripts/dev-hold.mjs on [--minutes N] [reason]   # Pause automatic rebuilds
+node scripts/dev-hold.mjs off                         # Resume automatic rebuilds
+node scripts/dev-hold.mjs                             # Show current hold status
 ```
 
-开发脚本把暂停期间的修改合并为一次重建，开发实例只重启一次。暂停默认 20 分钟后自动结束，最长 120 分钟。已经开始的编译不受影响。
+The dev script coalesces all edits made during the hold into a single rebuild so the dev instance restarts only once. Holds expire automatically after 20 minutes by default (up to 120 minutes). Builds already in progress are not affected.
 
-### 提示语言
+### Prompt Language
 
-开发脚本的提示语言按以下顺序确定：
+The dev script selects its prompt language in this order:
 
-1. 设置了 `ARGUS_LOCALE` 时，按该变量。
-2. 未设置时，按 Windows 显示语言，用户设置优先于系统默认。
+1. `ARGUS_LOCALE`, if set.
+2. Otherwise the Windows display language, with user settings taking precedence over the system default.
 
-中文显示为简体中文，其他语言显示为英文。例如，在英文 Windows 上使用中文提示，先在 PowerShell 或 cmd 中运行对应的命令：
+Chinese locales display Simplified Chinese; all other locales display English. For example, to use Chinese prompts on an English Windows installation, run the corresponding command in PowerShell or cmd first:
 
 ```powershell tab="PowerShell"
 $env:ARGUS_LOCALE = "zh-CN"
@@ -108,210 +107,205 @@ $env:ARGUS_LOCALE = "zh-CN"
 set ARGUS_LOCALE=zh-CN
 ```
 
-该变量不改变应用界面的语言：界面语言取自设置，未设置时取 Windows 显示语言。脚本生成的文件也不受影响，例如第三方许可声明、README 卡片与演示。批处理文件运行结束后，恢复控制台原来的代码页。
+This variable does not change the application UI language, which comes from settings or falls back to the Windows display language. Generated files—such as third-party notices, README cards, and demos—are also unaffected. Batch scripts restore the original console code page upon exit.
 
-### 开发数据的清除
+### Clearing Development Data
 
-数据格式与协议的版本号自上一个发布以来最多变更一次，同一周期内的后续不兼容改动沿用该版本号。因此，此前的开发构建写下的文件可能无法读取。这些文件由开发脚本清除，应用本身不删除。
+Data format and protocol version numbers change at most once since the previous release tag, and subsequent breaking changes within the same release cycle reuse that version number. Files written by earlier dev builds may therefore become unreadable. The dev script clears these files rather than the application deleting them.
 
-开发脚本按以下方式清除：
+How the dev script clears development data:
 
-- `scripts/dev-data.json` 为每类数据记录一个修订号。
-- 每次启动新构建前，脚本比对开发配置目录中 `dev-data.json` 记下的修订号，删除修订号有变化的类别在历史目录中的文件。`history` 为日文件及其旁文件，`watch` 为观察文件。
-- 脚本只处理以发布标识为前缀的开发标识。历史目录与已安装的 Argus 相同时，不删除。
+- `scripts/dev-data.json` records a revision number for each data category.
+- Before launching a new build, the script compares revisions against `dev-data.json` in the dev config directory and deletes files in the history directory for any category whose revision changed (`history` covers daily files and sidecars; `watch` covers process-watch files).
+- The script operates only on dev identifiers prefixed with the release identifier and never deletes when the history directory matches an installed Argus instance.
 
-不经开发脚本时，`node scripts/dev-data.mjs` 执行同样的比对，`node scripts/dev-data.mjs clear <类别>` 立即清除指定的类别。
+Outside the dev script, `node scripts/dev-data.mjs` performs the same check, and `node scripts/dev-data.mjs clear <category>` clears a category immediately.
 
 > [!IMPORTANT]
-> 运行 `node scripts/dev-data.mjs clear <类别>` 之前，先退出使用该标识的 Argus。
+> Exit any Argus instance using that identifier before running `node scripts/dev-data.mjs clear <category>`.
 
-## README 素材
+## README Assets
 
-以下命令生成各语言 README（根目录 `README.md` 与 `readme/`）中的图片：
+The following commands generate images used in the root `README.md`:
 
-| 命令 | 生成的内容 |
+| Command | Generated output |
 | --- | --- |
-| `node scripts/readme-previews.mjs` | 中英文 README 的浅色与深色进程页截图，取自当前发行构建 |
-| `node scripts/readme-features.mjs` | 各语言 README 特性区的浅色与深色操作演示，界面文字取自 `locales/` |
-| `node scripts/supporters.mjs` | 各语言的支持者与致谢卡片，数据取自 `website/src/data/supporters.json` |
-| `node scripts/lang-bar.mjs` | 各语言 README 顶部语言导航的浅色与深色磁贴（5 + 5 排布），文案取自 `scripts/lib/lang-bar.mjs` |
-| `node scripts/site-badge.mjs` | 各语言 README 顶部官网链接的浅色与深色磁贴，文案取自 `scripts/lib/site-badge.mjs` |
+| `node scripts/readme-previews.mjs` | Light and dark Processes page screenshots for the README from the current release build |
+| `node scripts/readme-features.mjs` | Light and dark animated feature demos for the README, pulling UI strings from `locales/` |
 
-操作演示保存在 `docs/images/features/`，语言导航保存在 `docs/images/languages/`，官网链接保存在 `docs/images/website/`。`supporters.mjs`、`lang-bar.mjs` 与 `site-badge.mjs` 同时改写各 README 中对应的区块或链接。
+Feature demos are saved to `docs/images/features/`.
 
-## 使用指南截图
+## User Guide Screenshots
 
-`node scripts/guide-shots.mjs` 用快速构建和 README 预览图的模拟桌面，按深浅两种主题截取使用指南中的界面，保存在 `docs/images/guide/`。窗口为 1280 × 800，像素尺寸随显示器的缩放比例；截取的页面与操作写在 `scripts/lib/guide-shots.mjs`。页面中的写法见[截图](docs-style.md#截图)。
+`node scripts/guide-shots.mjs` uses a `quick` build and the README preview mock desktop to capture light and dark user-guide screenshots into `docs/images/guide/`. The window is 1280 × 800 logical pixels (physical dimensions scale with display DPI); captured pages and actions are defined in `scripts/lib/guide-shots.mjs`. For markup conventions, see [Screenshots](docs-style.md#screenshots).
 
-## README 预览图的生成方式
+## How README Previews Are Generated
 
-README 预览图在启用透明效果的 Windows 11 上生成。探针让测试窗口保持在最底层，并通过 `WM_NCACTIVATE` 让 Windows 绘制激活态的 Mica，再与同一主题的失活截图对照。键盘焦点留在当前应用。
+README preview screenshots are generated on Windows 11 with transparency effects enabled. The probe keeps the test window at the bottom of the Z-order and sends `WM_NCACTIVATE` so Windows renders active Mica, comparing it against an inactive capture of the same theme while keyboard focus stays in the active app.
 
-导出时，探针用 16 位浮点的窗口采样补足云母底色的渐变，并以有序抖动写入 sRGB PNG。底色以原生 SDR 读数为准，其余区域直接使用窗口的原始像素。
+On export, the probe samples the window in 16-bit float to preserve the Mica backdrop gradient and writes sRGB PNGs with ordered dithering. The backdrop color is anchored to native SDR readings, while all other regions use raw window pixels directly.
 
-五条曲线回放 `tools/window-probe/fixtures/readme-trace.json` 中约每秒一次的 60 个连续读数，保留相对采样时间、CPU 与 GPU 占用、内存占比、磁盘读写速率和网络收发速率。内存占比换算为模拟机器的容量，进程表按模拟进程的占比分配负载。应用图标取自对应程序的 Windows 图标资源。
+The five curves replay 60 consecutive ~1-second samples from `tools/window-probe/fixtures/readme-trace.json`, preserving relative sample timestamps, CPU and GPU usage, memory ratio, disk read/write rates, and network send/receive rates. Memory ratio scales to the mock machine's capacity, and the process table distributes load according to mock process shares. Application icons are extracted from the corresponding Windows executable icon resources.
 
-界面更新后重新运行同一命令，即可用同一组数据对照新旧预览图。
+After UI updates, rerunning the same command produces directly comparable before-and-after previews from the exact same dataset.
 
-## 验证采集数据
+## Verifying Collected Data
 
-`argus-core` 与 `argus-service` 自带若干示例，直接打印采集结果，用于核对采集行为与耗时：
+`argus-core` and `argus-service` include example binaries that print collected data directly to verify collection behavior and timing:
 
 ```powershell
-cargo run -p argus-core --example dump --release                 # 进程（按 CPU 排序）
-cargo run -p argus-core --example cpu_idle --release -- 30       # CPU 占用与旧空闲计数、% Processor Time、Utility、进程合计、空闲周期逐秒对照
-cargo run -p argus-core --example process_columns --release      # 新增进程计数与采样耗时
-cargo run -p argus-core --example sampling_cadence -- 120 --trace # 快照间隔、分项耗时与过期进程计数
-cargo build -p argus-core --example process_sources --release    # 构建普通权限进程来源对照工具
-node scripts/process-sources.mjs comparison --samples 60 --interval 1000 # 三路交替采集及数值校验
-cargo run -p argus-core --example gpu_memory --release -- <PID>  # 进程显存与原生预算用量对照
-cargo run -p argus-core --example hardware --release             # CPU、传感器、内存、磁盘、网络、GPU、NPU、电池，及全部能量计量与温度区（sensor sources 一行）
-cargo run -p argus-core --example disk_details --release -- 0    # 磁盘 0 的单次详情与查询耗时
-cargo run -p argus-service --example network_cadence --release -- 500 # 既有服务的半秒网络速率对照
-cargo run -p argus-service --example sensor_cadence -- 60        # 既有开发服务的传感器状态、读数与采样延迟
-cargo run -p argus-core --example m3 --release                   # 服务、启动项、连接与一次文件占用查询
-cargo run -p argus-core --example lockers -- C:\Windows\System32\ntdll.dll # 占用指定文件的进程
-cargo run -p argus-core --example gpu_processes --release        # 每进程 GPU 占用与采集耗时
-cargo run -p argus-core --example gpu_diagnostics --release -- <PID> 10 # 连续对照该进程的 GPU 引擎、整体计时与 NVML
-cargo run -p argus-core --example gpu_compute --release          # NVIDIA Turing 及以上：有界 CUDA 测试负载
-cargo run -p argus-core --example app_windows --release          # 归入“应用”的进程（拥有任务栏窗口）与查找耗时
-cargo run -p argus-core --example sessions --release             # 有用户登录的会话、各会话的进程数与枚举耗时
-cargo run -p argus-core --example history --release -- 60        # 记录 60 秒历史：每次采样的开销、每帧大小、查询耗时
-cargo run -p argus-core --example history_switch --release -- <历史目录的副本> # 历史页各时间范围（5 分钟至 7 天）按图表宽度查询的耗时
-cargo run -p argus-core --example cpu_identity --release         # CPU 型号、基准频率及其来源、处理器数与 Windows 报告的空闲状态驻留
-cargo run -p argus-core --example process_watch --release        # 用自身启动的辅助进程实测进程观察的记录
-cargo run -p argus-service --example sensor_bridge --release     # 传感器快照的序列化耗时、关闭内核传感器时的桥接开销与显卡厂商库的读数
-cargo run -p argus-service --example pawnio_package --release -- <安装包> # 校验 PawnIO 安装包的摘要与 Windows 签名，不运行安装程序
+cargo run -p argus-core --example dump --release                                # Processes sorted by CPU
+cargo run -p argus-core --example cpu_idle --release -- 30                      # Second-by-second comparison of CPU usage vs. legacy idle counters, % Processor Time, Utility, process totals, and idle cycles
+cargo run -p argus-core --example process_columns --release                     # Extra process counters and sampling duration
+cargo run -p argus-core --example sampling_cadence -- 120 --trace               # Snapshot intervals, per-stage durations, and stale process counts
+cargo build -p argus-core --example process_sources --release                   # Build standard-user process source comparison tool
+node scripts/process-sources.mjs comparison --samples 60 --interval 1000        # Alternating 3-way collection and value verification
+cargo run -p argus-core --example gpu_memory --release -- <PID>                 # Per-process GPU memory vs. native budget usage
+cargo run -p argus-core --example hardware --release                            # CPU, sensors, memory, disks, network, GPU, NPU, battery, plus all energy meters and thermal zones (sensor sources line)
+cargo run -p argus-core --example disk_details --release -- 0                   # Single-shot details and query latency for disk 0
+cargo run -p argus-service --example network_cadence --release -- 500           # Half-second network rate comparison via existing service
+cargo run -p argus-service --example sensor_cadence -- 60                       # Sensor status, readings, and sampling latency via existing dev service
+cargo run -p argus-core --example m3 --release                                  # Services, startup items, connections, and one file-lock query
+cargo run -p argus-core --example lockers -- C:\Windows\System32\ntdll.dll      # Processes locking a specific file
+cargo run -p argus-core --example gpu_processes --release                       # Per-process GPU usage and collection duration
+cargo run -p argus-core --example gpu_diagnostics --release -- <PID> 10         # Continuous comparison of a process's GPU engines, overall timing, and NVML
+cargo run -p argus-core --example gpu_compute --release                         # NVIDIA Turing and newer: bounded CUDA test workload
+cargo run -p argus-core --example app_windows --release                         # Processes grouped under Apps (with taskbar windows) and lookup duration
+cargo run -p argus-core --example sessions --release                            # Signed-in user sessions, process counts per session, and enumeration duration
+cargo run -p argus-core --example history --release -- 60                       # Record 60 seconds of history: per-sample cost, frame size, query latency
+cargo run -p argus-core --example history_switch --release -- <history-copy>    # Query latency across History page ranges (5 min to 7 days) at chart width
+cargo run -p argus-core --example cpu_identity --release                        # CPU model, base clock and source, processor counts, and Windows idle-state residency
+cargo run -p argus-core --example process_watch --release                       # Live process observation test using a self-spawned helper process
+cargo run -p argus-service --example sensor_bridge --release                    # Sensor snapshot serialization latency, bridge overhead with kernel sensors off, and GPU vendor library readings
 ```
 
-`pawnio_package` 的参数改为 `--download-check` 时，校验官方下载的安装包。各示例的作用另见[采集层的示例](../architecture/core.md#示例)。
 
-以下各节说明部分示例的参数与输出。
+The subsections below detail arguments and outputs for selected examples.
 
-### 进程采集
+### Process Collection
 
-`sampling_cadence` 每秒采样一次，参数为采样次数（1–300）。`--trace` 记录固定采集阶段的起止与耗时，输出仅包含时间、序号与计数，可据此区分原生查询的延迟与界面刷新的问题。原生查询与快照采集可能在不同线程完成，阶段记录按名称配对。
+`sampling_cadence` samples once per second for `<count>` iterations (1–300). `--trace` logs start, end, and duration of fixed collection stages, outputting only timestamps, sequence numbers, and counts so native query latency can be separated from UI refresh issues. Native queries and snapshot collection may run on different threads, so stage records are paired by name.
 
-`process_sources` 对照三条采集路径：完整的 `SystemProcessInformation` 快照、仅枚举身份的 `SystemBasicProcessInformation`，以及轻量名单加缓存句柄的逐进程计数。`process-sources.mjs` 按正序、逆序各运行一轮，每段排除三次预热，记录墙钟耗时、线程与进程的 CPU 时间、权限覆盖率、内存与句柄开销。超时时仅终止自身启动的采集程序。
+`process_sources` compares three collection paths: full `SystemProcessInformation` snapshots, identity-only `SystemBasicProcessInformation` enumeration, and a lightweight roster plus cached-handle per-process counters. `process-sources.mjs` runs forward and reverse rounds, discarding three warm-up samples per leg, and records wall-clock time, thread and process CPU time, permission coverage, memory, and handle overhead. On timeout, it terminates only the collector process it spawned.
 
-结果位于 `target/process-source-validation/<标签>/report.html` 及同目录的 JSONL，追加 `--report-only` 可从已有记录重建报告。工具要求普通权限，只修改自身的功耗限制，不改变系统配置，也不访问特权服务。
+Results are written to `target/process-source-validation/<tag>/report.html` and JSONL in the same directory; append `--report-only` to regenerate the report from existing logs. The tool runs with standard privileges, adjusts only its own power throttling, makes no system configuration changes, and does not contact the privileged service.
 
-三条路径的覆盖范围不同：
+Coverage differs across the three paths:
 
-- 轻量名单只有 PID、父 PID 与实例序号。
-- 逐进程路径采集累计 CPU 时间、EX2 私有工作集、工作集、提交、通用 I/O 与句柄数。磁盘专用字节、周期法 CPU 占用、线程数与暂停状态仍需其他来源。
-- 独立的 `compare` 阶段用前后两次完整快照夹取逐进程读数，按创建时间匹配实例，检查累计 CPU 与 I/O 计数的区间及内存差异；进程自身不参与数值校验。
+- The lightweight roster provides only PID, parent PID, and instance sequence.
+- The per-process path collects cumulative CPU time, EX2 private working set, working set, commit, generic I/O, and handle count. Disk-specific bytes, cycle-based CPU usage, thread count, and suspended state still require other sources.
+- A separate `compare` phase brackets per-process readings between two full snapshots, matching instances by creation time to check cumulative CPU/I/O counter bounds and memory deltas; the test process itself is excluded from numerical checks.
 
-各路径的能力由实际调用的结果判定，接口不受支持时保留原始错误码。
+Each path's capability is determined from actual call outcomes, preserving raw error codes when an API is unsupported.
 
-`node scripts/test-process-roster.mjs <标签> target/debug/argus.exe` 启动隔离、不激活的开发测试窗口，并延迟完整计数的回复。它只创建和结束自身的空闲 Node 子进程，检查名单及时增删、计数补齐后保留选择、迟到的回复不恢复已退出的进程，以及系统曲线继续更新。测试延迟的入口只在开发构建的 `--test` 实例中提供；窗口捕获与结果位于 `target/native-validation/<标签>`，结束时清理测试配置。
+`node scripts/test-process-roster.mjs <tag> target/debug/argus.exe` launches an isolated, non-activated development test window and delays full-counter replies. It creates and terminates only its own idle Node child processes to verify prompt roster additions and removals, selection persistence once counters arrive, that late replies never resurrect exited processes, and that system curves keep updating. The test-delay hook is exposed only in debug `--test` instances; window captures and results go to `target/native-validation/<tag>`, and test config is cleaned up on exit.
 
-### 磁盘与会话
+### Disks and Sessions
 
-`disk_details` 以普通权限按指定的物理磁盘编号读取一次后退出，输出 JSON、各查询的状态与耗时。它独立于应用与常驻采样，不修改设备配置。
+`disk_details` runs once with standard privileges for a physical disk index, prints JSON along with each query's status and latency, and exits. It is independent of the application and background sampling and never alters device settings.
 
-- 默认遮盖序列号。需要核对设备身份时，追加 `--include-serial`。
-- `--extended` 在当前进程的权限下执行特权服务使用的固定 ATA、SAT 与 SCSI 只读查询，权限不足时返回相应的状态。
+- Serial numbers are redacted by default; pass `--include-serial` when verifying device identity.
+- `--extended` executes the fixed read-only ATA, SAT, and SCSI queries used by the privileged service under the current process's privileges, returning the corresponding status when permissions are insufficient.
 
-`sessions` 默认以字母代替账户名，输出可直接附在报告中；追加 `--names` 显示“域\账户名”。
+`sessions` replaces account names with letters by default so output can be attached directly to bug reports; pass `--names` to display `DOMAIN\Account`.
 
-### 传感器
+### Sensors
 
-`sensor_cadence` 默认每秒经非阻塞客户端读取一次，参数为采样次数（1–300）。它只请求已运行且已授权的服务：开发构建连接开发服务，发行构建连接正式服务；不安装、启动或更新服务与驱动。
+`sensor_cadence` reads once per second by default via the non-blocking client for `<count>` iterations (1–300). It queries only an already-running, authorized service—debug builds connect to the dev service and release builds connect to the production service—and never installs, starts, or updates the service or driver.
 
-输出包括传感器状态、封装温度、各核心字段的有效数量、核心编号、指标种类与请求耗时。`sensor_cadence` 的参数：
+Output includes sensor status, package temperature, valid counts per core field, core indices, metric kinds, and request latency. Arguments for `sensor_cadence`:
 
-| 参数 | 作用 |
+| Argument | Purpose |
 | --- | --- |
-| `--direct` | 对照服务的原始回复 |
-| `--collector` | 把完整的进程与设备采集纳入客户端路径，检查长耗时的影响 |
-| `--pause` | 中途暂停消费 20 秒，验证独立轮询 |
+| `--direct` | Compare against raw service replies |
+| `--collector` | Include full process and device collection on the client path to test the impact of long queries |
+| `--pause` | Pause consumption mid-run for 20 seconds to verify independent polling |
 
-### 网络
+### Network
 
-`network_cadence` 无参数运行时启动原生诊断入口，在程序目录写入 `network-launcher.log` 与 `network-results-*` 结果目录；程序目录只读时使用系统临时目录。它依次对照既有服务、本地完整快照、半秒刷新与 ETW 原始字节数，流量限于本机回环，每项超时 60 秒。本地 ETW 采集需要相应的权限。
+Running `network_cadence` with no arguments launches the native diagnostics entry point, writing `network-launcher.log` and a `network-results-*` directory alongside the executable (or in the system temp directory if the program directory is read-only). It sequentially compares the existing service, local full snapshots, half-second refreshes, and raw ETW byte counts using loopback-only traffic with a 60-second timeout per test. Local ETW collection requires appropriate permissions.
 
-单项运行的参数为 `<间隔毫秒> <时长秒>`，自动化运行可使用 `--suite --no-wait`。`network_cadence` 的其他参数：
+Single-test arguments are `<interval-ms> <duration-s>`, and automated runs can pass `--suite --no-wait`. Additional arguments for `network_cadence`:
 
-| 参数 | 作用 |
+| Argument | Purpose |
 | --- | --- |
-| `--collector` | 每轮重新采集进程快照 |
-| `--local` | 使用独立的 ETW 会话 |
-| `--local --raw-local` | 输出原始字节数 |
-| `--local --dual-local` | 同时开启两个独立会话，第 8 秒关闭其中一个，核对另一个会话继续收集 |
-| `--alternating` | 测试流量每半秒交替变化，检查每次刷新是否重新计算速率 |
+| `--collector` | Re-collect a full process snapshot on every round |
+| `--local` | Use an independent ETW session |
+| `--local --raw-local` | Print raw byte counts |
+| `--local --dual-local` | Start two independent sessions simultaneously, stop one at second 8, and verify the other keeps collecting |
+| `--alternating` | Alternate test traffic every 500 ms to verify rates are recalculated on each refresh |
 
-快速送达事件使用 [ControlTrace 的 FLUSH 操作](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-controltracew)，在独立的线程中执行。
+Low-latency event delivery uses the [ControlTrace FLUSH operation](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-controltracew) on a dedicated thread.
 
-`network_provider` 示例对照 manifest 提供者的原始订阅、同步启用、完整筛选与私有系统网络通道，记录事件元数据、丢失计数及测试进程的收发字节数：
+The `network_provider` example compares raw manifest-provider subscriptions, synchronous enablement, full filtering, and private system network channels, logging event metadata, lost-event counts, and test-process send/receive bytes:
 
 ```powershell
 cargo run -p argus-service --example network_provider --release -- --no-wait
 ```
 
-系统通道的隔离方式见 [Windows 系统跟踪会话](https://learn.microsoft.com/en-us/windows/win32/etw/configuring-and-starting-a-systemtraceprovider-session)。
+For system channel isolation, see [Configuring and Starting a SystemTraceProvider Session](https://learn.microsoft.com/en-us/windows/win32/etw/configuring-and-starting-a-systemtraceprovider-session).
 
 ### GPU
 
-`gpu_diagnostics` 输出带时间戳的 JSONL，包含目标进程的引擎身份、计数区间、整机占用与可用的 NVIDIA 核心读数。对照时保持相同的负载，并核对适配器、引擎与采样区间。
+`gpu_diagnostics` outputs timestamped JSONL containing the target process's engine identities, counter intervals, system-wide utilization, and available NVIDIA core readings. Keep the workload constant when comparing, and verify matching adapters, engines, and sampling intervals.
 
-`gpu_compute` 在 12 秒内反复提交 40 ms 的短 CUDA 负载，每次之后休息 160 ms。实际的 GPU 利用率以计数器为准。
+`gpu_compute` repeatedly submits 40 ms CUDA bursts over 12 seconds with 160 ms pauses between bursts. Actual GPU utilization is governed by the hardware counters.
 
-### 启动诊断
+### Startup Diagnostics
 
-独立的启动诊断工具复用宿主的静态 VC 运行库配置。先构建宿主发行构建所需的辅助程序，再构建诊断工具：
+The standalone startup diagnostics tool reuses the host's static VC runtime configuration. Build the helper binaries required by release host builds first, then build the diagnostics tool:
 
 ```powershell
 cargo build -p argus-service --bins --release
 cargo build -p argus --example startup_diagnostics --release
 ```
 
-运行时必须指定 `--stage collector|gpu-windows|nvml --output <新的日志文件>`，每次只执行一个分支：
+Specify `--stage collector|gpu-windows|nvml --output <new-log-file>` when running; each invocation runs a single branch:
 
-- `collector`：创建完整的采集器并取一次快照。
-- `gpu-windows`：使用 Windows 的 GPU 查询，不加载 NVML、ADL 与 IGCL。
-- `nvml`：仅初始化 NVIDIA SDK 并执行其既有的读取。
+- `collector`: Create the full collector and take one snapshot.
+- `gpu-windows`: Run Windows GPU queries without loading NVML, ADL, or IGCL.
+- `nvml`: Initialize only the NVIDIA SDK and run its existing queries.
 
-工具不创建界面，不请求特权服务，也不启用网络 ETW。阶段记录同步写入磁盘；输出文件已存在时拒绝覆盖，缺少参数时不执行采集。界面侧的独立图形对照见[启动参数](gpui/verification.md#启动参数)中的 `--fixture` 与 `--startup-trace`。
+The tool creates no UI, does not contact the privileged service, and does not enable network ETW. Stage entries flush synchronously to disk; it refuses to overwrite an existing output file and skips collection if required arguments are missing. For isolated UI-side graphics checks, see `--fixture` and `--startup-trace` in [Startup arguments](gpui/verification.md#startup-arguments).
 
-## 分析崩溃转储
+## Analyzing Crash Dumps
 
-用户报告蓝屏或绿屏时，可请对方提供 `C:\Windows\Minidump` 下的转储文件，再用 `triage-dump.mjs` 分析。该脚本不需要调试器，只读取转储文件：
+When a user reports a BSOD or GSOD, ask for the dump file from `C:\Windows\Minidump` and analyze it with `triage-dump.mjs`. The script requires no debugger and only reads the dump file:
 
 ```powershell
-node scripts/triage-dump.mjs <转储文件>
+node scripts/triage-dump.mjs <dump-file>
 ```
 
 > [!CAUTION]
-> 输出含有报告者机器上的驱动与进程名称，仅用于分析。不要原样贴到公开的问题或提交中，转储文件与输出也不放进仓库。
+> Output contains driver and process names from the reporter's machine and is for triage only. Never paste it verbatim into public issues or commits, and never commit dump files or triage output to the repository.
 
-### 输出的内容
+### Output Contents
 
-输出包括以下内容：
+The output includes:
 
-- 停止代码及其参数
-- 系统时间与开机时长
-- 出错线程所属进程的映像名
-- 处理器上下文与陷阱帧所在的位置
-- 出错线程栈上指向已加载驱动的地址，格式为 `模块+偏移`，由内向外排列，同一模块的连续地址合并为一行
+- Stop code and parameters
+- System time and uptime
+- Image name of the faulting thread's process
+- Processor context and trap frame location
+- Addresses on the faulting thread's stack pointing into loaded drivers, formatted as `module+offset` from inner to outer, with consecutive addresses in the same module collapsed onto one line
 
-栈上的值包含过期的数据，应按驱动链的整体走向判读，不逐项当作调用帧。没有符号时，只能得到模块与偏移，得不到函数名。
+Stack values can contain stale data, so read the overall driver chain rather than treating every entry as an active call frame. Without symbols, only module names and offsets are available, not function names.
 
-### 子命令
+### Subcommands
 
-其他子命令用于进一步核对：
+Additional subcommands support deeper inspection:
 
-| 子命令 | 用途 |
+| Subcommand | Purpose |
 | --- | --- |
-| `drivers [正则]` | 列出已加载的驱动及其地址范围 |
-| `stamps [正则]` | 给出驱动的链接时间与校验和，用于判断驱动版本 |
-| `trap` | 读取 0x139 停止代码的陷阱帧与异常记录 |
-| `mem <地址> [长度]` | 读取转储中保存的内存 |
-| `blocks`、`find`、`scan`、`tail` | 查看转储本身的布局 |
+| `drivers [regex]` | List loaded drivers and their address ranges |
+| `stamps [regex]` | Print driver link timestamps and checksums to identify driver versions |
+| `trap` | Read the trap frame and exception record for stop code 0x139 |
+| `mem <address> [length]` | Read memory saved in the dump |
+| `blocks`, `find`, `scan`, `tail` | Inspect the raw dump layout |
 
-### 存储控制器的驱动
+### Storage Controller Drivers
 
-存储相关的崩溃还需要报告者存储控制器的驱动信息。可请对方在普通权限的 PowerShell 中运行：
+Storage-related crashes also require the reporter's storage controller driver info. Ask the reporter to run this in a standard-privilege PowerShell window:
 
 ```powershell
 Get-PnpDevice -PresentOnly | ? { $_.Class -in 'DiskDrive','SCSIAdapter','HDC' -or $_.Service -match 'nvme|stor|vmd' } | ft Class, FriendlyName, Service

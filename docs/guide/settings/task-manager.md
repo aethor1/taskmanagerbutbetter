@@ -1,94 +1,92 @@
-# 替换系统任务管理器
+# Replace Task Manager
 
-本页说明设置页**权限**分组中的系统任务管理器替换：开启替换、临时打开与恢复、安全软件的拦截，以及更新与卸载时的处理。
+This page describes Task Manager replacement in the **Permissions** section on the Settings page: enabling replacement, opening Windows Task Manager temporarily and restoring it, handling security software blocks, and behavior during updates and uninstallation.
 
-**权限**分组的**替换系统任务管理器**卡片显示系统任务管理器替换的状态，首次启动引导中也可直接开启。功能默认关闭；发布版在安装特权服务并授权给当前账户后，才提供**启用替换**。
+The **Replace Task Manager** card in the **Permissions** section shows the current replacement status, and replacement can also be enabled directly in the welcome guide. The feature is off by default; in release builds, **Enable replacement** becomes available only after the privileged service is installed and authorized for the current account.
 
 > [!IMPORTANT]
-> 替换影响整台电脑上 `taskmgr.exe` 的启动入口，包括 Ctrl+Shift+Esc。授权账户打开 Argus，其他账户仍尝试打开 Windows 任务管理器。
+> Replacement affects `taskmgr.exe` launch entry points across the whole PC, including Ctrl+Shift+Esc. The authorized account opens Argus, while other accounts still attempt to open Windows Task Manager.
 
-## 开启替换
+## Enabling replacement
 
-开启时须确认管理员授权。Argus 检查启动器、调试脱离和界面就绪状态，通过后保存恢复记录并修改 `taskmgr.exe` 配置。Argus 无响应时，独立启动器尝试打开 Windows 任务管理器。
+Enabling requires administrator permission. Argus verifies the launcher, debugger detachment, and UI readiness; once those checks pass, it saves a recovery record and updates the `taskmgr.exe` configuration. If Argus does not respond, the standalone launcher attempts to open Windows Task Manager instead.
 
-通过任务管理器入口唤起 Argus 时，主窗口直接显示，跳过淡入动画。若新启动的界面长时间未就绪，或已有窗口唤起后无法完成重绘，启动器会尝试打开 Windows 任务管理器。
+If another replacement or path-filter configuration is already present, Argus refuses to enable replacement and does not overwrite it automatically. The card shows "Configured by something else" and lists what was found under the `taskmgr.exe` IFEO key:
 
-已有其他替换或路径过滤配置时，Argus 拒绝开启，不自动覆盖。卡片显示“已有其他配置”，并写明 `taskmgr.exe` 的 IFEO 键中发现的内容：
+- A `Debugger` value that does not match the current Argus configuration
+- A `UseFilter` value
+- Subkeys such as `PerfOptions`
 
-- 与当前 Argus 配置不一致的 `Debugger` 值
-- `UseFilter` 值
-- `PerfOptions` 之类的子项
+Check which program created those entries, restore Task Manager through that program, and then click **Refresh status**.
 
-按卡片所列内容核对配置来源，通过对应程序恢复后，再单击**刷新状态**。
+## Opening temporarily and restoring
 
-## 临时打开与恢复
+Click **Open Windows Task Manager once** to launch the built-in Windows Task Manager while keeping the current replacement setting intact. This button works even when replacement is disabled or the privileged service is not installed; if launching fails, the card shows the reason.
 
-单击**临时打开系统任务管理器**可打开 Windows 自带的任务管理器，当前替换设置保持不变。此按钮在替换未启用或特权服务未安装时也可使用；启动失败时，卡片内显示原因。
+**Restore Windows Task Manager** restores the entry point through the privileged service first, and requests administrator permission if the service is unavailable.
 
-**恢复 Windows 任务管理器**优先通过特权服务还原，服务不可用时请求管理员授权。
+If the Argus interface cannot run, launch `argus-taskmgr-recover.exe` at the path shown at the bottom of the card; it does not depend on the Argus UI or background service. If the standalone recovery tool itself is damaged, follow `taskmgr-recovery.txt` in the same folder: verify ownership and remove only the `Debugger` value without deleting the entire key.
 
-界面无法运行时，使用卡片底部给出的路径中的 `argus-taskmgr-recover.exe`，它不依赖 Argus 界面或后台服务。独立恢复程序也损坏时，参照其同目录的 `taskmgr-recovery.txt`，核对归属后只还原 `Debugger` 值，不删除整个键。
+## Antivirus interference
 
-## 安全软件的拦截
+Security software may block the registry change required for replacement or clear the configuration afterward.
 
-安全软件可能拦截替换所需的注册表修改，或在之后清除已写入的配置。
+### Registry operation denied
 
-### 注册表操作被拒绝
+If Argus reports that registry permission checks passed yet the operation was still denied, inspect the registry or system protection log of security software such as 360:
 
-提示注册表权限检查通过但操作仍被拒绝时，可检查 360 等安全软件的注册表或系统防护记录：
+- If an entry matches the Argus Task Manager replacement attempt, allow the change and retry.
+- If no matching entry appears, provide the Argus diagnostic log containing the failing API and error code for further troubleshooting.
 
-- 找到与本次 Argus 任务管理器替换对应的拦截记录后，可允许本次修改并重试。
-- 没有对应记录时，可提供包含失败 API 与错误码的 Argus 诊断日志，以便继续排查。
+Argus never adds security software exclusions automatically, never disables protection, and never forces registry permission changes. Persistent false positives can be appealed through the [360 Software Open Platform](https://open.soft.360.cn/guide/guide_1.php?i=3) using the exact build that was blocked.
 
-Argus 不自动添加安全软件信任规则、不关闭防护，也不强制改写注册表权限。持续误报可通过 [360 软件开放平台](https://open.soft.360.cn/guide/guide_1.php?i=3)申诉，提交与被拦截文件一致的版本。
+### Program file in use
 
-### 程序文件被占用
+If enabling reports that the program file remains in use (error code 0x80070020), security software may still be scanning the newly written launcher or UI copy. Argus has already waited 10 seconds; wait a moment and click **Enable replacement** again—an unchanged launcher is not rewritten. If it still fails, check the security software's block log.
 
-开启时提示“程序文件持续被占用”（错误码 0x80070020）时，安全软件可能仍在检查刚写入的启动器或界面副本。Argus 已等待 10 秒，可稍后再次单击**启用替换**：内容未变的启动器不会重新写入。仍然失败时，可查看安全软件的拦截记录。
+### Replacement revoked
 
-### 替换被撤销
+When an enabled replacement is cleared externally, the card shows "Replacement removed", and the diagnostic summary reflects the same state. Argus retains its original enable record and leaves the current system entry point untouched on startup and status refresh; after reviewing the security software log, you can re-enable replacement manually.
 
-已启用的替换被外部撤销后，卡片显示“替换已被撤销”，诊断摘要同步显示该状态。Argus 保留原启用记录，启动与刷新状态时保持现有系统入口；核对安全软件记录后，可手动重新启用。
+### Kaspersky detections
 
-### 卡巴斯基的检测
+Kaspersky's `HEUR:Trojan.Multi.Ifeodeb.a` may flag and remove the `taskmgr.exe:Debugger` entry written by this feature. Kaspersky defines [Ifeodeb](https://threats.kaspersky.com/en/threat/Trojan.Multi.Ifeodeb/) as a detection for non-standard debugger configurations on Windows system executables.
 
-卡巴斯基的 `HEUR:Trojan.Multi.Ifeodeb.a` 可能将此功能写入的 `taskmgr.exe:Debugger` 配置判为木马并清除。卡巴斯基将 [Ifeodeb](https://threats.kaspersky.com/en/threat/Trojan.Multi.Ifeodeb/) 定义为 Windows 系统程序的非标准调试配置检测。
+When submitting a false-positive report, follow the [official false-positive procedure](https://support.kaspersky.com/kaspersky-for-windows/21.27/troubleshooting/other/1870) and include the detected object, detection name, product and database versions, Argus version, and steps to enable. If the logged object is a registry entry, note that it implements user-enabled Task Manager replacement. While investigating, you can keep the Windows Task Manager entry point and open Argus with its global shortcut.
 
-申诉时按[官方误报流程](https://support.kaspersky.com/kaspersky-for-windows/21.27/troubleshooting/other/1870)提供检测对象、检测名、产品与病毒库版本、Argus 版本及启用步骤。记录中的对象是注册表项时，应一并说明其用于用户主动启用的任务管理器替换。排查期间可保留 Windows 任务管理器入口，使用 Argus 的常驻快捷键打开窗口。
+Installing the privileged service or running the replacement self-test may also trigger `PDM:Trojan.Win32.Generic` (including `.nblk` variants) behavioral detections: the maintenance helper is terminated, and related files or shortcuts may be removed. If Task Manager replacement has not yet been written, the native Windows entry point remains active.
 
-安装特权服务或执行替换自检时，也可能出现 `PDM:Trojan.Win32.Generic`（包括 `.nblk` 变体）行为检测：维护助手会被终止，相关文件和快捷方式可能被移除。任务管理器替换尚未写入时，当前仍使用 Windows 原生入口。
+When the maintenance helper leaves no error report behind, Argus displays the actual exit code and records it in the diagnostic log; match the timestamp against the security software's event log. For PDM false-positive reviews, attach a GSI system report as described in the official procedure above.
 
-维护助手未留下错误报告时，Argus 显示实际退出码，诊断日志也保留该值；应将发生时间与安全软件事件对应核查。PDM 误报复核按上述官方流程另附 GSI 系统报告。
+### Allowlist paths
 
-### 信任列表的路径
+All Argus binaries that run as administrator or SYSTEM reside under `C:\Program Files\Argus Privileged` with fixed filenames that do not change across updates or self-tests:
 
-Argus 以管理员或 SYSTEM 身份运行的程序都位于 `C:\Program Files\Argus Privileged`，文件名固定，不随更新或自检变化：
+- `argus-service.exe`: privileged service
+- `argus-taskmgr-launcher.exe`: launcher
+- `argus-taskmgr-ui.exe`: UI opened by replacement
+- `argus-taskmgr-probe.exe`: self-test run when enabling replacement
+- `runtime\<app-id>\<account-SID>\argus-admin.exe`: Run as administrator
 
-- `argus-service.exe`：特权服务
-- `argus-taskmgr-launcher.exe`：启动器
-- `argus-taskmgr-ui.exe`：替换打开的界面
-- `argus-taskmgr-probe.exe`：开启替换时的自检
-- `runtime\<应用标识>\<账户 SID>\argus-admin.exe`：管理员运行
-
-可按这些路径或整个文件夹加入安全软件的信任列表。
+You can add these individual paths or the entire folder to your security software's allowlist.
 
 > [!NOTE]
-> 信任 Argus 的程序或文件夹不能消除上述 `taskmgr.exe:Debugger` 检测：它针对的是注册表值本身，只能申诉或在安全软件中允许该项配置。
+> Allowlisting Argus binaries or folders does not suppress the `taskmgr.exe:Debugger` detection above: it targets the registry value itself and must be appealed or explicitly allowed in the security software.
 
-## 更新与卸载
+## Updates and uninstallation
 
-替换开启时，卸载特权服务会先关闭替换，单击**卸载**时的确认框中会说明。替换已恢复后，其他工具写入的任务管理器替换不影响更新或卸载服务，卸载时保留其配置，确认框中同样会说明。
+While replacement is enabled, uninstalling the privileged service turns off replacement first, as noted in the **Uninstall** confirmation dialog. Once replacement has been restored, a Task Manager replacement configured by another tool does not block updating or uninstalling the service, and its configuration is preserved during uninstallation, which the confirmation dialog also notes.
 
-更新特权服务时替换保持开启，替换所用的界面和启动器随之更新到新版本；通过安装程序升级 Argus 时同样如此，覆盖升级保留任务管理器替换配置。
+Updating the privileged service keeps replacement enabled and updates the replacement UI and launcher to the new version; upgrading Argus with the installer does the same, preserving the Task Manager replacement configuration across in-place upgrades.
 
-以下情况下，按 Ctrl+Shift+Esc 打开的仍是旧版本，卡片中会写明其版本号：
+In the following situations, Ctrl+Shift+Esc continues opening an older version, and the card displays that version number:
 
-- 免安装版直接替换程序文件。
-- 安装程序未能完成更新，例如当时启动器正在运行。
+- Replacing files manually in the portable version.
+- The installer could not finish updating the files, for example because the launcher was running at the time.
 
-此时在特权服务中单击**更新服务**，即改为打开当前版本。
+Click **Update service** in the privileged service card to switch it to the current version.
 
 > [!TIP]
-> 升级前，先退出由替换打开的旧版 Argus，例如常驻托盘的实例。它仍在运行时，此后打开 Argus 显示的仍是它，从托盘退出后才是新版本。
+> Before upgrading, exit any older Argus instance opened through replacement, such as one running in the tray. While it remains running, opening Argus continues showing that instance; exiting it from the tray switches to the new version.
 
-卸载 Argus 前也必须通过恢复检查。恢复失败会保留文件并阻止相关卸载，其他工具的配置保持原样。详细过程见[系统任务管理器替换](../../architecture/task-manager.md)。
+Uninstalling Argus also requires passing the restoration check. If restoration fails, files are kept and uninstallation is blocked, while configurations created by other tools remain untouched. For the detailed flow, see [Task Manager replacement](../../architecture/task-manager.md).

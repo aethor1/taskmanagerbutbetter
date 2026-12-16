@@ -1,165 +1,163 @@
-# 性能页
+# Performance
 
-性能页按设备显示 CPU、内存、磁盘、网络、GPU、NPU 与电池的实时读数、曲线与规格。本页说明设备列表的操作、视图的布局、各设备视图的内容、磁盘详情与曲线的量程。
+The Performance page displays live readings, curves, and specifications per device for CPU, Memory, Disks, Network adapters, GPUs, NPU, and Battery. This page explains device list controls, responsive layout, individual device views, disk details, and chart scales.
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/performance-dark.png">
-<img src="../images/guide/performance-light.png" alt="性能页：左侧的设备列表列出 CPU、内存、两块磁盘、两个网络适配器、GPU 与电池；右侧的 CPU 视图显示最近 60 秒的利用率与内核时间曲线，下方是利用率、速度、功耗等读数与处理器规格">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/performance-en-dark.png">
+<img src="../../docs/images/guide/performance-en-light.png" alt="Performance page: the device list on the left lists CPU, Memory, two disks, two network adapters, GPU, and Battery; the CPU view on the right shows 60-second utilization and kernel time curves, followed by utilization, speed, power readings, and processor specifications">
 </picture>
 
-## 设备列表
+## Device List
 
-设备列表列出 CPU、内存、各个磁盘、网络适配器、GPU、NPU 与电池；NPU 为 Windows 识别的硬件 NPU，显示利用率与曲线。GPU 与网络适配器在名称下另起一行显示型号，便于区分同类设备。拖动设备列表右侧的分隔条可调整列表宽度，双击恢复默认宽度。
+The device list displays CPU, Memory, each Disk, Network adapter, GPU, NPU, and Battery; NPU shows utilization and a curve for Windows-recognized hardware NPUs. Drag the divider on the right edge of the device list to resize it, or double-click the divider to restore the default width.
 
-### 隐藏设备
+### Hiding Devices
 
-在设备列表的某一项上单击右键，可隐藏该项，例如不常用的可移动磁盘或虚拟网络适配器，其余各项随之上移。右键菜单的**显示的设备**子菜单可逐项勾选，**恢复默认显示**恢复全部设备。
+Right-click any item in the device list to hide it—for example, a rarely used removable drive or virtual network adapter—and the remaining items shift up. The context menu's **Shown devices** submenu lets you toggle individual devices, and **Restore default visibility** restores all devices.
 
-隐藏的设备按型号、容量、连接名称等信息记录，重新插拔或重启后仍保持隐藏。列表至少保留一项，隐藏当前选中的项时，改为选中其后一项。从概况带或详细信息面板打开已隐藏的设备时，该项回到列表。
+Hidden devices are remembered by model, capacity, connection name, and similar attributes, staying hidden after unplugging/replugging or restarting. At least one device remains visible; hiding the currently selected device selects the next item. Jumping to a hidden device from the overview band or Details pane unhides it.
 
-### 调整设备顺序
+### Reordering Devices
 
-上下拖动设备列表中的某一项可调整顺序：该项浮起并跟随指针，其余各项实时让位，松开后滑入新位置。
+Drag any item up or down in the device list to reorder it: the item lifts under the pointer while other items make room, then slides into place on release.
 
-右键菜单的**磁盘排序**提供以下三种方式：
+The context menu's **Disk order** submenu offers three options:
 
-- **按磁盘编号**：即 Windows 磁盘管理中的磁盘编号，为默认方式。
-- **按盘符**：有多个盘符的磁盘按首个盘符，没有盘符的磁盘排在后面。
-- **自定义（拖动调整）**：拖动打乱了所选的磁盘顺序时，自动改为此项；只调整其他设备的位置时，保持原选择。
+- **By disk number** (default): Matches Windows Disk Management disk numbers.
+- **By drive letter**: Sorts disks by their first drive letter, placing disks without drive letters last.
+- **Custom (dragged)**: Selected automatically when dragging changes the disk order; dragging only other devices keeps the previous disk order setting.
 
-**恢复默认顺序**恢复全部设备的初始顺序。顺序按设备的记录信息保存：暂时拔出的设备重新接入后回到原位置，新接入的设备排在原顺序中与其相邻的设备之后。
+**Restore default order** resets all devices to their original order. Order is saved per device identity: temporarily disconnected devices return to their previous spot when reconnected, and newly connected devices appear after their neighbor in the saved order.
 
 > [!NOTE]
-> 记录信息完全相同的设备（如同型号、同容量的两块磁盘）按采集顺序区分。其中一台拔出或磁盘编号改变后，隐藏状态与顺序可能转到另一台。
+> Devices with identical identifying attributes (such as two disks of the exact same model and capacity) are distinguished by enumeration order. If one is unplugged or disk numbers change, hidden state and order may swap between them.
 
-## 视图的布局
+## View Layout
 
-曲线随窗口大小伸缩，填满实时数字以外的空间；窗口较矮时压扁曲线，以显示实时数字。
+Charts scale with the window to fill space outside live metrics, compressing vertically in short windows so live metrics remain visible.
 
-可用宽度不足时，设备列表和分隔条会收起，曲线卡片占满页面宽度。工具栏保留 CPU 和内存图标以切换设备；其他设备通过选择菜单切换。菜单沿用已保存的设备顺序，并保留设备显示、隐藏和磁盘排序操作。
+When available width is narrow, the device list and divider collapse so the chart card spans the full page width. The toolbar keeps CPU and Memory icons for quick switching, while other devices are accessed from a selector menu that preserves saved device order, visibility toggles, and disk sorting.
 
-窗口较短时，其他设备菜单限制高度并显示滚动条。窗口较窄时，菜单也限制宽度并截断过长的设备名称。可用鼠标滚轮、滚动条或方向键浏览全部设备。
+In short windows, the device selector menu caps its height with a scrollbar; in narrow windows, it caps its width and truncates long device names. Browse all devices with the mouse wheel, scrollbar, or arrow keys.
 
-实时数字与规格在较宽的窗口中左右并排。窗口较窄时（含默认尺寸），规格排在实时数字下方并分为两列，实时数字按能占最少行数的列数排列。
+Live metrics and specifications sit side by side in wide windows. In narrower windows (including the default size), specifications move below live metrics in two columns, while live metrics arrange into the column count that uses the fewest rows.
 
 ## CPU
 
-CPU 视图显示利用率曲线，以及频率、温度与功耗。在 CPU 图表上单击右键，可切换**整体视图**与**多核视图**。两种视图都在利用率曲线下叠加内核时间，同一菜单可取消或重新勾选**显示内核时间**。所选视图、核心类型与内核时间在重启后保留。
+The CPU view shows the utilization curve along with clock speed, temperature, and power. Right-click the CPU chart to switch between **Overall utilization** and **Logical processors**. Both views overlay kernel time beneath the utilization curve; toggle **Show kernel times** from the same menu. Selected view, core filter, and kernel time setting persist across restarts.
 
-### 多核视图
+### Logical Processors View
 
-多核视图为每个逻辑处理器显示一张小图，优先排成没有空位的整齐行列；逻辑处理器的数量在当前窗口大小下排不满时，才留出空位。小图保持接近原生任务管理器的比例。
+The Logical processors view shows a mini-chart for each logical processor, preferring an even grid with no empty slots and leaving gaps only when the processor count cannot fill a clean grid at the current window size. Mini-charts keep proportions close to Windows Task Manager.
 
-空间不足时，小图上方的文字先省去频率，再整行隐藏，省去的内容在悬停提示中显示。窗口较小时小图优先，实时数字与规格移至下方，详见[硬件数据](hardware-data.md)。
+When space tightens, mini-chart headers drop clock speed first and then hide the header row completely, moving omitted details to hover tooltips. In small windows, mini-charts take priority while live metrics and specifications move below; see [Hardware data](hardware-data.md).
 
-混合架构处理器的性能核、能效核与低功耗能效核各用一种颜色，并标注 P、E、LP。多核视图下，右键菜单另可选择**全部核心**，或仅显示某一类核心，例如**仅性能核**。
+On hybrid processors, performance cores, efficiency cores, and low-power efficiency cores use distinct colors labeled P, E, and LP. In Logical processors view, the context menu also lets you choose **All cores** or filter to a single core class such as **P-cores only**.
 
-### 概览与详情
+### Overview and Details
 
-CPU 标题旁的**概览**与**详情**切换两页，所选页面在重启后保留：
+**Overview** and **Details** next to the CPU heading switch between two subpages (preserved across restarts):
 
-- **概览**：曲线、实时数据与规格。
-- **详情**：以卡片列出处理器信息（含指令集）、温度与功耗曲线、内部传感器、每核读数、主板传感器、封装限制与空闲状态，标题行显示摘要。
+- **Overview**: Charts, live metrics, and specifications.
+- **Details**: Cards for processor information (including instruction sets), temperature and power curves, internal sensors, per-core readings, motherboard sensors, package limits, and idle states, with summary text in each card header.
 
-## 内存
+## Memory
 
-内存视图的组成条区分“使用中”“已修改”“备用”和“空闲”。已修改的内容须先写入磁盘才能重新使用；备用内存包含未在使用的缓存数据与代码；空闲内存可直接分配。“已缓存”包含备用与已修改内存，“可用”包含备用与空闲内存。
+The Memory view's composition bar breaks physical memory into "In use", "Modified", "Standby", and "Free". Modified pages must be written to disk before reuse; Standby memory holds cached data and code not actively in use; Free memory is ready for immediate allocation. "Cached" equals Standby plus Modified, and "Available" equals Standby plus Free.
 
-各项说明仅在下方的色块图标上悬停时显示，说明文字不随采样数值变化，悬停期间图标位置保持稳定。没有组成明细时显示“—”。
+Explanations appear only when hovering over the color swatches below the bar, using fixed text independent of live numbers so swatch positions stay steady while hovering. When composition data is unavailable, "—" is shown.
 
-已压缩内存是使用中内存的一部分，即内存压缩进程（Memory Compression）占用的物理内存。组成条以斜纹把它显示在“使用中”的末端，图例另列“已压缩”；“使用中（已压缩）”的括号内为其数值，悬停可查看压缩内存估计存储的数据量与为系统节省的内存。
+Compressed memory is part of In use memory—specifically the physical memory held by the Memory Compression process. The bar shows it with diagonal stripes at the end of "In use", the legend adds "Compressed", and "In use (Compressed)" shows its value in parentheses; hover to see the estimated uncompressed data stored and memory saved.
 
-系统未报告压缩存储时，组成条与图例不显示已压缩部分，该项仅显示“使用中”。进程合计与整机占用的区别见[内存统计口径](metrics.md#内存统计口径)。
+When the system does not report compressed storage, the bar and legend omit it and the label reads "In use". For the difference between summed process memory and system-wide usage, see [Memory metrics](metrics.md#memory-metrics).
 
-## 磁盘详情
+## Disk Details
 
-磁盘标题旁的**概览**与**详情**切换两页，所选页面在重启后保留。详情页显示健康状况、设备信息与 SMART 属性。
+**Overview** and **Details** next to a disk's heading switch between two subpages (preserved across restarts). The Details page shows health status, device information, and SMART attributes.
 
-### 读取磁盘信息
+### Reading Disk Information
 
-详情页每次打开时读取一次磁盘信息。单击切换按钮旁的**重新读取**可再次读取，健康状况卡片右上方显示读取时间。温度显示实时读数，其余数值保持读取时的状态。
+The Details page reads disk information once each time it is opened. Click **Re-read** beside the switcher to refresh manually; the read timestamp appears in the top-right corner of the Health card. Temperature updates live, while other values remain as of the last read.
 
-读取会向磁盘的存储驱动发送只读查询。读取期间或读取返回后的 2 分钟内，Argus 未正常退出时（系统崩溃、断电、整机无响应后重启，或进程被强制结束），此后启动不再自动读取，详情页显示“已暂停自动读取”及原因。
+Reading sends read-only queries to the disk's storage driver. If Argus exits abnormally during a read or within 2 minutes after a read returns (system crash, power loss, forced reset after hang, or process kill), automatic reading is paused on subsequent launches and the Details page displays "Automatic reading paused" with the reason.
 
-单击其中的**仍要读取**或标题旁的**重新读取**，可照常读取，所选页面与磁盘保持不变。读取返回后 Argus 继续运行满 2 分钟，自动读取恢复；在此之前退出，下次启动仍显示该说明。
+Click **Read anyway** in that notice or **Re-read** beside the title to query normally without changing the selected page or disk. Once Argus stays running normally for 2 minutes after a read returns, automatic reading resumes; exiting earlier keeps the notice on the next launch.
 
-### 健康状况
+### Health Status
 
-健康状况卡片显示状态、剩余寿命、温度与可用备用空间，下方列出读取总量、写入总量、通电时间、通电次数、不安全关机与介质错误。
+The Health card displays overall status, remaining life, temperature, and available spare space, followed by total bytes read, total bytes written, power-on hours, power cycles, unsafe shutdowns, and media errors.
 
-部分磁盘另有以下读数：
+Additional readings appear for certain drives:
 
-- **已适配的 SATA SSD**：按型号显示对应的寿命、累计主机读写、通电统计、异常断电及不可校正错误；提供备用空间比例的型号还显示其比例和阈值。
-- **SATA/ATA HDD**：显示可读取的通电、启停、磁头加载、重映射／待映射／离线不可校正扇区及接口 CRC 计数；已适配的型号也列出读写总量。
+- **Supported SATA SSDs**: Model-specific life remaining, host reads/writes, power-on stats, unexpected power losses, and uncorrectable errors; models reporting spare percentage also display spare percentage and threshold.
+- **SATA/ATA HDDs**: Available power-on, start/stop, load cycle, reallocated / pending / offline uncorrectable sector counts, and interface CRC counts; supported models also list total reads and writes.
 
-NVMe 温度条以硬盘报告的严重温度为满刻度，刻线标出警告温度；备用空间条的刻线标出阈值。
+The NVMe temperature bar scales to the drive's reported critical temperature with a tick mark at the warning temperature; the spare space bar marks its threshold with a tick.
 
-### 设备信息
+### Device Information
 
-设备信息卡片列出型号、固件版本、序列号、容量、卷、接口、PCIe、SATA 或 PATA UDMA 传输模式、NVMe 或 ATA 标准版本、扇区大小与支持的功能。传输模式在当前链路与设备支持的最高链路不同时，同时列出两者；支持的功能包含设备报告的 SMART、TRIM、写入缓存及 NCQ。
+The Device information card lists model, firmware version, serial number, capacity, volumes, interface, PCIe / SATA / PATA UDMA transfer mode, NVMe or ATA standard version, sector size, and supported features. When current link speed differs from the drive's maximum supported link, both are shown; supported features include SMART, TRIM, write cache, and NCQ as reported by the drive.
 
-序列号默认隐藏，单击**显示**查看。序列号优先采用 NVMe／ATA 厂商 SN，缺失时回退至 SCSI 单元序列号及 Windows 通用存储描述符。转速按 ATA 设备报告的值显示。
+Serial numbers are hidden by default; click **Show** to reveal them. Argus prefers vendor NVMe/ATA serial numbers and falls back to SCSI unit serial numbers and generic Windows storage descriptors. Spindle RPM is shown as reported by ATA drives.
 
-### SMART 属性
+### SMART Attributes
 
-SMART 属性卡片按设备的类型显示：
+The SMART attributes card adapts to the drive type:
 
-- **NVMe**：健康日志按健康、使用情况和温度分组，读写量按每单位 512,000 字节换算；温度原始值的单位为开尔文，未报告的传感器不列出。
-- **ATA／SATA 和支持 SAT 的桥接设备**：属性编号、名称、当前值、最差值、阈值及原始值。原始值的 6 个字节合为一个数，已识别的 SSD 字段按型号命名。
-- **SCSI／SAS**：设备提供的健康状态、温度与读写错误统计。
+- **NVMe**: Groups health log fields into Health, Usage, and Temperature; read/write units convert at 512,000 bytes per unit, raw temperatures are in Kelvin, and unreported sensors are omitted.
+- **ATA/SATA and SAT-capable bridges**: Attribute ID, name, current value, worst value, threshold, and raw value. The 6 raw bytes combine into one integer, and recognized SSD models use model-specific attribute names.
+- **SCSI/SAS**: Drive-reported health status, temperature, and read/write error statistics.
 
-异常的数值以红色显示。卡片右上方的**十进制** / **十六进制**切换原始值的进制，默认为十进制；所选进制对所有磁盘生效，重启后保留。
+Abnormal values highlight in red. **Decimal** / **Hex** in the top-right corner switches raw value formatting (Decimal by default) across all disks and persists across restarts.
 
-属性的表格随窗口宽度调整。各列按其中最宽的文字定宽，名称与数值相邻，多出的宽度平均分给各数值列。
+Attribute tables adapt to window width: columns size to their widest text with names adjacent to values, distributing extra width evenly across numeric columns.
 
-NVMe 的健康、使用情况与温度三组在各栏高度相近时并排，否则上下排列，每组的行再分栏。ATA／SATA 属性在放得下时拆成至多 3 张并排的表，每张不少于 5 行。
+NVMe's Health, Usage, and Temperature groups sit side by side when their heights are similar, or stack vertically with multi-column rows inside each group. ATA/SATA attributes split into up to 3 side-by-side tables of at least 5 rows each when width allows.
 
-不再分栏后，每张表的宽度以文字所需宽度的 2 倍为限，其余宽度留在表格之间。窗口较窄时名称换行，仍放不下时数值移到名称下方。指针所在的行以底色标出。
+When tables no longer split further, each table caps at twice its text width with remaining space between tables. In narrow windows, names wrap, and if space is still insufficient, values move below names. The hovered row is highlighted.
 
-### 健康状态的判定
+### Health Status Criteria
 
-健康状态按下表判定：
+Health status is determined as follows:
 
-| 状态 | 条件 |
+| Status | Conditions |
 | --- | --- |
-| 异常 | 严重警告中的备用空间低于阈值、可靠性下降、介质转为只读、易失性存储备份设备故障或持久性内存区域转为只读，或可用备用空间低于阈值 |
-| 注意 | 严重警告中的温度超出阈值或尚未定义的警告位，存在介质与数据完整性错误，剩余寿命不高于 10%，或 HDD 存在重映射、待映射、离线不可校正扇区 |
-| 良好 | 以上情况均未出现 |
+| Critical | Critical warning flags for spare below threshold, degraded reliability, read-only media, volatile memory backup failure, or persistent memory region read-only; or available spare below threshold |
+| Caution | Critical warning flags for temperature threshold exceeded or undefined warning bits, media and data integrity errors present, remaining life ≤ 10%, or HDD reallocated / pending / offline uncorrectable sectors present |
+| Good | None of the above |
 
-NVMe 剩余寿命为 `100 − 已用寿命`，已用寿命是厂商对耐久度的估计，可超过 100%。严重警告与剩余寿命分别判定。缺失的阈值与读数显示“—”。
+NVMe remaining life is `100 − Percentage Used`; Percentage Used is the vendor's endurance estimate and may exceed 100%. Critical warnings and remaining life are evaluated independently. Missing thresholds and readings show "—".
 
-USB 桥接设备常不回传 SMART 状态。未取得设备故障预测时，按属性与阈值判定：有预故障属性达到阈值为“异常”，均未达到时按上表判定；阈值也未取得时，健康状态显示“未知”。读取保留设备的 SMART 启用状态。
+USB bridges often omit SMART status prediction. When device failure prediction is unavailable, Argus evaluates attributes against thresholds: any pre-fail attribute at or below threshold yields "Critical", otherwise the table above applies; if thresholds are also unavailable, status shows "Unknown". Reading preserves the drive's SMART enabled state.
 
-ATA／SATA、USB-SAT 和 SCSI／SAS 的扩展数据经已运行的特权服务读取，可在**设置 → 权限**中安装、启动或更新服务。厂商专用 USB／RAID 通道的覆盖情况见[路线图](../roadmap.md)。
+Extended data for ATA/SATA, USB-SAT, and SCSI/SAS is read through the running privileged service, which can be installed, started, or updated in **Settings → Permissions**. Coverage of vendor-specific USB/RAID tunnels is tracked in the [Roadmap](../roadmap.md).
 
-## 网络
+## Network
 
-Wi-Fi 适配器分别显示**接收链路速度**与**发送链路速度**，即当前与接入点协商的速率，随信号强弱变化。其他适配器两个方向的速度相同时只显示一项**链路速度**，不同时同样分开显示。
-
-网络适配器的 IPv4 地址、IPv6 地址与物理地址右侧带有复制按钮，单击可复制该地址。IPv4、IPv6 地址超过 3 个时，单击**展开全部**可查看其余地址。速率的单位见[网络速率的单位](metrics.md#网络速率的单位)。
+Each network adapter's IPv4 addresses, IPv6 addresses, and physical (MAC) address have a copy button on the right. When more than 3 IPv4 or IPv6 addresses exist, click **Show all** to view the rest. For rate units, see [Network rate units](metrics.md#network-rate-units).
 
 ## GPU
 
-GPU 视图的引擎利用率默认为**智能显示**：仅列出曲线时间范围内有占用的引擎，引擎空闲满一个时间范围后才收起。也可改为固定数量，并选择每张小图显示的引擎，所选引擎按显卡型号保存。
+GPU engine charts default to **Smart display**: only engines active within the chart time range are shown, and an engine collapses only after staying idle for a full time range. You can switch to a fixed chart count and pick which engine each mini-chart displays; selections are saved per GPU model.
 
-显卡按驱动的支持情况显示温度、频率、电压与功耗瓦数。GPU 读数的统计方法见[GPU 统计口径](metrics.md#gpu-统计口径)。
+Temperature, clocks, voltage, and power (watts) appear according to driver support. For GPU calculation details, see [GPU metrics](metrics.md#gpu-metrics).
 
-### 引擎小图的排列
+### Engine Chart Layouts
 
-引擎小图有三种排列，均始终铺满、不留空位：
+Three layouts are available for engine mini-charts, all filling available space with no gaps:
 
-- **网格**：引擎数不能排成整齐的行列时，由第一个引擎多占一格。
-- **焦点**：第一个引擎放大，其余排在旁边或围成 L 形。
-- **列表**：每个引擎一行。
+- **Grid**: When the engine count does not form an even grid, the first engine spans an extra cell.
+- **Focus**: Enlarges the first engine and places the rest beside it or in an L shape around it.
+- **List**: Places each engine on its own row.
 
-除放大的第一个引擎外，其余小图大小一致。拖动引擎图与显存图之间的分隔条，可调整两者的高度比例，双击恢复默认。
+All mini-charts except an enlarged first engine share the same size. Drag the divider between the engine charts and the GPU memory chart to adjust their height ratio, or double-click to reset.
 
-### 电源状态
+### Power State
 
-空闲时由 Windows 断电的显卡（如混合显卡笔记本的独立显卡）进入低功耗状态后，**电源状态**一行显示“已休眠”，悬停可查看说明。此时 Argus 不读取温度、风扇、频率、电压与功耗，以免将其唤醒；利用率与显存照常显示。显卡恢复工作后，该行消失，读数继续更新。
+When Windows powers down an idle GPU (such as the discrete GPU in a hybrid-graphics laptop), a **Power state** row displays "Asleep" with a tooltip explanation. While asleep, Argus skips querying temperature, fan speed, clocks, voltage, and power so it does not wake the GPU, while utilization and memory continue updating normally. Once the GPU wakes, the row disappears and telemetry resumes.
 
-## 曲线与量程
+## Curves and Scales
 
-磁盘与网络曲线按峰值选择预设的量程档位，最低分别为 100 KB/s 和 100 Kbps（字节单位下为 100 KB/s），各级档位见[速率量程](../design/charts.md#速率量程)。功耗等其他动态量程取整数或整十数。
+Disk and network curves select preset scale tiers based on peak values, starting at 100 KB/s and 100 Kbps respectively (100 KB/s when using byte units); see [Rate scales](../design/charts.md#rate-scales) for all tiers. Other dynamic scales such as power round to clean integers or tens.
 
-量程上限变化时，曲线平滑过渡，上限标签淡入，随**曲线动画**设置；关闭曲线动画时直接切换。
+When the upper scale limit changes, curves transition smoothly and the limit label fades in according to **Curve animations**, or switches immediately when curve animations are off.

@@ -1,167 +1,159 @@
-# 环境变量
+# Environment Variables
 
-本页列出开发、测量与测试时可手动设置的 `ARGUS_*` 环境变量，按用途分组。
+This page lists `ARGUS_*` environment variables that can be set manually during development, performance measurement, and testing, grouped by purpose.
 
-## 设置与读取
+## Setting and Reading
 
-未另作说明的变量只看是否设置：任意值都算开启，包括 `0`。多数变量在进程启动时读取一次，须在启动前设置。
+Unless noted otherwise, variables check only presence: any value enables them, including `0`. Most variables are read once at process startup and must be set beforehand.
 
-测量与界面检查脚本把自身的环境传给探针和测试实例，在运行脚本的终端里设置即可。
+Measurement and UI check scripts forward their own environment to the probe and test instance, so setting variables in the terminal running the script is sufficient.
 
-程序与脚本自行设置的变量不在本页列出，例如测试为自己的子进程设置的 `ARGUS_HANDLE_FIXTURE`，以及 `src-gpui/build.rs` 在编译时设置的 `ARGUS_VERSION`。
+Variables set internally by the application or scripts are omitted here—for example, `ARGUS_HANDLE_FIXTURE` set by tests for child processes and `ARGUS_VERSION` set at compile time by `src-gpui/build.rs`.
 
-## 渲染与帧诊断
+## Rendering and Frame Diagnostics
 
-本节的变量输出渲染器的诊断，或切换渲染路径。用法与各事件的字段见[帧跟踪与资源计数](performance/frame-trace.md)。
-
-> [!IMPORTANT]
-> 渲染开关仅用于定位与同一程序上的对照。正式的跨版本对照记录开关状态，并使用默认配置。
-
-| 变量 | 取值 | 作用 |
-| --- | --- | --- |
-| `ARGUS_GPUI_DIAGNOSTICS` | 设置即开启 | 向标准输出逐行输出渲染器的 JSON 诊断事件 |
-| `ARGUS_GPUI_CHART_DECISIONS` | 设置即开启 | 记录图表合成决策的变化，以及建立新背景时进程的本地和非本地显存用量 |
-| `ARGUS_GPUI_FRAME_TRACE` | 设置即开启 | 输出帧跟踪与界面工作的事件 |
-| `ARGUS_GPUI_VIEW_TRACE` | 设置即开启 | 仅测试实例：每次桌面渲染输出 `ui-render-cost` |
-| `ARGUS_GPUI_GPU_TIMING` | 设置即开启 | 启用 D3D11 GPU 时间戳抽样，输出 `gpu-timing` |
-| `ARGUS_GPUI_OPAQUE_WINDOW` | `1` 或 `true` | 与启动参数 `--opaque-window` 相同：窗口使用不透明的交换链，不经 DirectComposition，背景为实色 |
-| `ARGUS_GPUI_COMPOSED_PRESENT` | 设置即开启 | 每帧复制到 DirectComposition 位图后提交，不翻转交换链，见[窗口外观](../design/window.md) |
-| `ARGUS_GPUI_USE_DWM_FLUSH` | 设置即开启 | 显示同步改用 `DwmFlush`，不使用合成器时钟 |
-| `ARGUS_GPUI_DEFER_RESIZE_PAINT` | 设置即开启 | 窗口缩放时不预先绘制新尺寸，恢复为 `WM_SIZE` 之后才绘制 |
-| `ARGUS_GPUI_DISABLE_CHART_LAYERS` | 设置即开启 | 关闭图表合成图层，曲线经交换链逐帧绘制 |
-| `ARGUS_GPUI_DISABLE_CHART_BACKDROP_CACHE` | 设置即开启 | 填充曲线不交给合成图层，在窗口内逐帧合成 |
-| `ARGUS_GPUI_DISABLE_SCENE_CACHE` | 设置即开启 | 关闭静态画面缓存与局部绘制，每帧完整绘制；滚动复制随之关闭 |
-| `ARGUS_GPUI_DISABLE_PREFIX_REPAIR` | 设置即开启 | 缓存的静态前缀不做局部修补，变化后完整重绘 |
-| `ARGUS_GPUI_DISABLE_PREFIX_COMPOSITION` | 设置即开启 | 关闭曲线背景合成 |
-| `ARGUS_GPUI_DISABLE_LINEAR_AREA` | 设置即开启 | 预乘曲线纹理改用逐纹素面积采样 |
-| `ARGUS_GPUI_DISABLE_SCROLL_COPY` | 设置即开启 | 关闭列表滚动与页面切换时对上一帧像素的复制 |
-| `ARGUS_GPUI_TEST_DYNAMIC_CHARTS` | 设置即开启 | 仅带 `--test` 的实例：强制使用局部重绘表面的路径 |
-| `ARGUS_GPUI_TEST_MAX_CHART_BUDGET` | 设置即开启 | 带 `--test` 的实例使用 256 MiB 合成树预算，便于在小显存设备上复查大预算下的图层选择 |
-| `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK` | 设置即开启 | 仅开发构建且带 `--test` 的实例：模拟合成器时钟等待超时，验证 `DwmFlush` 回退 |
-| `ARGUS_TABLE_ROWS` | `component` | 表格的行改由组件库绘制，用于与 Argus 自行绘制的行逐像素对照，见[表格行的两种绘制](performance/scenarios.md#表格行的两种绘制) |
-
-诊断变量输出的事件：
-
-- `ARGUS_GPUI_DIAGNOSTICS`：`gpu-chart-policy`、`gpu-chart-layers`、`gpu-frame-clock`、`gpu-window-surface`。另有 `gpu-atlas-page`、`gpu-scroll-copy`、`gpu-composition-reject` 等。
-- `ARGUS_GPUI_FRAME_TRACE`：`gpu-frame-trace`、`frame-phases`、`frame-present`、`layout-work`。界面另输出 `ui-work-slice`、`chart-raster` 和 `chart-wait`。
-- `ARGUS_GPUI_VIEW_TRACE`：除 `ui-render-cost` 外，`inspectLayout` 时另输出最慢的绘制与视图（`ui-draw-phases`、`ui-view-phases`）。
-
-## 窗口探针
-
-本节的变量作用于窗口探针及其启动的测试实例，读取方各不相同：探针的 `run` 子命令、截图子命令，或注入测试实例的时钟钩子。
-
-| 变量 | 取值 | 读取方 | 作用 |
-| --- | --- | --- | --- |
-| `ARGUS_PROBE_PERFORMANCE_CORES` | 设置即开启 | 探针的 `run` | 把测试进程的亲和性限制在最高效率等级的核心，见[测量条件](performance.md#测量条件) |
-| `ARGUS_PROBE_HIGH_PRIORITY` | 设置即开启 | 探针的 `run` | 测试进程以高优先级类运行；`pressure-native.mjs` 自动设置 |
-| `ARGUS_PROBE_OBSERVE_PIDS` | 逗号分隔的进程 ID | 探针的 `run` | 额外采样这些进程的资源，记入 `observedProcesses` |
-| `ARGUS_PROBE_STACK_FILE` | 输出文件路径 | 探针的 `run` | 对测试实例的界面线程与 `VSyncProvider` 线程做调用栈采样，写入该文件 |
-| `ARGUS_PROBE_CLOCK_DLL` | `clock-hook.dll` 的路径 | 探针的 `run` | 探针收到 `clock` 命令时把它注入测试实例，以加快其时钟 |
-| `ARGUS_TEST_CLOCK_RATE` | 1–3600 的整数 | 注入测试实例的 `clock-hook.dll` | 时钟加快的倍数 |
-| `ARGUS_TEST_CLOCK_LOG` | 尚不存在的文件路径 | 注入测试实例的 `clock-hook.dll` | 时钟记录的输出文件，每秒一行 JSON |
-| `ARGUS_PROBE_CAPTURE` | `print` | 探针的 `capture`、`capture-flyout`、`capture-window` | 截图改用 `PrintWindow`，不经 Windows.Graphics.Capture |
-
-各变量的补充说明：
-
-- `ARGUS_PROBE_PERFORMANCE_CORES`：探针设置亲和性后回读，`started` 事件记录掩码。仅限单处理器组。
-- `ARGUS_PROBE_OBSERVE_PIDS`：这些进程不加入作业。探针的 `observe` 命令可在运行中替换这组进程。
-- `ARGUS_PROBE_STACK_FILE`：找到窗口 2 秒后开始采样，约每 10 ms 一次，最长 40 秒，仅 x86_64。符号在该文件所在目录查找。
-- `ARGUS_PROBE_CLOCK_DLL`：仅限带 `--test` 与独立测试标识的实例；`leak-native.mjs` 自动设置。设置后，`perf-native.mjs` 在预热结束时发送 `clock`。
-- `ARGUS_TEST_CLOCK_RATE`、`ARGUS_TEST_CLOCK_LOG`：缺少任一项、倍数超出范围或记录文件无法新建时，时钟钩子不安装，探针报错退出。
-- `ARGUS_PROBE_CAPTURE`：截图使用 `PrintWindow` 的 `PW_RENDERFULLCONTENT`，用于核对两种方法的结果。`capture-preview` 不受该变量影响。
-
-发布构建已去除符号，调用栈采样用 [quick 构建](build.md#quick-构建)，它保留行号信息与符号文件。`perf-native.mjs` 会把程序旁的 `argus.pdb` 复制到输出目录。
-
-未设置 `ARGUS_PROBE_CAPTURE` 时，探针只在窗口捕获拒绝该窗口时改用 `PrintWindow`，例如在托管的 CI 运行器上。两种方法截出的图尺寸相同，四周 1 像素的窗口边框与圆角不同，因此比较只在同一方法之间进行。
-
-## 测试实例
-
-| 变量 | 取值 | 作用 |
-| --- | --- | --- |
-| `ARGUS_TEST_HISTORY` | `1` | 允许测试实例记录历史 |
-| `ARGUS_TEST_TRAY_DELAY_MS` | 1–10000 的整数 | 故障注入：每次托盘调用改为等待该毫秒数后报告成功 |
-| `ARGUS_TEST_BACKDROP_BUILD` | Windows 构建号 | 仅开发构建的独立测试实例：以该构建号判定系统背景材质的支持情况 |
-| `ARGUS_TEST_DATA_ROOT` | 文件夹路径 | 独立测试标识的配置与本地数据改放在该文件夹下 |
-
-各变量的补充说明：
-
-- `ARGUS_TEST_HISTORY`：带 `--test` 或 `--fixture` 的实例默认不写历史；`perf-native.mjs --history` 自动设置该变量。
-- `ARGUS_TEST_TRAY_DELAY_MS`：仅限带 `--test` 与独立测试标识的实例；`resilience-native.mjs --tray-delay` 自动设置。
-- `ARGUS_TEST_BACKDROP_BUILD`：`backdrop-fallback.json` 自带此设置。
-
-`ARGUS_TEST_DATA_ROOT` 用于无法写入用户目录的沙箱，例如设为 `target\test-profiles`。独立测试标识（`dev.argus.taskmanager.test.<标签>`）的配置与本地数据改放在 `<路径>\APPDATA\<标识>` 与 `<路径>\LOCALAPPDATA\<标识>`。
-
-这些数据不写入真实的 `%APPDATA%`、`%LOCALAPPDATA%`，其他标识不受影响。在启动测试脚本前设置 `ARGUS_TEST_DATA_ROOT`，脚本据此写入设置、清理目录并传给实例。
+Variables in this section emit renderer diagnostics or switch rendering paths. For usage and event fields, see [Frame Trace and Resource Counters](performance/frame-trace.md).
 
 > [!IMPORTANT]
-> 与旧构建对照时，不要设置 `ARGUS_TEST_DATA_ROOT`：引入这个变量之前的构建不认它。
+> Rendering toggles are intended only for isolation and same-binary comparisons. Formal cross-version comparisons must record toggle states and use defaults.
 
-模拟快照下，表格导出结果由 `inspectLayout.tableCsv` 提供，见[布局检查的字段](gpui/test-controls.md#布局检查的字段)。
-
-## 语言
-
-`ARGUS_LOCALE` 的取值为语言标签，如 `en-US`。它设定开发脚本提示所用的语言，以及尚未设定语言的进程（`cargo test`、句柄扫描子进程）的初始语言。
-
-应用界面的语言取自设置，未设置时取 Windows 显示语言，见[多语言](i18n.md)。
-
-## 构建与发布
-
-| 变量 | 取值 | 作用 |
+| Variable | Value | Purpose |
 | --- | --- | --- |
-| `ARGUS_BUILD_METADATA` | 以点分隔的标识，可为空 | 替换版本号的构建元数据，见[提交与发布](release.md) |
-| `ARGUS_CACHE_AUTO` | `0` | 关闭本地[旧构建缓存自动回收](build.md#回收旧缓存)，仍可手动预览和执行 |
-| `ARGUS_CACHE_DEBUG_GIB`、`ARGUS_CACHE_CHECK_GIB` | 1 到 8192 的整数 | 分别设置开发和检查目录的缓存预算，单位为 GiB |
-| `ARGUS_CACHE_QUICK_GIB`、`ARGUS_CACHE_RELEASE_GIB` | 1 到 8192 的整数 | 分别设置快速和发行构建目录的缓存预算，单位为 GiB |
-| `ARGUS_BUILD_ASSETS` | 含 `argus-taskmgr-launcher.exe` 与 `argus-taskmgr-recover.exe` 的目录 | 构建脚本从该目录把任务管理器辅助程序嵌入 `argus.exe` |
-| `ARGUS_NSIS` | `makensis.exe` 的路径 | 优先使用该 NSIS 编译器 |
-| `ARGUS_SIGNING_PRIVATE_KEY`、`ARGUS_SIGNING_PRIVATE_KEY_PASSWORD` | 更新签名私钥及其密码 | 仅发布工作流设置，见[提交与发布](release.md) |
-| `ARGUS_LAB_CONFIG` | `config.json` 的路径 | 虚拟机实验环境的配置位置，见[管理实验虚拟机](performance/vm.md#管理实验虚拟机) |
-| `ARGUS_DISPOSABLE_MACHINE` | `1` | 允许会改动所在机器的测试脚本在本机运行，仅用于实验虚拟机 |
-| `ARGUS_DOCS_DEV_REF` | Git 引用 | 官网的开发版文档取自该引用，由官网工作流设置 |
-| `ARGUS_NEXT_DIR` | 相对 `website/` 的目录 | 官网 Next.js 的输出目录，默认 `.next` |
+| `ARGUS_GPUI_DIAGNOSTICS` | Any value | Emit line-delimited JSON renderer diagnostic events to stdout |
+| `ARGUS_GPUI_CHART_DECISIONS` | Any value | Log chart composition decision changes plus local and non-local VRAM usage when creating new backdrops |
+| `ARGUS_GPUI_FRAME_TRACE` | Any value | Emit frame-trace and UI-work events |
+| `ARGUS_GPUI_VIEW_TRACE` | Any value | Test instances only: emit `ui-render-cost` on every desktop render |
+| `ARGUS_GPUI_GPU_TIMING` | Any value | Enable D3D11 GPU timestamp sampling and emit `gpu-timing` |
+| `ARGUS_GPUI_OPAQUE_WINDOW` | `1` or `true` | Same as `--opaque-window`: opaque swap chain without DirectComposition and solid background |
+| `ARGUS_GPUI_COMPOSED_PRESENT` | Any value | Copy each frame to a DirectComposition bitmap before commit instead of flipping the swap chain; see [Window Appearance](../design/window.md) |
+| `ARGUS_GPUI_USE_DWM_FLUSH` | Any value | Sync display via `DwmFlush` instead of the compositor clock |
+| `ARGUS_GPUI_DEFER_RESIZE_PAINT` | Any value | Skip pre-painting new sizes during resize, painting only after `WM_SIZE` |
+| `ARGUS_GPUI_DISABLE_CHART_LAYERS` | Any value | Disable chart composition layers and draw curves through the swap chain every frame |
+| `ARGUS_GPUI_DISABLE_CHART_BACKDROP_CACHE` | Any value | Do not hand filled curves to composition layers; composite them inside the window each frame |
+| `ARGUS_GPUI_DISABLE_SCENE_CACHE` | Any value | Disable static scene cache and partial redraw, redrawing every frame in full (also disables scroll copy) |
+| `ARGUS_GPUI_DISABLE_PREFIX_REPAIR` | Any value | Disable partial repair of cached static prefixes, triggering full redraws on change |
+| `ARGUS_GPUI_DISABLE_PREFIX_COMPOSITION` | Any value | Disable chart backdrop composition |
+| `ARGUS_GPUI_DISABLE_LINEAR_AREA` | Any value | Switch premultiplied curve textures to per-texel area sampling |
+| `ARGUS_GPUI_DISABLE_SCROLL_COPY` | Any value | Disable copying previous-frame pixels during list scrolling and page switches |
+| `ARGUS_GPUI_TEST_DYNAMIC_CHARTS` | Any value | `--test` instances only: force the partial-redraw surface path |
+| `ARGUS_GPUI_TEST_MAX_CHART_BUDGET` | Any value | `--test` instances: use a 256 MiB composition-tree budget to inspect large-budget layer selection on low-VRAM GPUs |
+| `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK` | Any value | Debug `--test` instances only: simulate compositor-clock wait timeout to verify `DwmFlush` fallback |
+| `ARGUS_TABLE_ROWS` | `component` | Draw table rows via the component library for pixel comparison against Argus's custom rows; see [Two table-row rendering paths](performance/scenarios.md#two-table-row-rendering-paths) |
 
-未设置 `ARGUS_BUILD_ASSETS` 时，发布构建与快速构建取各自的 Cargo 输出目录，须先以同一配置构建 `argus-service` 的程序；开发构建不嵌入辅助程序。
+Events emitted by diagnostic variables:
 
-> [!CAUTION]
-> 不要在开发机上设置 `ARGUS_DISPOSABLE_MACHINE=1`：设置后，升级、特权服务与实机测试的脚本会改动这台机器。
+- `ARGUS_GPUI_DIAGNOSTICS`: `gpu-chart-policy`, `gpu-chart-layers`, `gpu-frame-clock`, `gpu-window-surface`, plus `gpu-atlas-page`, `gpu-scroll-copy`, `gpu-composition-reject`, and others.
+- `ARGUS_GPUI_FRAME_TRACE`: `gpu-frame-trace`, `frame-phases`, `frame-present`, `layout-work`; the UI also emits `ui-work-slice`, `chart-raster`, and `chart-wait`.
+- `ARGUS_GPUI_VIEW_TRACE`: in addition to `ui-render-cost`, emits slowest draw and view phases (`ui-draw-phases`, `ui-view-phases`) during `inspectLayout`.
 
-`upgrade-smoke.mjs`、`privileged-smoke.mjs` 与 `live-tests.mjs` 只在 GitHub Actions 中，或 `ARGUS_DISPOSABLE_MACHINE` 为 `1` 时运行，否则直接退出，见[在实验虚拟机中运行](release.md#在实验虚拟机中运行)。
+## Window Probe
 
-需要同时运行第二个官网开发服务器时，把 `ARGUS_NEXT_DIR` 设为另一个目录（如 `.next-<名称>`），并用 `start-website.bat dev --port <端口>` 换用其他端口。用完后删除该目录，并撤销 Next.js 在 `website/tsconfig.json` 的 `include` 中加入的对应项。`website/scripts/build.mjs` 构建时忽略该变量，始终使用 `.next`。
+Variables in this section apply to the window probe and its spawned test instance, read by the probe's `run` subcommand, capture subcommands, or the clock hook injected into the test instance.
 
-## 仅供个别测试使用
-
-以下变量只被标有 `#[ignore]` 或需要特定环境的测试读取，日常的 `cargo test` 不需要它们。
-
-> [!CAUTION]
-> 读取 `ARGUS_VM_TEST` 的测试只在一次性虚拟机中运行：`vm_registration_security` 与 `vm_ambiguous_account_principal` 会注册临时计划任务，`vm_dump_reach` 为指定的进程创建转储。
-
-| 变量 | 取值 | 包 | 测试 |
+| Variable | Value | Reader | Purpose |
 | --- | --- | --- | --- |
-| `ARGUS_SERVICE_SOAK_SECONDS` | 5–300 的整数 | `argus-service` | `slow_native_reads_leave_the_pipe_responsive_and_keep_recent_snapshots` |
-| `ARGUS_TASKBAR_SAMPLES` | PNG 输出路径 | `argus` | `cargo test -p argus --lib taskbar_samples -- --ignored` |
-| `ARGUS_TASKS_HOST` | 已构建的 `argus.exe` | `argus-app` | `live_shell_helper` |
-| `ARGUS_TEST_LAUNCHER` | 已构建的发布版启动器 | `argus-service` | `release_launcher_runs_normally_and_after_debug_detachment` |
-| `ARGUS_PAWNIO_SAMPLES` | 解压后的官方安装包样本目录 | `argus-service` | `official_driver_samples` |
-| `ARGUS_VM_TEST` | `1` | `argus-service`、`argus-core`、`argus-app` | 计划任务、进程转储及跨账户环境测试 |
-| `ARGUS_VM_ACCOUNT` | 实验账户名 | `argus-service`、`argus-app` | 两项计划任务测试及跨账户环境测试 |
-| `ARGUS_VM_COM_MODE` | `fixed`、`identify` 或 `anonymous` | `argus-service` | `vm_registration_security` |
-| `ARGUS_DUMP_EXPECT` | 逗号分隔的 `pid=结果` | `argus-core` | `vm_dump_reach` |
-| `ARGUS_DIAGNOSTIC_TEST_IDENTITY` | 两次运行共用的文件路径 | `argus-service` | 诊断模块的虚拟机测试 |
+| `ARGUS_PROBE_PERFORMANCE_CORES` | Any value | Probe `run` | Restrict test process affinity to highest efficiency-class cores; see [Measurement Conditions](performance.md#measurement-conditions) |
+| `ARGUS_PROBE_HIGH_PRIORITY` | Any value | Probe `run` | Run test process in high priority class; set automatically by `pressure-native.mjs` |
+| `ARGUS_PROBE_OBSERVE_PIDS` | Comma-separated PIDs | Probe `run` | Sample resources for additional processes and record under `observedProcesses` |
+| `ARGUS_PROBE_STACK_FILE` | Output file path | Probe `run` | Sample call stacks of the UI thread and `VSyncProvider` thread into this file |
+| `ARGUS_PROBE_CLOCK_DLL` | Path to `clock-hook.dll` | Probe `run` | Inject into the test instance upon receiving the `clock` command to accelerate its clock |
+| `ARGUS_TEST_CLOCK_RATE` | Integer 1–3600 | Injected `clock-hook.dll` | Clock acceleration multiplier |
+| `ARGUS_TEST_CLOCK_LOG` | Non-existent file path | Injected `clock-hook.dll` | Clock log output file, one JSON line per second |
+| `ARGUS_PROBE_CAPTURE` | `print` | Probe `capture`, `capture-flyout`, `capture-window` | Capture via `PrintWindow` instead of Windows.Graphics.Capture |
+
+Additional notes:
+
+- `ARGUS_PROBE_PERFORMANCE_CORES`: The probe reads back affinity after setting it and records the mask in the `started` event. Single processor group only.
+- `ARGUS_PROBE_OBSERVE_PIDS`: Observed processes are not added to the Job. The probe's `observe` command can replace this set while running.
+- `ARGUS_PROBE_STACK_FILE`: Starts sampling 2 seconds after locating the window, roughly every 10 ms for up to 40 seconds, x86_64 only. Symbols are resolved from the output file's directory.
+- `ARGUS_PROBE_CLOCK_DLL`: Restricted to `--test` instances with isolated test identifiers; set automatically by `leak-native.mjs`. When set, `perf-native.mjs` sends `clock` at the end of warm-up.
+- `ARGUS_TEST_CLOCK_RATE`, `ARGUS_TEST_CLOCK_LOG`: If either is missing, the multiplier is out of range, or the log file cannot be created, the clock hook is not installed and the probe exits with an error.
+- `ARGUS_PROBE_CAPTURE`: Uses `PrintWindow` with `PW_RENDERFULLCONTENT` to compare results between capture methods. `capture-preview` ignores this variable.
+
+Because release builds strip symbols, use [Quick Builds](build.md#quick-builds) for call-stack sampling; `quick` retains line tables and symbol files, and `perf-native.mjs` copies the adjacent `argus.pdb` into the output directory.
+
+When `ARGUS_PROBE_CAPTURE` is unset, the probe falls back to `PrintWindow` only if Windows.Graphics.Capture rejects the window (for example, on hosted CI runners). Both methods produce identical dimensions, but 1-pixel borders and rounded corners differ, so compare only within the same capture method.
+
+## Test Instances
+
+| Variable | Value | Purpose |
+| --- | --- | --- |
+| `ARGUS_TEST_HISTORY` | `1` | Allow test instances to record history |
+| `ARGUS_TEST_TRAY_DELAY_MS` | Integer 1–10000 | Fault injection: sleep this many milliseconds on every tray call before reporting success |
+| `ARGUS_TEST_BACKDROP_BUILD` | Windows build number | Debug isolated test instances only: determine system backdrop support using this build number |
+| `ARGUS_TEST_DATA_ROOT` | Folder path | Redirect config and local data for isolated test identifiers under this folder |
+
+Additional notes:
+
+- `ARGUS_TEST_HISTORY`: Instances launched with `--test` or `--fixture` disable history writing by default; `perf-native.mjs --history` sets this automatically.
+- `ARGUS_TEST_TRAY_DELAY_MS`: Restricted to `--test` instances with isolated test identifiers; set automatically by `resilience-native.mjs --tray-delay`.
+- `ARGUS_TEST_BACKDROP_BUILD`: Included in `backdrop-fallback.json`.
+
+`ARGUS_TEST_DATA_ROOT` supports sandboxes that cannot write to the user profile (for example, `target\test-profiles`). Config and local data for isolated test identifiers (`dev.argus.taskmanager.test.<tag>`) are placed under `<root>\APPDATA\<id>` and `<root>\LOCALAPPDATA\<id>`.
+
+This keeps real `%APPDATA%` and `%LOCALAPPDATA%` untouched and does not affect other identifiers. Set `ARGUS_TEST_DATA_ROOT` before launching test scripts so they write settings, clean directories, and forward the variable consistently.
+
+> [!IMPORTANT]
+> Do not set `ARGUS_TEST_DATA_ROOT` when comparing against older builds that predate this variable.
+
+Under mock fixtures, table export results are exposed in `inspectLayout.tableCsv`; see [Layout inspection fields](gpui/test-controls.md#layout-inspection-fields).
+
+## Language
+
+`ARGUS_LOCALE` takes a locale tag such as `en-US`. It controls dev-script prompt language and the initial locale of processes without a configured language (`cargo test`, handle-scan child processes).
+
+The application UI language comes from settings, falling back to the Windows display language.
+
+## Build
+
+| Variable | Value | Purpose |
+| --- | --- | --- |
+| `ARGUS_BUILD_METADATA` | Dot-separated identifiers, may be empty | Override SemVer build metadata |
+| `ARGUS_BUILD_ASSETS` | Directory containing `argus-taskmgr-launcher.exe` and `argus-taskmgr-recover.exe` | Directory from which the build script embeds Task Manager helpers into `argus.exe` |
+| `ARGUS_NSIS` | Path to `makensis.exe` | Preferred NSIS compiler |
+| `ARGUS_LAB_CONFIG` | Path to `config.json` | Lab VM configuration path; see [Managing the Lab VM](performance/vm.md#managing-the-lab-vm) |
+| `ARGUS_DISPOSABLE_MACHINE` | `1` | Allow machine-mutating test scripts to run locally; lab VMs only |
+
+When `ARGUS_BUILD_ASSETS` is unset, release and `quick` builds read from their respective Cargo target directories, requiring `argus-service` binaries to be built under the same profile first; debug builds do not embed helpers.
+
+> [!CAUTION]
+> Never set `ARGUS_DISPOSABLE_MACHINE=1` on a development machine: upgrade, privileged-service, and live-test scripts will modify the machine.
+
+`upgrade-smoke.mjs`, `privileged-smoke.mjs`, and `live-tests.mjs` run only in CI or when `ARGUS_DISPOSABLE_MACHINE=1`, exiting immediately otherwise.
+
+## Specific Tests Only
+
+The following variables are read only by `#[ignore]` tests or environment-specific tests and are not needed for regular `cargo test`.
+
+> [!CAUTION]
+> Tests reading `ARGUS_VM_TEST` must run only in a disposable VM: `vm_registration_security` and `vm_ambiguous_account_principal` register temporary scheduled tasks, and `vm_dump_reach` creates dumps of specified processes.
+
+| Variable | Value | Crate | Test |
+| --- | --- | --- | --- |
+| `ARGUS_SERVICE_SOAK_SECONDS` | Integer 5–300 | `argus-service` | `slow_native_reads_leave_the_pipe_responsive_and_keep_recent_snapshots` |
+| `ARGUS_TASKBAR_SAMPLES` | PNG output path | `argus` | `cargo test -p argus --lib taskbar_samples -- --ignored` |
+| `ARGUS_TASKS_HOST` | Built `argus.exe` | `argus-app` | `live_shell_helper` |
+| `ARGUS_TEST_LAUNCHER` | Built release launcher | `argus-service` | `release_launcher_runs_normally_and_after_debug_detachment` |
+| `ARGUS_PAWNIO_SAMPLES` | Extracted official installer sample dir | `argus-service` | `official_driver_samples` |
+| `ARGUS_VM_TEST` | `1` | `argus-service`, `argus-core`, `argus-app` | Scheduled task, process dump, and cross-account environment tests |
+| `ARGUS_VM_ACCOUNT` | Lab account name | `argus-service`, `argus-app` | Both scheduled-task tests and cross-account environment test |
+| `ARGUS_VM_COM_MODE` | `fixed`, `identify`, or `anonymous` | `argus-service` | `vm_registration_security` |
+| `ARGUS_DUMP_EXPECT` | Comma-separated `pid=result` | `argus-core` | `vm_dump_reach` |
+| `ARGUS_DIAGNOSTIC_TEST_IDENTITY` | Shared file path across two runs | `argus-service` | Diagnostics module VM test |
 | `ARGUS_HISTORY_TEST_REAL_FILES` | `1` | `argus-core` | `damaged_files_through_queries_and_reopen` |
-| `ARGUS_HISTORY_TEST_SECOND_VOLUME` | 另一卷上的目录 | `argus-core` | 历史目录移动测试 |
-| `ARGUS_TEST_PROGRAM_WATCH_OUTPUT` | 输出文件路径 | `argus-core` | 程序观察测试 |
+| `ARGUS_HISTORY_TEST_SECOND_VOLUME` | Directory on another volume | `argus-core` | Cross-volume history move test |
+| `ARGUS_TEST_PROGRAM_WATCH_OUTPUT` | Output file path | `argus-core` | Program watch test |
 
-各变量在测试中的作用：
+Purpose of each test variable:
 
-- `ARGUS_SERVICE_SOAK_SECONDS`：慢读取阶段持续的秒数。
-- `ARGUS_TASKBAR_SAMPLES`：测试输出任务栏监控各样式的样张，另存一张放大 4 倍的图。
-- `ARGUS_TASKS_HOST`：测试经桌面外壳启动其辅助进程。
-- `ARGUS_VM_ACCOUNT`：`vm_ambiguous_account_principal` 要求该账户名与计算机名相同。
-- `vm_reads_the_other_accounts_loaded_environment` 在普通权限下运行。保持目标实验账户的配置已加载，用户环境变量 `ARGUS_VM_PROFILE` 设为 `loaded`，通过标准输入传入一次性口令。
-- `ARGUS_VM_COM_MODE`：默认为 `fixed`；`identify` 与 `anonymous` 先以对应的模拟级别调用 `CoInitializeSecurity`。
-- `ARGUS_DUMP_EXPECT`：结果为 `snapshot`、`direct` 或操作错误的类别（如 `accessDenied`）。测试自己的子进程总按 `snapshot` 核对。
-- `ARGUS_DIAGNOSTIC_TEST_IDENTITY`：提升的测试写入该文件，标准账户的测试读回。
-- `ARGUS_HISTORY_TEST_REAL_FILES`：全部损坏用例都在真实文件上运行。
-- `ARGUS_HISTORY_TEST_SECOND_VOLUME`：测试把目标放在该目录下，覆盖跨卷移动。
-- `ARGUS_TEST_PROGRAM_WATCH_OUTPUT`：测试把观察视图写为 JSON。
+- `ARGUS_SERVICE_SOAK_SECONDS`: Duration of the slow-read phase in seconds.
+- `ARGUS_TASKBAR_SAMPLES`: Renders sample sheets for all taskbar monitor styles plus a 4x zoomed image.
+- `ARGUS_TASKS_HOST`: Tests launching its helper process through the desktop shell.
+- `ARGUS_VM_ACCOUNT`: `vm_ambiguous_account_principal` requires this account name to match the computer name.
+- `vm_reads_the_other_accounts_loaded_environment`: Runs under standard privileges with the target lab account's profile loaded, user environment variable `ARGUS_VM_PROFILE=loaded`, and a one-time password passed on stdin.
+- `ARGUS_VM_COM_MODE`: Defaults to `fixed`; `identify` and `anonymous` call `CoInitializeSecurity` with the corresponding impersonation level first.
+- `ARGUS_DUMP_EXPECT`: Expected outcome is `snapshot`, `direct`, or an action-error kind (such as `accessDenied`). The test's own child process is always checked against `snapshot`.
+- `ARGUS_DIAGNOSTIC_TEST_IDENTITY`: Written by the elevated test and read back by the standard-account test.
+- `ARGUS_HISTORY_TEST_REAL_FILES`: Runs all corruption cases against real files.
+- `ARGUS_HISTORY_TEST_SECOND_VOLUME`: Places the move destination in this directory to cover cross-volume moves.
+- `ARGUS_TEST_PROGRAM_WATCH_OUTPUT`: Writes the observation view as JSON.

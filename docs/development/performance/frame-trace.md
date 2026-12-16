@@ -1,176 +1,167 @@
-# 帧跟踪与资源计数
+# Frame Trace and Resource Counters
 
-本页说明测量结果的格式、帧跟踪与各诊断事件的字段，以及在同一程序上对照用的开关，用于定位帧率损失与渲染开销。
+This page documents the measurement result format, frame trace and diagnostic event fields, and diagnostic switches used on the same binary to isolate frame-rate drops and rendering overhead.
 
-## 结果格式
+## Result format
 
-当前结果的格式为 `measurementVersion: 3`。阶段边界使用帧自身的 QPC 时间，布局检查放在计时前的稳定等待期间。探针根据实际客户区尺寸校准窗口，脚本同时核对渲染器视口。比较不同轮次时，使用相同的格式、实际尺寸和显示节拍。
+The current result format is `measurementVersion: 3`. Phase boundaries use each frame's own QPC timestamp, and layout inspections run during the pre-timing stabilization wait. The probe calibrates the window against actual client-area dimensions, and scripts also verify the renderer viewport. When comparing runs, keep the format, actual dimensions, and display cadence identical.
 
-`uiThreadCpuMsPerSecond` 记录所属窗口线程的累计 CPU 时间，用于定位优化前后的界面线程开销；整应用的 CPU 仍使用所属 Job 的汇总值。`missedRefreshes` 根据实际捕获间隔估算缺失的刷新周期，同时保留最长间隔与帧率。
+`uiThreadCpuMsPerSecond` records cumulative CPU time of the window thread to pinpoint UI-thread overhead before and after optimizations; whole-app CPU continues to use the aggregated Job value. `missedRefreshes` estimates missed refresh intervals from actual capture intervals while preserving maximum interval and frame rate.
 
-探针按完整行转发应用诊断，避免与帧样本交错。出现无法解析的结构化记录时，测量脚本保留原始输出并判定失败，不将缺失的样本当作长帧。
+The probe forwards application diagnostics as complete lines so they never interleave with frame samples. If an unparseable structured record appears, the measurement script preserves the raw output and fails the run rather than treating a missing sample as a long frame.
 
-## 帧跟踪记录
+## Frame trace records
 
-定位帧率损失时，设置 `ARGUS_GPUI_FRAME_TRACE=1`，记录显示同步、绘制、提交、纹理上传和文字排版的时间点，以及完整绘制各阶段的耗时。该记录不包含界面内容。
+When investigating frame-rate drops, set `ARGUS_GPUI_FRAME_TRACE=1` to record timestamps for display sync, paint, present, texture upload, and text layout, along with per-phase durations of full paints. These records contain no UI content.
 
-`ARGUS_GPUI_VIEW_TRACE=1` 另外启用详细的视图分析，用于定位调用路径；正式 A/B 时关闭分析器，以消除其额外开销。显示队列可能舍弃已提交的帧，实际呈现仍以窗口捕获为准。
+`ARGUS_GPUI_VIEW_TRACE=1` additionally enables detailed view profiling to trace call paths; disable the profiler during formal A/B runs to avoid its overhead. The display queue may drop submitted frames, so actual presentation remains authoritative from window capture.
 
-帧跟踪输出以下记录：
+Frame tracing emits the following records:
 
-| 记录 | 内容 |
+| Record | Contents |
 | --- | --- |
-| `gpu-frame-trace` | 显示同步、绘制、提交等阶段的时间点，见[帧跟踪的阶段](#帧跟踪的阶段) |
-| `frame-phases` | 完整绘制的各阶段微秒数、绘制结束的时刻与各视图的耗时 |
-| `frame-present` | 每次提交的时刻与耗时 |
-| `ui-work-slice` | 界面线程上绘制之外超过 0.3 ms 的工作，如命令结果、采样处理、测试控制、行重建 |
-| `chart-raster` | 每次曲线纹理的物理尺寸、绘制线程数与耗时 |
-| `chart-wait` | 首次显示的图表在绘制阶段等待纹理的时间，及纹理是否在这一帧之前完成 |
-| `layout-work` | 该帧的布局节点数、根布局次数、测量回调次数，以及布局计算（含测量）、测量、边界查询和清理的耗时 |
+| `gpu-frame-trace` | Timestamps for display sync, paint, present, and other stages; see [Frame trace stages](#frame-trace-stages) |
+| `frame-phases` | Microsecond durations of each full-paint stage, paint completion timestamp, and per-view timings |
+| `frame-present` | Timestamp and duration of each present call |
+| `ui-work-slice` | Non-paint work on the UI thread exceeding 0.3 ms, such as command results, sample handling, test controls, and row rebuilds |
+| `chart-raster` | Physical dimensions, worker thread count, and duration of each chart texture rasterization |
+| `chart-wait` | Time spent waiting for a texture during paint on a newly shown chart, and whether the texture completed before that frame |
+| `layout-work` | Layout node count, root layout count, measure callback count, and durations for layout calculation (including measurement), measurement, bounds queries, and cleanup |
 
-`frame-phases` 的字段如下：
+Fields in `frame-phases`:
 
-- `atQpc`：绘制结束时的性能计数器时间，单位为 100 ns，与窗口捕获使用同一时钟。
-- `renderUs`：视图 `render` 调用的总耗时。
-- `reused`：重放的缓存视图数。
-- `rendered`：本帧重新渲染的视图。
-- `views`：各视图在各阶段自身的耗时，以不含模块路径的类型名记录。通用区域为 `Region<Page>`、`Region<Details>`、`Region<Vitals>`、`Region<Toolbar>`、`Region<Navigation>` 与 `Region<Header>`。历史页另有 `Region<HistoryChart>` 和 `Region<HistoryTable>`。
+- `atQpc`: performance counter timestamp at paint completion in 100 ns units, on the same clock as window capture.
+- `renderUs`: total duration of view `render` calls.
+- `reused`: number of cached views replayed.
+- `rendered`: views re-rendered in this frame.
+- `views`: self time of each view per stage, recorded by unqualified type name. Common regions are `Region<Page>`, `Region<Details>`, `Region<Vitals>`, `Region<Toolbar>`, `Region<Navigation>`, and `Region<Header>`. The History page also has `Region<HistoryChart>` and `Region<HistoryTable>`.
 
-按 `atQpc` 可将这些记录与窗口捕获的呈现时刻对齐，区分慢在绘制的哪一阶段、哪个视图，还是绘制之外。
+Aligning these records with window-capture presentation timestamps by `atQpc` distinguishes whether a slowdown occurred in a specific paint stage, a specific view, or outside painting.
 
-## 帧跟踪的阶段
+## Frame trace stages
 
-`gpu-frame-trace` 的每条记录为 `[阶段, QPC 时间（100 ns）, 附加值]`，各阶段的含义如下：
+Each entry in `gpu-frame-trace` is `[stage, qpc_100ns, extra]`, with stages defined as follows:
 
-| 阶段 | 含义 |
+| Stage | Meaning |
 | --- | --- |
-| 0 | 同步信号 |
-| 1、2 | 绘制请求的开始、结束 |
-| 3、4 | 提交的开始、结束 |
-| 6 | 编码开始 |
-| 7 | 缓存树提交 |
-| 8 | 通过同一根节点提交的完整画面 |
-| 9 | 局部重绘表面的逐帧更新像素数 |
-| 10、11 | 纹理上传 |
-| 12、13 | 文字排版 |
-| 14 | 新场景复用未变化的合成树 |
-| 15 | 曲线范围之外的背景更新像素数 |
-| 16 | 在 `WM_NCCALCSIZE` 中预先绘制的客户区尺寸 |
+| 0 | Sync signal |
+| 1, 2 | Paint request start, end |
+| 3, 4 | Present start, end |
+| 6 | Encoding start |
+| 7 | Cached tree commit |
+| 8 | Full frame committed through the same root node |
+| 9 | Per-frame updated pixels of partial-redraw surfaces |
+| 10, 11 | Texture upload |
+| 12, 13 | Text layout |
+| 14 | New scene reused unchanged composition tree |
+| 15 | Background updated pixels outside chart bounds |
+| 16 | Client dimensions pre-painted during `WM_NCCALCSIZE` |
 | 17 | `WM_SIZE` |
 
-同步记录的附加值为等待微秒数乘二，最低位表示是否使用休眠回退。
+For sync entries, the extra value is wait duration in microseconds multiplied by two, with the lowest bit indicating whether sleep fallback was used.
 
-## 显示同步与窗口表面
+## Display sync and window surface
 
-`gpu-frame-clock` 记录实际的同步源：Windows 11 默认使用 `compositor`，Windows 10 使用 `dwm-flush`。合成器时钟因连续等待超时回退时，会再次输出 `source: "dwm-flush"` 与 `reason: "compositor-timeout"`。诊断时可设置 `ARGUS_GPUI_USE_DWM_FLUSH=1` 对照 `DwmFlush` 的呈现节拍；开发构建的 `--test` 实例可设置 `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1` 验证超时回退路径。
+`gpu-frame-clock` records the active sync source: `compositor` by default on Windows 11, and `dwm-flush` on Windows 10. If the compositor clock falls back after consecutive wait timeouts, it emits another event with `source: "dwm-flush"` and `reason: "compositor-timeout"`. For diagnostics, set `ARGUS_GPUI_USE_DWM_FLUSH=1` to compare `DwmFlush` cadence; on debug `--test` instances, set `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1` to exercise the timeout fallback path.
 
-逐秒的 GPU 波动可用[场景文件](../performance.md#场景文件)中的 `probe: "mark tick"` 与一秒等待取样，再按相邻的 QPC 时间和累计引擎时间计算；同时保留显卡频率和 DWM 计数。
+Per-second GPU fluctuations can be sampled using `probe: "mark tick"` with one-second waits in [scenario files](../performance.md#scenario-files), computed from adjacent QPC timestamps and cumulative engine time while keeping GPU clocks and DWM counters.
 
-`gpu-window-surface` 记录实际创建的交换链类型、格式和 Alpha 模式。窗口尺寸变化后，`gpu-flip-buffers` 记录客户区的设备像素宽高和交换链的实际缓冲区数。
+`gpu-window-surface` records the created swap-chain type, format, and alpha mode. After window resizes, `gpu-flip-buffers` records physical client dimensions and actual swap-chain buffer count.
 
-## 图表合成图层
+## Chart composition layers
 
-检查 Windows 图表合成时，在同一发行构建上设置 `ARGUS_GPUI_DISABLE_CHART_LAYERS=1`，可测量交换链路径。开启诊断后，`gpu-chart-policy` 记录设备能力查询的结果与活动 HAGS 状态，`gpu-chart-layers` 记录已提交的曲线和图层数量。
+When inspecting Windows chart composition, set `ARGUS_GPUI_DISABLE_CHART_LAYERS=1` on the same release binary to measure the swap-chain path. With diagnostics enabled, `gpu-chart-policy` records device capability queries and active HAGS state, and `gpu-chart-layers` records committed curves and layer counts.
 
-在支持的 SDR 环境中，可用 `scripts/ui-smoke.mjs` 的 `--retained --require-chart-layers` 参数核对图层路径的实际画面。`--require-chart-layers` 会逐场景确认图层实际启用。正式资源测量关闭诊断，分别记录应用 GPU 引擎、DWM、显卡时钟和窗口实际呈现帧率。
+In supported SDR environments, pass `--retained --require-chart-layers` to `scripts/ui-smoke.mjs` to verify rendered output on the layer path. `--require-chart-layers` asserts that layers are actually enabled in every scenario. Turn diagnostics off for formal resource measurements and record app GPU engine, DWM, GPU clock, and actual presented frame rate separately.
 
-在具备 HAGS 能力的 Windows 11 设备上，两种调度模式默认均启用曲线合成缓存，并检查 SDR 输出和显存预算。驱动的实际分配量由探针的进程专用显存计数记录。
+On HAGS-capable Windows 11 devices, chart composition caching is enabled by default under both scheduling modes after checking SDR output and VRAM budget. Actual driver allocations are captured by the probe's per-process dedicated VRAM counter.
 
-`gpu-chart-layers` 的字段如下：
+Fields in `gpu-chart-layers`:
 
-| 字段 | 内容 |
+| Field | Contents |
 | --- | --- |
-| `images` | 可见曲线图像数 |
-| `opaqueImages` | 已与底色合成的图像数 |
-| `opaqueStrips` | 已与底色合成的区段数 |
-| `imageSheets` | 存放这些曲线的纹理表面数 |
-| `imageBytes` | 裁剪后的曲线表面字节数 |
-| `untrimmedImageBytes` | 按整图计算的曲线表面字节数 |
-| `groupBytes` | 图表合成区域的中间缓冲，按每像素 8 字节估算，计入预算 |
-| `sparseImages` | 使用虚拟表面修正局部背景的曲线数 |
-| `foregroundBytes` | 前景缓存空间 |
-| `foregroundGrouped` | 标识同组合成路径 |
+| `images` | Number of visible curve images |
+| `opaqueImages` | Number of images already composited with their backdrop |
+| `opaqueStrips` | Number of strips already composited with their backdrop |
+| `imageSheets` | Number of texture surfaces holding those curves |
+| `imageBytes` | Trimmed curve surface bytes |
+| `untrimmedImageBytes` | Untrimmed full-image curve surface bytes |
+| `groupBytes` | Intermediate buffer for chart composition regions, estimated at 8 bytes per pixel and counted toward budget |
+| `sparseImages` | Number of curves using virtual surfaces to patch local backgrounds |
+| `foregroundBytes` | Foreground cache bytes |
+| `foregroundGrouped` | Indicates the grouped foreground composition path |
 
-## 前景与表面回收
+## Foreground and surface reclamation
 
-`gpu-chart-overlay-patch` 记录前景局部更新。面积以设备像素计。
+Both `ARGUS_GPUI_CHART_DECISIONS=1` and full renderer diagnostics emit `gpu-chart-admission`. On state changes, `reason` reports motion detection, scrolling, prefix readiness, background scan, budget rejection, or successful installation. `installed` and `tree-budget` include the full-tree estimate and device budget in bytes. `gpu-chart-charge` logs per-stage DXGI local and non-local usage (bytes) for this process on adapter node 0.
 
-| 字段 | 内容 |
+In full diagnostics, `gpu-chart-scan-rows` reports the vertical span and horizontal column transitions of complex background rows. `gpu-chart-row-bands` reports the adopted band count and surface bytes. `stage` in `gpu-chart-window-copy` distinguishes swapping into layers from returning a full frame, `full` marks a whole-window copy, and `pixels` reports background pixels updated.
+
+`rect` in `gpu-chart-static-island` is the static foreground rectangle copied from the full frame into the background (client device pixels), and `revision` matches that frame's layer record.
+
+When hardware rendering compares the two foreground layouts, `gpu-chart-foreground-cost` records the in-strip composition estimate `inlineBytes`, the separate foreground-layer estimate `overlayBytes`, `budget`, and the choice `preferOverlay`. Setting `ARGUS_GPUI_TEST_MAX_CHART_BUDGET=1` on an isolated test instance applies a 256 MiB budget to retest scenarios where both layouts fit.
+
+During window resizes, `create`, `release`, and `submitted` in `gpu-chart-surface-pool` record chart surface-factory creation, app reference release, and commit of the release transaction. `separate` indicates whether a dedicated factory was obtained, and `oldFrameAttached` records whether the old frame was still attached to the window when releasing the factory reference. `gpu-chart-detached` records committing the return to the swap-chain frame. `gpu-scroll-texture` records creation and idle expiration of the full-window scroll backup. Correlating these events with the window probe's local VRAM residency timestamps for the same process shows when resources are returned.
+
+Set `ARGUS_GPUI_DISABLE_CHART_BACKDROP_CACHE=1` to compare per-frame in-window compositing cost for filled curves. Compare on the same release binary in both default mode and `--opaque-window`. Keep window capture and tracing disabled for resource comparisons, and measure actual frame rate separately with window capture. Enable `ARGUS_GPUI_FRAME_TRACE=1` alone to compare paint counts and Present1 counts for the same scenario.
+
+## Chart composition diagnostic switches
+
+The following switches can be set on the same executable for diagnostic comparisons. They are for investigation only; formal cross-version comparisons should record switch state and use defaults.
+
+| Switch | Purpose |
 | --- | --- |
-| `readoutDots` | 由合成器移动的读数圆点数 |
-| `foregroundPixels` | 前景重画面积 |
-| `bakedPixels` | 重画区域中，在图表裁剪区外重新混合到背景的面积 |
-| `backdropPixels` | 直接从静态背景复制的面积 |
+| `ARGUS_GPUI_DISABLE_PREFIX_COMPOSITION=1` | Disable chart background composition |
+| `ARGUS_GPUI_DISABLE_LINEAR_AREA=1` | Switch premultiplied chart textures to per-texel area sampling to compare hardware linear sampling cost and pixels |
+| `ARGUS_GPUI_DIAGNOSTICS=1` | Emit `gpu-composition-reject` detailing why composition fell back |
 
-`ARGUS_GPUI_CHART_DECISIONS=1` 和完整渲染器诊断均输出 `gpu-chart-admission`。状态变化时，`reason` 给出运动检测、滚动、前缀准备、背景扫描、预算拒绝或成功安装等结果。`installed` 和 `tree-budget` 附整树估算与设备预算（字节）。`gpu-chart-charge` 按阶段记录适配器节点 0 上本进程的 DXGI 本地与非本地用量（字节）。
+## GPU timestamps
 
-完整诊断中的 `gpu-chart-scan-rows` 给出复杂背景行的纵向范围与水平列变化数。`gpu-chart-row-bands` 给出实际采用的分带数量和图面字节数。`gpu-chart-window-copy` 的 `stage` 区分换入图层与交还完整帧，`full` 标记整窗复制，`pixels` 为背景更新像素数。
+`ARGUS_GPUI_GPU_TIMING=1` enables D3D11 GPU timestamp sampling: one sample every 17 operations, read back at least 4 operations later using `DONOTFLUSH` queries, leaving unfinished queries for later reads. The query pool and log queue have fixed capacities and drop samples when full.
 
-`gpu-chart-static-island` 的 `rect` 是从完整帧复制到背景的静态前景矩形（客户区设备像素），`revision` 对应同帧的图层记录。
+Primary fields in `gpu-timing`:
 
-硬件渲染比较两种前景布局时，`gpu-chart-foreground-cost` 记录条带内合成的整树估算 `inlineBytes`、单独前景图层的估算 `overlayBytes`、预算 `budget` 和选择 `preferOverlay`。在隔离测试实例上设置 `ARGUS_GPUI_TEST_MAX_CHART_BUDGET=1` 可用 256 MiB 预算复测两种布局均能容纳的场景。
-
-调整窗口大小时，`gpu-chart-surface-pool` 的 `create`、`release`、`submitted` 分别记录图表表面工厂的建立、应用引用释放和释放事务提交。`separate` 标明是否取得独立工厂，`oldFrameAttached` 记录释放工厂引用时旧画面是否仍挂在窗口上。`gpu-chart-detached` 记录切回交换链画面的提交。`gpu-scroll-texture` 记录整窗滚动备份的创建和空闲到期。将这些事件与窗口探针同一进程的本地显存驻留时间点对照，可观察资源归还的时序。
-
-设置 `ARGUS_GPUI_DISABLE_CHART_BACKDROP_CACHE=1` 可对照填充曲线在窗口内逐帧合成的开销。对照时使用同一发行程序，分别以默认模式和 `--opaque-window` 启动。资源对照关闭窗口捕获和跟踪，实际帧率另外通过窗口捕获测量。单独开启 `ARGUS_GPUI_FRAME_TRACE=1` 可比较同一场景的绘制次数与 Present1 次数。
-
-## 曲线合成的诊断开关
-
-同一 EXE 的诊断对照可设置以下开关。这些开关仅用于定位；正式的跨版本对照应记录开关状态，并使用默认配置。
-
-| 开关 | 作用 |
+| Field | Contents |
 | --- | --- |
-| `ARGUS_GPUI_DISABLE_PREFIX_COMPOSITION=1` | 关闭曲线背景合成 |
-| `ARGUS_GPUI_DISABLE_LINEAR_AREA=1` | 将预乘曲线纹理切换到逐纹素面积采样，用于对照硬件线性采样的开销与像素结果 |
-| `ARGUS_GPUI_DIAGNOSTICS=1` | 由 `gpu-composition-reject` 记录合成回退的原因 |
+| `kind` | `kind=render` for render samples; `kind=atlas-upload` for texture allocation and upload |
+| `gpuUs` | For `kind=render`: background restore, instance upload, static prefix draw and cache, dynamic suffix draw |
+| `totalGpuUs` | Sum of all segments |
+| `presentCpuUs` | CPU time spent in Present1 |
+| `valid` | `valid=false` when frequency is disjoint or counters are discontinuous |
+| `path` | Rendering path; see [Rendering paths and partial redraws](#rendering-paths-and-partial-redraws) |
+| `repairedPixels` | Area of partial redraw |
+| `suffix` | Whether the dynamic suffix was redrawn on this frame |
+| `localPrimitives`, `scenePrimitives` | Primitives uploaded and drawn by partial redraw versus total scene primitives |
+| `cpuStepsUs` | Cumulative CPU microseconds at the end of each render-function step (primitive diff, culling, upload, draw) |
 
-## GPU 时间戳
+Each timestamp set is converted using its own query's `Frequency`. Timestamps are paired with [TIMESTAMP_DISJOINT](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_query_data_timestamp_disjoint) and should be interpreted separately from presented FPS.
 
-`ARGUS_GPUI_GPU_TIMING=1` 启用 D3D11 GPU 时间戳抽样：每 17 次操作采一次，至少延后 4 次操作读取，使用 `DONOTFLUSH` 查询，未完成时留待后续读取。查询池与日志队列有固定容量，耗尽时跳过样本。
+Render samples also record draw, background-copy, and clear call counts and pixel totals, instance and texture upload bytes, dirty area, and cache branch. Texture counts are deltas between adjacent render calls, including resources prepared before the frame; texture uploads are sampled independently.
 
-`gpu-timing` 的主要字段如下：
+The first segment includes render-target and pipeline-state preparation. Timestamp spans include GPU queue stalls and resource dependency waits and must be analyzed alongside command counts and engine busy time—for example, a long first segment with zero copies and zero clears points to swap-chain or scheduling waits.
 
-| 字段 | 内容 |
-| --- | --- |
-| `kind` | `kind=render` 为渲染样本，`kind=atlas-upload` 记录纹理分配与上传 |
-| `gpuUs` | `kind=render` 时依次为背景恢复、实例上传、静态前缀绘制与缓存、动态后缀绘制 |
-| `totalGpuUs` | 各段之和 |
-| `presentCpuUs` | CPU 调用 Present1 的耗时 |
-| `valid` | 频率失效或计数不连续时输出 `valid=false` |
-| `path` | 绘制路径，见[绘制路径与局部重绘](#绘制路径与局部重绘) |
-| `repairedPixels` | 局部重绘面积 |
-| `suffix` | 该帧是否重绘动态后缀 |
-| `localPrimitives`、`scenePrimitives` | 局部重绘实际上传和绘制的图元数，与整个场景的图元数 |
-| `cpuStepsUs` | 渲染函数各步骤结束时的累计 CPU 微秒数，如图元比较、剔除、上传、绘制 |
+Disable `ARGUS_GPUI_GPU_TIMING` when diagnostics are done before running formal resource comparisons.
 
-每组时间戳均使用该组查询的 `Frequency` 换算。时间戳与 [TIMESTAMP_DISJOINT](https://learn.microsoft.com/en-us/windows/win32/api/d3d11/ns-d3d11-d3d11_query_data_timestamp_disjoint) 配合使用，结果与呈现 FPS 分别解读。
+## Rendering paths and partial redraws
 
-渲染样本还记录实际绘制、背景复制、清屏的调用数与像素量，以及实例和纹理上传字节数、脏区面积与缓存分支。纹理计数是相邻渲染调用之间的增量，包含该帧之前准备的资源；纹理上传独立抽样。
+`gpu-timing.path` distinguishes two rendering paths:
 
-首段包含渲染目标与管线状态的准备。时间戳间隔会包含 GPU 队列停顿和资源依赖等待，需结合实际命令数量与引擎忙碌时间分析。例如零复制、零清屏时首段的长间隔，应继续检查交换链和调度等待。
+- `whole`: used on pages without an animated suffix; diffs all primitives against the previous frame and clears/redraws only changed rectangles.
+- `cached`: used on pages with curves or animated bars; caches the static prefix in a texture and patches it locally.
 
-诊断结束后关闭 `ARGUS_GPUI_GPU_TIMING`，再做正式资源对照。
+Both paths also replay changes missed by the current swap-chain buffer since its last paint. Set `ARGUS_GPUI_DISABLE_PREFIX_REPAIR=1` on the same build to compare full static redraws, or `ARGUS_GPUI_DISABLE_SCENE_CACHE=1` to disable both caching and partial redraws.
 
-## 绘制路径与局部重绘
+Process selection changes, continuous pointer movement across the list, header, and details pane, details scrolling, and chart scale transitions are measured separately. When a fixed snapshot updates readings via `sample.set`, keep the one-second sampling cadence. Scale-transition tests include the steady phase after the transition ends to verify composition-layer recovery, actual presented frame rate, and memory.
 
-`gpu-timing.path` 区分两种绘制：
+`gpu-chart-dynamic` records the count, space, and budget-fallback status of partial-redraw surfaces, while per-frame updated pixels appear in frame-trace stage 9. Isolated `--test` instances can set `ARGUS_GPUI_TEST_DYNAMIC_CHARTS=1` to force this path while still enforcing backdrop, opacity, and budget checks. Compare against full redraws using fixed data, then measure actual frame rate and resource overhead separately.
 
-- `whole`：用于没有动画后缀的页面，与上一帧比较全部图元，只清除并重绘变化的矩形。
-- `cached`：用于含曲线或动画柱条的页面，静态前缀缓存在纹理中，并局部修补。
+## Stale frames during resize
 
-两者都补画该帧交换链缓冲区自上次绘制以来错过的变化。设置 `ARGUS_GPUI_DISABLE_PREFIX_REPAIR=1` 可在同一构建上对照完整的静态绘制，`ARGUS_GPUI_DISABLE_SCENE_CACHE=1` 同时关闭缓存与局部绘制。
+Stale-frame retention after resizing is measured with `ui-shots`: record the title-bar band (`crop` to the top few dozen rows of the window) while stepping width via `probe: "size W H"`. Recorded frame timestamps reflect display time, one refresh later than composition time.
 
-进程选择切换、鼠标持续移过列表／顶部／详情栏、详情滚动和曲线量程过渡分别测量。固定快照通过 `sample.set` 更新读数时，保留一秒的采样节拍。量程测试包含过渡结束后的稳定段，核对合成图层恢复、实际呈现帧率与内存。
+Interpret recorded frames by these signs:
 
-`gpu-chart-dynamic` 记录局部重绘表面的数量、空间和预算回退状态，逐帧更新的像素数记录在帧跟踪的阶段 9。隔离的 `--test` 实例可用 `ARGUS_GPUI_TEST_DYNAMIC_CHARTS=1` 强制检查这条路径，仍执行底色、不透明度及预算检查。用固定数据对照完整绘制，再单独测量实际帧率与资源开销。
+- Frame width is already the new size, while the close button's distance from the right edge differs from steady state: new size with stale content.
+- Frame width is still the old size, while button positions have moved: new content shown ahead of the new size.
 
-## 缩放时的旧画面
-
-缩放后的旧画面滞留用 `ui-shots` 测量：录制标题栏一带（`crop` 取窗口顶部几十行），期间以 `probe: "size W H"` 逐步改变宽度。录制帧的时间是该帧的显示时刻，比合成时刻晚一次刷新。
-
-按以下特征判读录制的帧：
-
-- 帧宽已是新尺寸，关闭按钮到右缘的距离仍与稳定后不同：新尺寸配旧内容。
-- 帧宽仍是旧尺寸，按钮位置已变：新内容先于新尺寸显示。
-
-帧跟踪的阶段 16 记录在 `WM_NCCALCSIZE` 中预先绘制的客户区尺寸，阶段 17 记录 `WM_SIZE`。设置 `ARGUS_GPUI_DEFER_RESIZE_PAINT=1` 可在同一 EXE 上恢复为 `WM_SIZE` 之后才绘制新尺寸，用于对照。
+Frame-trace stage 16 records client dimensions pre-painted in `WM_NCCALCSIZE`, and stage 17 records `WM_SIZE`. Set `ARGUS_GPUI_DEFER_RESIZE_PAINT=1` on the same executable to defer painting the new size until after `WM_SIZE` for comparison.
