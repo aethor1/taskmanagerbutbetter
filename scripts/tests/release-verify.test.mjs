@@ -18,7 +18,7 @@ const files = {
   "app/Cargo.toml": '[package]\nname = "app"\nversion.workspace = true\n',
   "Cargo.lock": `[[package]]\nname = "app"\nversion = "${version}"\n`,
   "package.json": JSON.stringify({ version }, null, 2),
-  "resources/app.json": JSON.stringify({ version, updater: { pubkey: "fixture" } }, null, 2),
+  "resources/app.json": JSON.stringify({ version }, null, 2),
   "resources/changelog.json": JSON.stringify({ languages: [{ locale: "en-US" }] }),
   "changelog/en-US.md": `## ${version} - 2026-01-10\n\n### Fixes\n\n- Example change.\n`,
 };

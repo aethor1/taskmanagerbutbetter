@@ -6,7 +6,6 @@
     "privilege": "İzinler",
     "motion": "Animasyonlar",
     "data": "Veriler ve geçmiş",
-    "ai": "Yapay zekâ erişimi",
     "rules": "Kurallar",
     "update": "Güncellemeler",
     "transfer": "İçe ve dışa aktarma"
@@ -16,7 +15,6 @@
     "off": "Kapalı"
   },
   "refreshStatus": "Durumu yenile",
-  "errorHelp": "Nasıl düzeltilir",
   "vitals": {
     "title": "İşlem özeti bandı",
     "desc": "Otomatik mod, pencerede yer kalmadığında özet bandını daraltır.",
@@ -498,74 +496,11 @@
   },
   "update": {
     "error": "Güncelleme ayarları kaydedilemedi: {error}",
-    "status": {
-      "loading": "Güncelleme durumu okunuyor…",
-      "disabled": "Güncellemeler denetlenmiyor",
-      "idle": "Güncellemeler henüz denetlenmedi",
-      "checking": "Güncellemeler denetleniyor…",
-      "upToDate": "Argus güncel",
-      "available": "Yeni sürüm kullanılabilir: {version}",
-      "downloading": "{version} indiriliyor",
-      "downloadingPercent": "{version} indiriliyor · %{percent}",
-      "ready": "Argus {version} hazır",
-      "installing": "{version} yükleyicisi başlatılıyor…",
-      "error": "Güncelleme başarısız"
-    },
     "current": "Geçerli sürüm {version} · {build}",
-    "detail": {
-      "ready": "Yükleme için yönetici izni gerekir. Argus yükleme sırasında kapanır ve bittiğinde yeniden başlar.",
-      "portable": "Taşınabilir sürüm otomatik olarak güncellenmez. Yeni sürümü sürüm sayfasından indirin.",
-      "downloaded": "{source} kaynağından {received} indirildi.",
-      "downloadedOf": "{source} kaynağından {total} içinden {received} indirildi.",
-      "checked": "Son denetim: {time}.",
-      "checkedFrom": "Son denetim: {time}, {source} kaynağından.",
-      "source": "Güncellemeler GitHub Releases'ten veya resmi Argus yansısından gelir. Argus, yüklemeden önce yükleyici imzasını doğrular."
-    },
-    "restart": "Yeniden başlat ve güncelle",
-    "download": "İndir",
-    "check": "Güncellemeleri denetle",
-    "auto": {
-      "title": "Güncellemeleri otomatik denetle",
-      "desc": "Günde bir kez denetler. Yeni sürümler arka planda indirilir ve yalnızca onaydan sonra yüklenir."
-    },
     "whatsNew": {
       "title": "Güncellemeden sonra yenilikleri göster",
       "desc": "Kapalıyken yalnızca sağ alt köşedeki bir bildirim Argus'un güncellendiğini söyler.",
       "view": "Bu sürümün değişikliklerini gör"
-    },
-    "channel": {
-      "label": "Güncelleme kanalı",
-      "desc": "Beta yeni özellikleri daha erken alır ancak Kararlı'dan daha az kararlı olabilir. Beta'dan Kararlı'ya geçtikten sonra Argus, yalnızca geçerli sürümden daha yeni bir kararlı sürüm çıktığında güncellenir.",
-      "stable": "Kararlı",
-      "beta": "Beta"
-    },
-    "route": {
-      "label": "İndirme kaynağı",
-      "desc": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu bilgisayarın IP adresini ve indirdiği dosyaları görebilir. Yükleyiciler imza ve sürüm denetimlerinden geçmek zorundadır.",
-      "auto": "Otomatik (GitHub, resmi yansı, ardından proxy'ler)",
-      "direct": "Yalnızca GitHub",
-      "proxy": "Yalnızca GitHub proxy'si"
-    },
-    "proxy": {
-      "label": "GitHub proxy'si",
-      "fallback": "GitHub ve resmi yansı kullanılamıyorsa Argus önce bu proxy'yi, ardından diğer yerleşik proxy'leri dener.",
-      "only": "Tüm güncelleme istekleri bu proxy üzerinden geçer.",
-      "custom": "Özel…"
-    },
-    "custom": {
-      "title": "Özel proxy",
-      "desc": "GitHub URL'lerinin önüne eklenen bir ön ek. https kullanmalıdır, ör. https://example.com/.",
-      "label": "Özel proxy URL'si",
-      "save": "Kaydet"
-    },
-    "star": {
-      "title": "Yıldız hatırlatıcısı",
-      "desc": "Günde bir kez pencerenin sağ alt köşesinde GitHub'da yıldız isteyen bir kart gösterir."
-    },
-    "notify": {
-      "title": "Güncelleme olduğunda bana bildir",
-      "desc": "Pencere sistem tepsisinde gizliyken veya önde değilken yeni sürümleri bir Windows bildirimi duyurur. Yenilikleri görmek için tıklayın. Kapalıyken bildirimi yalnızca pencere gösterir.",
-      "trayHidden": "Sistem tepsisi simgesi gizli: yeni sürümler pencere açıldığında duyurulur."
     }
   },
   "about": {
@@ -576,38 +511,10 @@
     "whatsNew": "Yenilikler",
     "quit": "Argus'tan çık",
     "support": "Proje ve destek",
-    "links": {
-      "website": {
-        "title": "Argus web sitesi",
-        "download": "İndir",
-        "guide": "Kullanım kılavuzu",
-        "changelog": "Değişiklik günlüğü"
-      },
-      "repository": {
-        "title": "GitHub deposu",
-        "issues": "Sorunlar",
-        "discussions": "Tartışmalar",
-        "releases": "Sürümler"
-      }
-    },
     "onboarding": {
       "title": "Karşılama rehberi",
       "desc": "Temel ayarları ve ipuçlarını yeniden gözden geçirin.",
       "open": "Rehberi aç"
-    },
-    "community": {
-      "title": "Geri bildirim ve topluluk",
-      "desc": "Sorun bildirmek, özellik önermek veya diğer kullanıcılarla deneyim paylaşmak için {group} QQ grubuna katılın (Çince).",
-      "join": "QQ grubuna katıl",
-      "copy": "Grup numarasını kopyala",
-      "number": "Grup numarası"
-    },
-    "channel": {
-      "title": "Telegram kanalı",
-      "desc": "Sürüm güncellemeleri ve proje haberleri için {channel} Telegram kanalına katılın.",
-      "join": "Kanala katıl",
-      "copy": "Bağlantıyı kopyala",
-      "link": "Kanal bağlantısı"
     },
     "license": {
       "title": "Lisans",
@@ -658,7 +565,6 @@
     "desc": "CPU sıcaklığını, çekirdek başına frekans ve voltajları, güç sınırlarını ve anakart fan hızlarını okur. Önce ayrıcalıklı hizmeti etkinleştirin. PawnIO sürücüsünü yüklemek, güncellemek veya başlatmak için yönetici izni gerekir. Bunu kapatmak, Argus'un çekirdek sensörü toplamasını durdurur ve sürücüyü yüklü bırakır.",
     "off": "Kapalı; Windows sensörleri kullanılabilir olmaya devam eder.",
     "resume": "PawnIO kurulumu tamamlanmadı. Diğer uygulamalar da sensör verilerini alamayabilir. Windows yeniden başladıktan sonra çekirdek sensörlerini tekrar açın.",
-    "driver": "PawnIO web sitesi",
     "preparing": "Sürücü hazırlanıyor. Gösterilirse yönetici istemini tamamlayın; ilk yükleme bir paket indirir.",
     "needService": "Önce ayrıcalıklı hizmeti yükleyin, ardından bunu etkinleştirin."
   },
@@ -698,42 +604,6 @@
     "restore": {
       "one": "Yok sayılan {count} programı geri yükle",
       "other": "Yok sayılan {count} programı geri yükle"
-    }
-  },
-  "ai": {
-    "title": "Yapay zekâ istemcilerine izin ver",
-    "desc": "Bu bilgisayardaki yapay zekâ istemcileri MCP üzerinden işlemleri, performansı, geçmişi, hizmetleri ve başlangıç öğelerini okuyabilir. İşlemleri sonlandıramaz veya ayarları değiştiremezler.",
-    "scope": "Komut satırları, hesap adları, ağ bağlantıları ve adresleri dışarıda bırakılır; yollardaki kullanıcı klasörleri ortam değişkeni olarak görünür.",
-    "guide": "Kılavuz",
-    "error": "Ayar kaydedilemedi: {error}",
-    "state": {
-      "on": "Açık",
-      "off": "Kapalı",
-      "failed": "Başarısız",
-      "checking": "Denetleniyor"
-    },
-    "status": {
-      "title": "Erişim durumu",
-      "off": "Kapalı; yapay zekâ istemcileri bağlanamaz.",
-      "waiting": "Bir yapay zekâ istemcisinin bağlanması bekleniyor.",
-      "last": "Son erişim: {client}, {time}",
-      "unknownClient": "Yapay zekâ istemcisi",
-      "failed": "Yerel kanal oluşturulamadı (hata {code}). Yeniden denemek için ayarı kapatıp yeniden açın."
-    },
-    "client": {
-      "title": "İstemci kurulumu",
-      "desc": "Bu komutu yapay zekâ istemcisinin MCP ayarlarına (stdio) ekleyin. İstemci verileri okurken Argus'un çalışıyor olması gerekir.",
-      "copyConfig": "Yapılandırmayı kopyala",
-      "copyCommand": "Komutu kopyala",
-      "config": "MCP yapılandırması",
-      "command": "Komut"
-    },
-    "prompt": {
-      "title": "Yapay zekâ istemcisinin kurmasına izin verin",
-      "desc": "Bu talimatı kopyalayıp komut çalıştırabilen veya dosya düzenleyebilen bir yapay zekâ istemcisine gönderin; istemci Argus'u kendi MCP yapılandırmasına ekler.",
-      "copy": "Talimatı kopyala",
-      "what": "Talimat",
-      "text": "Argus'u yerel bir MCP sunucusu olarak (ad argus, aktarım stdio, komut `{program}`, bağımsız değişkenler `{args}`) bu yapay zekâ istemcisinin MCP yapılandırmasına ekle ve değişikliğin geçerli olması için nasıl yeniden yükleneceğini açıkla."
     }
   },
   "fonts": {

@@ -52,9 +52,6 @@ pub(in crate::frontend) fn lost(view: &SettingsView) -> Vec<(&'static str, &'sta
         TrayMenu::Panel => ("DashboardIcon", "panel"),
         TrayMenu::Menu => ("MenuIcon", "menu"),
     });
-    if settings.update_notify {
-        lost.push(("BellIcon", "notify"));
-    }
     lost
 }
 
@@ -365,15 +362,11 @@ mod tests {
                 .map(|(_, key)| key)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            keys(&SettingsView::default()),
-            ["icon", "card", "panel", "notify"]
-        );
+        assert_eq!(keys(&SettingsView::default()), ["icon", "card", "panel"]);
         assert_eq!(
             keys(&view(|v| {
                 v.settings.tray_card = false;
                 v.settings.tray_menu = TrayMenu::Menu;
-                v.settings.update_notify = false;
             })),
             ["icon", "menu"]
         );

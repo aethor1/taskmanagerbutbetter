@@ -25,7 +25,7 @@ const PORTABLE_CLIPPY = ["clippy", "--locked", "--target", PORTABLE_TARGET, ...P
  */
 export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/dialogs\/inspector(?:\.rs$|\/)|^crates\/argus-view-logic\/src\/inspector\.rs$/, ["process-inspector"]],
-  [/^src-gpui\/src\/frontend\/pages\/about\.rs$/, ["about-links", "about-scroll", "diagnostic-summary"]],
+  [/^src-gpui\/src\/frontend\/pages\/about\.rs$/, ["about-scroll", "diagnostic-summary"]],
   [/^src-gpui\/src\/frontend\/diagnostic_summary\.rs$/, ["diagnostic-summary"]],
   [/^src-gpui\/src\/frontend\/pages\/(history|watch)\/|^crates\/argus-view-logic\/src\/history_series\.rs$/, ["history-page", "history-menus", "history-picker"]],
   [/^src-gpui\/src\/frontend\/(pages\/history\/(mod|readings|state)|pages\/performance\/rail_view|monitors)\.rs$|^crates\/(argus-core\/src\/history\/mod|argus-view-logic\/src\/monitor_projection)\.rs$/, ["gpu-numbering"]],
@@ -36,7 +36,6 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/(charts|gpu_usage|hundred)|^crates\/argus-view-logic\/src\/(gpu_usage|rate_scale)\.rs$/, ["performance-menus", "cpu-cores", "gpu-low-power", "desk-live"]],
   [/^src-gpui\/src\/frontend\/pages\/(settings\/|section_rail\.rs$)/, ["section-rail", "setting-folds", "service-damaged", "hardware-acceleration", "history-settings"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/data\.rs$/, ["byte-units"]],
-  [/^src-gpui\/src\/frontend\/pages\/settings\/ai\.rs$/, ["ai-access"]],
   [/^src-gpui\/src\/frontend\/pages\/settings\/transfer\.rs$|^crates\/argus-app\/src\/settings\/transfer\.rs$|^src-gpui\/src\/restart\.rs$/, ["config-transfer"]],
   [/^src-gpui\/src\/frontend\/(pages\/settings\/fonts|theme|appearance)\.rs$|^src-gpui\/src\/platform\/fonts\.rs$|^crates\/argus-view-logic\/src\/fonts\.rs$/, ["font-family", "taskbar-font"]],
   [/^src-gpui\/src\/frontend\/pages\/components\.rs$/, ["tray-icon", "tray-hide", "setting-folds", "monitor-metrics", "section-rail", "tray-flyouts", "thresholds", "taskbar-format", "taskbar-names", "taskbar-swap", "taskbar-font", "taskbar-offset"]],
@@ -72,9 +71,8 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/tray(\.rs$|\/detail\.rs$)|^src-gpui\/src\/shell\/(main_wndproc|taskbar)\.rs$|^crates\/argus-view-logic\/src\/reading_card\.rs$/, ["taskbar-overflow", "taskbar-detail"]],
   // The card that resting on a group of the desktop monitor opens beside it.
   [/^src-gpui\/src\/frontend\/(tray(\.rs$|\/detail\.rs$)|monitors(\.rs$|\/desk\.rs$))|^src-gpui\/src\/shell\/(desk(\.rs$|\/)|main_wndproc\.rs$)|^src-gpui\/src\/tray_anchor\.rs$|^crates\/argus-view-logic\/src\/(reading_card|monitor_projection)\.rs$/, ["desk-detail"]],
-  [/^src-gpui\/src\/errors\.rs$/, ["service-damaged", "criticality-unknown", "file-lock-layout", "error-help"]],
+  [/^src-gpui\/src\/errors\.rs$/, ["service-damaged", "criticality-unknown", "file-lock-layout"]],
   // The way from an error to the guide's section on resolving it.
-  [/^src-gpui\/src\/(help\.rs|frontend\/pages\/settings\/(cards|privilege|results)\.rs|frontend\/welcome\/onboarding\.rs)$/, ["error-help"]],
   [/^src-gpui\/src\/frontend\/caption\.rs$/, ["caption-buttons"]],
   [/^src-gpui\/src\/frontend\/dialogs\/file_lock\.rs$/, ["file-lock-layout"]],
   [/^src-gpui\/src\/frontend\/dialogs\/run_task\.rs$|^crates\/argus-app\/src\/tasks[/.]/, ["run-task"]],
@@ -83,13 +81,12 @@ export const STEP_RULES = [
   [/^src-gpui\/src\/frontend\/dialogs\/hide_tray\.rs$/, ["tray-hide"]],
   [/^src-gpui\/src\/frontend\/dialogs(\.rs$|\/(frame|scrim|toasts|outcomes|presence)\.rs$)/, ["localization"]],
   [/^src-gpui\/src\/frontend\/leaks\.rs$/, ["leak-alerts"]],
-  [/^src-gpui\/src\/frontend\/star\.rs$/, ["star-reminder"]],
-  [/^src-gpui\/src\/frontend\/(portable\.rs$|welcome(\.rs$|\/onboarding\.rs$))/, ["portable-notice", "onboarding-steps"]],
+  [/^src-gpui\/src\/frontend\/welcome(\.rs$|\/onboarding\.rs$)/, ["onboarding-steps"]],
   [/^resources\/desktop\.json$|^locales\/[^/]+\/onboarding\.json$/, ["onboarding-steps"]],
-  [/^src-gpui\/src\/frontend\/(release_notes\.rs$|welcome\/update_reader\.rs$)|^crates\/argus-view-logic\/src\/update_notice\.rs$/, ["update-reader"]],
+  [/^src-gpui\/src\/frontend\/(release_notes\.rs$|welcome\/update_reader\.rs$)/, ["update-reader"]],
   [/^src-gpui\/src\/frontend\/(scrollbar|shift)\.rs$/, ["scale-scroll", "about-scroll"]],
   [/^src-gpui\/src\/frontend\/(reorder|flip)\.rs$/, ["device-order", "device-drag-scroll", "monitor-order", "column-drag"]],
-  [/^src-gpui\/src\/frontend\/(tips|icon_motion)\.rs$/, ["column-widths", "caption-buttons", "about-links"]],
+  [/^src-gpui\/src\/frontend\/(tips|icon_motion)\.rs$/, ["column-widths", "caption-buttons"]],
   [/^src-gpui\/src\/frontend\/motion\.rs$|^src-gpui\/src\/window_motion/, ["window-motion", "vitals-visibility", "tray-reopen"]],
   [/^src-gpui\/src\/frontend\/(theme|appearance|assets)\.rs$/, ["localization", "backdrop-fallback", "caption-buttons"]],
   [/^src-gpui\/src\/frontend\/units\.rs$|^crates\/argus-view-logic\/src\/units\.rs$/, ["byte-units", "column-widths", "monitor-metrics", "vitals-visibility"]],
@@ -126,8 +123,6 @@ export const RUST_PACKAGE_PATHS = {
   "crates/argus-view-logic": "argus-view-logic",
   "src-gpui": "argus",
   "tools/window-probe": "argus-window-probe",
-  "tools/update-signer": "argus-update-signer",
-  "crates/argus-update-signature": "argus-update-signature",
 };
 
 /** The workspace package a path belongs to, or null. */

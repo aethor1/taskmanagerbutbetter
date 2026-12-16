@@ -50,7 +50,6 @@
   "tray": {
     "show": "Argus anzeigen",
     "quit": "Beenden",
-    "update": "Update auf {version}…",
     "tooltip": "CPU {cpu} % Speicher {memory} %"
   },
   "startup": {
@@ -70,32 +69,6 @@
     "pickFailed": "Das Dialogfeld zum Auswählen einer Datei oder eines Ordners konnte nicht geöffnet werden.",
     "invalidInterval": "Dieses Aktualisierungsintervall wird nicht unterstützt",
     "autostartNotInstalled": "Dieses Fenster wurde durch den Task-Manager-Ersatz geöffnet und es wurde kein installiertes Argus gefunden, daher kann „Starten bei der Anmeldung“ hier nicht aktiviert werden. Beenden Sie Argus, führen Sie es direkt aus und schalten Sie es dann ein."
-  },
-  "updater": {
-    "devBuild": "Dev-Builds suchen nicht nach Updates.",
-    "noPublicKey": "Für diese Version ist kein öffentlicher Schlüssel zur Prüfung der Updatesignatur konfiguriert. Updates können nicht überprüft werden.",
-    "proxyInvalid": "Ungültige Proxy-Adresse",
-    "proxyNotHttps": "Die Proxy-Adresse muss mit https:// beginnen",
-    "proxyQuery": "Die Proxy-Adresse darf weder „?“ noch „#“ enthalten.",
-    "addressInvalid": "Ungültige Update-Adresse",
-    "signatureFailed": "Das Update hat die Signaturüberprüfung nicht bestanden und wurde verworfen",
-    "notFound": "Keine Update-Informationen gefunden",
-    "timeout": "Zeitüberschreitung bei der Verbindung",
-    "connectFailed": "Es konnte keine Verbindung hergestellt werden",
-    "dnsFailed": "Die Serveradresse konnte nicht aufgelöst werden",
-    "httpStatus": "Der Server hat einen Fehler zurückgegeben (HTTP {code})",
-    "interrupted": "Die Übertragung wurde unterbrochen",
-    "redirects": "Zu viele Weiterleitungen",
-    "requestFailed": "Die Anfrage konnte nicht abgeschlossen werden",
-    "sourceFailed": "{source}: {error}",
-    "downloadFailed": "Das Update konnte nicht heruntergeladen werden: {error}",
-    "nothingReady": "Es ist kein Update zur Installation bereit.",
-    "installerFailed": "Das Installationsprogramm konnte nicht gestartet werden: {error}",
-    "invalidVersion": "Ungültige Versionsnummer",
-    "noDataFolder": "Der Ordner für heruntergeladene Updates konnte nicht gefunden werden",
-    "saveFailed": "Das heruntergeladene Update konnte nicht gespeichert werden: {error}",
-    "keptChanged": "Das heruntergeladene Update wurde geändert oder entfernt; es wird erneut heruntergeladen.",
-    "cancelled": "Administratorberechtigung wurde abgelehnt; das Update wurde nicht installiert."
   },
   "core": {
     "connections": {
@@ -263,9 +236,6 @@
   "sensorSetup": {
     "busy": "Die Einrichtung des Kernel-Sensors ist im Gange. Warten Sie, bis der aktuelle Vorgang abgeschlossen ist.",
     "serviceRequired": "Installieren oder aktualisieren Sie den privilegierten Dienst Argus und starten Sie ihn unter „Berechtigungen“, bevor Sie Kernelsensoren aktivieren.",
-    "download": "Das offizielle PawnIO-Installationsprogramm konnte nicht heruntergeladen werden. Überprüfen Sie die Netzwerkverbindung oder installieren Sie es von der PawnIO-Website und versuchen Sie es erneut.",
-    "packageInvalid": "Die Größe oder SHA-256-Prüfsumme des PawnIO-Installationsprogramms stimmt nicht mit dem erwarteten Wert überein. Die Installation wurde gestoppt.",
-    "signatureInvalid": "Windows konnte die Signatur des PawnIO-Installationsprogramms nicht überprüfen. Die Installation wurde gestoppt.",
     "foreignDriver": "Die Validierung des vorhandenen PawnIO-Diensttyps, des Treiberspeicherorts oder der Versionsidentität ist fehlgeschlagen. Der Dienst wurde nicht geändert. Die fehlgeschlagene Prüfung und die Treiberdetails befinden sich im Diagnoseprotokoll. Reparieren Sie die Installation mit dem offiziellen Installationsprogramm und versuchen Sie es erneut.",
     "foreignDriverServiceType": "Der vorhandene PawnIO-Dienst ist nicht als Kernel-Treiber eingerichtet, daher wurde der Dienst nicht geändert. Die Treiberdetails befinden sich im Diagnoseprotokoll. Prüfen Sie, welche Software diesen Dienst installiert hat, bevor Sie ihn entfernen und den offiziellen Treiber installieren.",
     "foreignDriverPath": "Die Syntax des Treiberpfads oder der Dateiname des vorhandenen PawnIO-Dienstes hat die Validierung nicht bestanden, daher wurde der Dienst nicht geändert. Die Treiberdetails befinden sich im Diagnoseprotokoll. Prüfen Sie die Dienstkonfiguration, reparieren Sie die Installation mit dem offiziellen Installationsprogramm und versuchen Sie es erneut.",

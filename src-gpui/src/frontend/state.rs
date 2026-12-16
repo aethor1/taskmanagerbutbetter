@@ -4,23 +4,21 @@
 
 use super::*;
 
-/// A failure shown on a card, with the section of the guide that tells how to
-/// resolve it, where there is one.
+/// A failure shown on a card.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::frontend) struct CardError {
     pub text: String,
-    pub help: Option<crate::help::Help>,
 }
 
 impl CardError {
-    pub fn new(text: String, help: Option<crate::help::Help>) -> Self {
-        Self { text, help }
+    pub fn new(text: String) -> Self {
+        Self { text }
     }
 }
 
 impl From<String> for CardError {
     fn from(text: String) -> Self {
-        Self { text, help: None }
+        Self { text }
     }
 }
 
@@ -264,8 +262,6 @@ pub(in crate::frontend) struct NavigationChromeState {
     pub icon_motions: icon_motion::IconMotions,
     /// Segmented controls: where each selection was and is `(x, width)`.
     pub slides: Rc<RefCell<HashMap<SharedString, widgets::Slide>>>,
-    /// Link cards easing between rest, hover, and press.
-    pub lifts: HashMap<&'static str, widgets::Lift>,
     /// Where a test's pointer gesture began (`pointer` test control).
     pub gesture_origin: Cell<Option<Point<Pixels>>>,
     pub system_motion: Option<bool>,
@@ -309,8 +305,6 @@ pub(in crate::frontend) struct OverlayModalState {
     pub release_hover: RefCell<Option<SharedString>>,
     pub toasts: Vec<widgets::Toast>,
     pub toast_seq: u64,
-    pub star: star::State,
-    pub portable_ready: Option<Instant>,
     pub welcome_checked: bool,
     /// Recovery notices wait for a visible window and any startup dialogs.
     pub recovery_checked: bool,
@@ -325,7 +319,6 @@ pub(in crate::frontend) struct OverlayModalState {
     pub forms: HashMap<String, Entity<InputState>>,
     pub inputs: HashMap<String, Entity<InputState>>,
     pub input_subscriptions: Vec<Subscription>,
-    pub proxy_draft: Option<String>,
     pub spin: Option<widgets::Spin>,
     pub spin_hover: Option<(&'static str, bool)>,
     pub hotkey: widgets::HotkeyCard,

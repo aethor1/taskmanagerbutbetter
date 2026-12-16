@@ -1,7 +1,7 @@
 //! The interface's logic that needs no GPUI: process rows and their grouping,
 //! the process columns, display filtering, picking several rows, the
 //! preference store, regional formats, sort keys, the history page's series,
-//! the taskbar monitor's layout and where an update is announced.
+//! the taskbar monitor's layout.
 //!
 //! It lives outside the interface crate (`argus`, `src-gpui`) so that a
 //! change here, and its tests, compile in seconds instead of rebuilding the
@@ -33,7 +33,6 @@ pub mod sensor_gap;
 pub mod taskbar_layout;
 pub mod type_ahead;
 pub mod units;
-pub mod update_notice;
 pub mod value_format;
 pub mod views;
 pub mod visibility;

@@ -14,15 +14,10 @@ pub(in crate::frontend) enum Answer {
     Info,
     /// The privileged service's status.
     Privilege,
-    /// The updater's status.
-    Updates,
     /// The task manager replacement's status.
     Taskmgr,
     /// The administrator start's status.
     Administrator,
-    /// AI access: whether the pipe is open, what clients start, the last
-    /// question answered.
-    AiAccess,
     /// The process watch: its state, runs and points.
     ProcessWatch,
     Services,
@@ -61,15 +56,13 @@ pub(in crate::frontend) enum Answer {
 }
 
 /// The answers without a parameter, each with its name.
-const NAMED: [(Answer, &str); 27] = [
+const NAMED: [(Answer, &str); 25] = [
     (Answer::Inspector, "inspector"),
     (Answer::Settings, "settings"),
     (Answer::Info, "info"),
     (Answer::Privilege, "privilege"),
-    (Answer::Updates, "updates"),
     (Answer::Taskmgr, "taskmgr"),
     (Answer::Administrator, "administrator"),
-    (Answer::AiAccess, "aiAccess"),
     (Answer::ProcessWatch, "processWatch"),
     (Answer::Services, "services"),
     (Answer::Startup, "startup"),

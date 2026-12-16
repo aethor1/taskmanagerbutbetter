@@ -1,4 +1,3 @@
-use windows::Win32::Foundation::{NTSTATUS, RtlNtStatusToDosError};
 use windows::Win32::System::Services::{
     SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS, SERVICE_STATUS_CURRENT_STATE, SERVICE_STOPPED,
 };
@@ -102,14 +101,6 @@ pub(super) fn finish_preparation(
     start()
 }
 
-pub(super) fn installer_exit(code: Option<i32>) -> Result<()> {
-    match code.map(|code| code as u32) {
-        Some(0) => Ok(()),
-        Some(code) => Err(code),
-        None => Err(31),
-    }
-}
-
 pub(super) fn reuse_or_inspect(
     running: bool,
     version: Option<u32>,
@@ -175,67 +166,4 @@ pub(super) fn current_plan() -> Result<Plan> {
         );
     }
     result
-}
-
-pub(super) fn normalize_installer_exit(code: Option<i32>, legacy: bool) -> Option<i32> {
-    // 2.0.1 returns NTSTATUS, whereas 2.2.0 returns DOS errors.
-    code.map(|value| {
-        if legacy && value < 0 {
-            unsafe { RtlNtStatusToDosError(NTSTATUS(value)) as i32 }
-        } else {
-            value
-        }
-    })
-}
-
-pub(super) fn migrate_then_install(
-    uninstall: impl FnOnce() -> Result<()>,
-    removed: impl FnOnce() -> Result<bool>,
-    install: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    uninstall()?;
-    if !removed()? {
-        return Err(REBOOT_REQUIRED);
-    }
-    install()
-}
-
-/// Repairs a missing `Root\PawnIO` node (see `missing_node_plan`). The
-/// uninstall exits 0 again when nothing is registered, so an interrupted
-/// repair can be retried.
-pub(super) fn reinstall(
-    uninstall: impl FnOnce() -> Result<()>,
-    install: impl FnOnce() -> Result<()>,
-) -> Result<()> {
-    uninstall()?;
-    install()
-}
-
-const ALREADY_INSTALLED: u32 = 183;
-
-/// The pinned setup exits 183 and changes nothing while its own version is
-/// registered, also after other software deleted the `PawnIO` service or
-/// pointed it back at its own driver. Its uninstall clears that registration
-/// (keeping the driver package), after which install registers the service
-/// and node again. A newer registered version belongs to other software and
-/// is never downgraded.
-pub(super) fn install_or_repair(
-    install: impl Fn() -> Result<()>,
-    uninstall: impl FnOnce() -> Result<()>,
-    registered: impl FnOnce() -> Option<(u32, u32, u32, u32)>,
-    pinned: Option<(u32, u32, u32, u32)>,
-) -> Result<()> {
-    match install() {
-        Err(ALREADY_INSTALLED) => {}
-        result => return result,
-    }
-    match (registered(), pinned) {
-        (Some(version), Some(limit)) if version > limit => return Err(super::NEWER_INSTALLED),
-        (Some(_), Some(_)) => uninstall()?,
-        _ => return Err(super::INSTALL_CONFLICT),
-    }
-    install().map_err(|code| match code {
-        ALREADY_INSTALLED => super::INSTALL_CONFLICT,
-        other => other,
-    })
 }

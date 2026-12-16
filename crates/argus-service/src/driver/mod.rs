@@ -1,5 +1,8 @@
-//! One explicit settings action prepares the official PawnIO driver. No
-//! installer URL, executable path or service name is accepted from IPC/CLI.
+//! One explicit settings action prepares the PawnIO driver the user installed
+//! themselves: it checks the registration and starts the driver. Argus never
+//! downloads or runs a PawnIO setup; without one installed it says that
+//! PawnIO must be installed manually. No executable path or service name is
+//! accepted from IPC/CLI.
 mod device;
 mod legacy;
 mod package;
@@ -10,26 +13,19 @@ mod store;
 use std::borrow::Cow;
 use std::fmt;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use windows::Win32::Storage::FileSystem::CreateDirectoryW;
-use windows::Win32::System::Com::CoCreateGuid;
 use windows::Win32::System::Services::*;
 use windows::Win32::System::Threading::INFINITE;
 use windows::core::PCWSTR;
 
 use crate::util::{Handle, Result, io, wide, win};
 use crate::{security, util};
-use plan::{
-    Plan, current_plan, finish_preparation, install_or_repair, installer_exit,
-    migrate_then_install, normalize_installer_exit, package_version, reinstall, start_precheck,
-};
+use plan::{Plan, current_plan, finish_preparation, start_precheck};
 use probe::{Inspection, inspect_with_trace, open, program_files, protect_setup_path, state};
 
 pub use probe::diagnostic_status;
@@ -53,9 +49,8 @@ pub(crate) const CLEANUP_ARG: &str = "--argus-sensor-setup-remove";
 const SETUP_LOCK: &str = "install.lock";
 const INSTALLER: &str = "PawnIO_setup.exe";
 const LEGACY_INSTALLER: &str = "PawnIO_legacy_setup.exe";
-const DOWNLOAD_FAILED: u32 = 0x2000_0101;
-const PACKAGE_INVALID: u32 = 0x2000_0102;
-const SIGNATURE_INVALID: u32 = 0x2000_0103;
+/// No usable PawnIO is installed: the user installs it themselves.
+const INSTALL_REQUIRED: u32 = 0x2000_0101;
 const FOREIGN_DRIVER: u32 = 0x2000_0104;
 const FOREIGN_DRIVER_SERVICE_TYPE: u32 = 0x2000_0110;
 const FOREIGN_DRIVER_DRIVER_PATH: u32 = 0x2000_0111;
@@ -76,8 +71,6 @@ const UNSAFE_DRIVER_PATH_BASE: u32 = 0x2000_0120;
 const REBOOT_REQUIRED: u32 = 3010;
 const MIN_VERSION: (u32, u32, u32, u32) = (2, 2, 0, 0);
 const MIN_DEVICE_VERSION: u32 = (MIN_VERSION.0 << 16) | (MIN_VERSION.1 << 8) | MIN_VERSION.2;
-const INSTALL_ARGS: [&str; 2] = ["-install", "-silent"];
-const UNINSTALL_ARGS: [&str; 2] = ["-uninstall", "-silent"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,9 +97,9 @@ impl ForeignDriverReason {
 pub enum DriverError {
     Unsupported,
     ServiceRequired,
-    Download,
-    PackageInvalid,
-    SignatureInvalid,
+    /// PawnIO is not installed (or its installation needs a repair only its
+    /// own setup can make): the user installs it manually.
+    InstallRequired,
     ForeignDriver {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<ForeignDriverReason>,
@@ -155,9 +148,7 @@ impl DriverError {
         match self {
             Self::Unsupported => "kernel sensor driver unsupported on this architecture".into(),
             Self::ServiceRequired => "privileged service required for kernel sensor driver".into(),
-            Self::Download => argus_core::diagnostics::code(DOWNLOAD_FAILED).into(),
-            Self::PackageInvalid => argus_core::diagnostics::code(PACKAGE_INVALID).into(),
-            Self::SignatureInvalid => argus_core::diagnostics::code(SIGNATURE_INVALID).into(),
+            Self::InstallRequired => argus_core::diagnostics::code(INSTALL_REQUIRED).into(),
             Self::ForeignDriver { reason } => argus_core::diagnostics::code(
                 reason.map_or(FOREIGN_DRIVER, ForeignDriverReason::code),
             )
@@ -259,9 +250,7 @@ fn error_from_code_with_context(
         };
     }
     match code {
-        DOWNLOAD_FAILED => DriverError::Download,
-        PACKAGE_INVALID => DriverError::PackageInvalid,
-        SIGNATURE_INVALID => DriverError::SignatureInvalid,
+        INSTALL_REQUIRED => DriverError::InstallRequired,
         FOREIGN_DRIVER => DriverError::ForeignDriver { reason: None },
         FOREIGN_DRIVER_SERVICE_TYPE => DriverError::ForeignDriver {
             reason: Some(ForeignDriverReason::ServiceType),
@@ -384,167 +373,6 @@ fn protected_dir(path: &Path) -> Result<Handle> {
     protect_setup_path(path)
 }
 
-fn stage_package(path: &Path, bytes: &[u8], manifest: &package::Manifest) -> Result<std::fs::File> {
-    let mut file = util::file_stage(
-        "PawnIO staging file creation",
-        path,
-        crate::layout::new_protected_file(path),
-    )?;
-    util::file_stage(
-        "PawnIO staging write/sync",
-        path,
-        file.write_all(bytes)
-            .and_then(|_| file.sync_all())
-            .map_err(io),
-    )?;
-    drop(file);
-    util::file_stage(
-        "PawnIO staged package verification",
-        path,
-        package::verify(path, manifest),
-    )
-}
-
-type InstallerExits = std::cell::RefCell<Vec<(&'static str, u32)>>;
-
-fn run_installer(
-    path: &Path,
-    args: &[&str],
-    legacy: bool,
-    attempts: &InstallerExits,
-) -> Result<()> {
-    // Never kill an installer mid-operation or delete its executable while running.
-    let directory = path.parent().ok_or(87u32)?;
-    let code = util::file_stage(
-        "PawnIO installer process",
-        path,
-        Command::new(path)
-            .args(args)
-            .current_dir(directory)
-            // 2.0.1 renames removed files into TEMP, which must be on the same
-            // volume as Program Files. Only this child gets the protected TEMP.
-            .env("TEMP", directory)
-            .env("TMP", directory)
-            .creation_flags(0x08000000)
-            .status()
-            .map_err(io),
-    )?
-    .code();
-    let action = if legacy {
-        "legacy uninstall"
-    } else if args == UNINSTALL_ARGS {
-        "uninstall"
-    } else {
-        "install"
-    };
-    attempts
-        .borrow_mut()
-        .push((action, code.unwrap_or(31) as u32));
-    installer_exit(normalize_installer_exit(code, legacy))
-}
-
-/// Stops a driver other software registered before the official setup takes
-/// its registration over, so that the official driver loads without a
-/// restart. One that cannot stop (still in use, or loaded for a PnP node) is
-/// left to the setup, which then asks for a restart (3010). Its file is never
-/// started, changed or removed.
-fn stop_for_replacement() {
-    let Ok(Some(service)) = open(SERVICE_STOP | SERVICE_QUERY_STATUS) else {
-        return;
-    };
-    let mut status = SERVICE_STATUS::default();
-    if let Err(error) = unsafe { ControlService(service.0, SERVICE_CONTROL_STOP, &mut status) } {
-        let code = win(error);
-        // 1062: not running.
-        if code != 1062 {
-            argus_core::diagnostics::warn(
-                "PawnIO replacement stop",
-                argus_core::diagnostics::code(code),
-            );
-        }
-        return;
-    }
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while Instant::now() < deadline {
-        match state(&service) {
-            Ok(status) if status.dwCurrentState != SERVICE_STOPPED => {}
-            _ => return,
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    argus_core::diagnostics::warn("PawnIO replacement stop", "still stopping after 10 s");
-}
-
-fn install_package(
-    root: &Path,
-    migrate: bool,
-    replace: bool,
-    attempts: &InstallerExits,
-) -> Result<()> {
-    // Acquire both payloads before touching a working legacy installation.
-    let bytes = package::download(package::manifest())?;
-    let legacy_bytes = migrate
-        .then(|| package::download(package::legacy_manifest()))
-        .transpose()?;
-    let id = unsafe { CoCreateGuid() }.map_err(win)?;
-    let directory = root.join(format!("{id:?}"));
-    let guard = protected_dir(&directory)?;
-    let installer = directory.join(INSTALLER);
-    let legacy_installer = directory.join(LEGACY_INSTALLER);
-    let result = (|| {
-        let _verified = stage_package(&installer, &bytes, package::manifest())?;
-        let uninstall = || run_installer(&installer, &UNINSTALL_ARGS, false, attempts);
-        let install = || {
-            install_or_repair(
-                || run_installer(&installer, &INSTALL_ARGS, false, attempts),
-                uninstall,
-                || legacy::registration().ok().flatten(),
-                package_version(),
-            )
-        };
-        if let Some(bytes) = legacy_bytes {
-            let _legacy_verified =
-                stage_package(&legacy_installer, &bytes, package::legacy_manifest())?;
-            // Other monitoring software can change the shared service while downloading.
-            // Recheck its type, full driver digest, protected path and uninstall metadata.
-            // Release driver path pins before the official uninstaller removes those files.
-            if current_plan()? != Plan::MigrateLegacy {
-                return Err(LEGACY_LAYOUT);
-            }
-            legacy::protect_installation(&program_files()?)?;
-            migrate_then_install(
-                || run_installer(&legacy_installer, &UNINSTALL_ARGS, true, attempts),
-                || match open(SERVICE_QUERY_STATUS) {
-                    Ok(service) => Ok(service.is_none()),
-                    Err(1072) => Ok(false),
-                    Err(error) => Err(error),
-                },
-                install,
-            )
-        } else {
-            // Rechecked: other software may have repaired the node meanwhile.
-            match current_plan() {
-                Err(FOREIGN_DRIVER_THIRD_PARTY_LOCATION) if replace => {
-                    plan::check_registration(Plan::Install, legacy::registration)?;
-                    stop_for_replacement();
-                    install()
-                }
-                plan => match plan? {
-                    Plan::Install | Plan::RepairMissingImage => install(),
-                    Plan::Reinstall => reinstall(uninstall, install),
-                    Plan::Ready | Plan::Start => Ok(()),
-                    Plan::MigrateLegacy => Err(LEGACY_LAYOUT),
-                },
-            }
-        }
-    })();
-    let _ = fs::remove_file(&legacy_installer);
-    let _ = fs::remove_file(&installer);
-    drop(guard);
-    let _ = fs::remove_dir(&directory);
-    result
-}
-
 /// `replace`: the user agreed to replace a registration other software made
 /// outside the official folders (`REPLACE_ARG`).
 pub(crate) fn run_helper(replace: bool) -> Result<()> {
@@ -576,29 +404,10 @@ pub(crate) fn run_helper(replace: bool) -> Result<()> {
     // What the setups of Argus 0.5 and earlier left (a portable Argus never
     // runs the installer's maintenance that removes it otherwise).
     let _ = retire_legacy_setup();
-    let result = preparation_plan(replace).and_then(|plan| {
-        let migrate = plan == Plan::MigrateLegacy;
-        let attempts = InstallerExits::default();
-        let mut before = None;
-        let result = finish_preparation(
-            plan,
-            || {
-                before = Some(store::snapshot());
-                install_package(&root, migrate, replace, &attempts)
-            },
-            start,
-        );
-        let attempts = attempts.into_inner();
-        if let Some(before) = before
-            && (result.is_err() || attempts.iter().any(|(_, code)| *code != 0))
-        {
-            let after = store::snapshot();
-            argus_core::diagnostics::warn("PawnIO installation", format!(
-                "plan={plan:?}; before=[{before}]; raw_exits={attempts:?}; after=[{after}]; result={result:?}"
-            ));
-        }
-        result
-    });
+    // A plan that needs PawnIO's own setup is left to the user, who installs
+    // PawnIO manually: nothing is downloaded or run here.
+    let result = preparation_plan(replace)
+        .and_then(|plan| finish_preparation(plan, || Err(INSTALL_REQUIRED), start));
     drop(lock);
     drop(pin);
     drop(_base);
@@ -708,8 +517,12 @@ pub fn ensure_ready(replace: bool) -> std::result::Result<(), DriverError> {
     require_service()?;
     let install_dir = crate::layout::root().ok();
     let map_code = |code| error_from_code(code, install_dir.as_deref());
-    if preparation_plan(replace).map_err(map_code)? == Plan::Ready {
-        return Ok(());
+    match preparation_plan(replace).map_err(map_code)? {
+        Plan::Ready => return Ok(()),
+        Plan::Start => {}
+        Plan::Install | Plan::RepairMissingImage | Plan::Reinstall | Plan::MigrateLegacy => {
+            return Err(DriverError::InstallRequired);
+        }
     }
     elevate_and_prepare(install_dir.as_deref(), replace)?;
     if current_plan().map_err(map_code)? != Plan::Ready {
@@ -772,18 +585,6 @@ fn elevate_and_prepare(
         }
     }
     Ok(())
-}
-
-/// Read-only verification for the developer probe; never launches the file.
-pub fn verify_installer(path: &Path) -> std::result::Result<&'static str, DriverError> {
-    package::verify(path, package::manifest()).map_err(|code| error_from_code(code, None))?;
-    Ok(package::version())
-}
-
-/// Exercises the real HTTPS download and digest check without writing or running it.
-pub fn verify_installer_download() -> std::result::Result<&'static str, DriverError> {
-    package::download(package::manifest()).map_err(|code| error_from_code(code, None))?;
-    Ok(package::version())
 }
 
 #[cfg(test)]
@@ -927,16 +728,6 @@ mod tests {
             image_version(&unsigned, &mut Inspection::default()),
             Err(FOREIGN_DRIVER_IDENTITY)
         );
-        package::verify(
-            &Path::new(&root).join("2.0.1/PawnIO_setup.exe"),
-            package::legacy_manifest(),
-        )
-        .unwrap();
-        package::verify(
-            &Path::new(&root).join("2.2.0/PawnIO_setup.exe"),
-            package::manifest(),
-        )
-        .unwrap();
     }
 
     #[test]
@@ -984,57 +775,6 @@ mod tests {
     }
 
     #[test]
-    fn a_repeated_install_uninstalls_its_own_registration_first() {
-        let pinned = Some((2, 2, 0, 0));
-        let run = |first: u32, registered: Option<(u32, u32, u32, u32)>| {
-            let order = std::cell::RefCell::new(Vec::new());
-            let result = install_or_repair(
-                || {
-                    let mut order = order.borrow_mut();
-                    order.push("install");
-                    if order.len() == 1 && first != 0 {
-                        Err(first)
-                    } else {
-                        Ok(())
-                    }
-                },
-                || {
-                    order.borrow_mut().push("uninstall");
-                    Ok(())
-                },
-                || registered,
-                pinned,
-            );
-            (result, order.into_inner())
-        };
-        // The service was deleted or pointed at another driver while the
-        // pinned version stayed registered.
-        for registered in [(2, 2, 0, 0), (2, 1, 0, 0)] {
-            assert_eq!(
-                run(183, Some(registered)),
-                (Ok(()), vec!["install", "uninstall", "install"])
-            );
-        }
-        // A newer registration belongs to other software; none at all leaves
-        // nothing to uninstall.
-        assert_eq!(
-            run(183, Some((2, 3, 0, 0))),
-            (Err(NEWER_INSTALLED), vec!["install"])
-        );
-        assert_eq!(run(183, None), (Err(INSTALL_CONFLICT), vec!["install"]));
-        assert_eq!(
-            install_or_repair(|| Err(183), || Ok(()), || pinned, pinned),
-            Err(INSTALL_CONFLICT)
-        );
-        assert_eq!(run(0, Some((2, 2, 0, 0))), (Ok(()), vec!["install"]));
-        assert_eq!(run(3010, Some((2, 2, 0, 0))), (Err(3010), vec!["install"]));
-        assert_eq!(
-            install_or_repair(|| Err(183), || Err(5), || Some((2, 2, 0, 0)), pinned),
-            Err(5)
-        );
-    }
-
-    #[test]
     fn missing_device_node_is_reinstalled_without_downgrading() {
         let pinned = package_version();
         assert!(pinned.is_some_and(|version| version >= MIN_VERSION));
@@ -1049,95 +789,6 @@ mod tests {
         assert_eq!(parse_version("2.2.0.7"), Some((2, 2, 0, 7)));
         for text in ["2.2", "2.x.0", "", "1.2.3.4.5"] {
             assert_eq!(parse_version(text), None);
-        }
-
-        for code in [1223, 5, 1641] {
-            assert_eq!(
-                reinstall(|| Err(code), || panic!("uninstall failed")),
-                Err(code)
-            );
-        }
-        let order = std::cell::RefCell::new(Vec::new());
-        finish_preparation(
-            Plan::Reinstall,
-            || {
-                reinstall(
-                    || {
-                        order.borrow_mut().push("uninstall");
-                        Ok(())
-                    },
-                    || {
-                        order.borrow_mut().push("install");
-                        Ok(())
-                    },
-                )
-            },
-            || {
-                order.borrow_mut().push("start");
-                Ok(())
-            },
-        )
-        .unwrap();
-        assert_eq!(*order.borrow(), ["uninstall", "install", "start"]);
-        assert_eq!(UNINSTALL_ARGS, ["-uninstall", "-silent"]);
-    }
-
-    #[test]
-    fn legacy_migration_stops_on_failure_or_pending_removal() {
-        for code in [1223, 3010, 1641, 5, 1061, 1072] {
-            assert_eq!(
-                migrate_then_install(
-                    || Err(code),
-                    || panic!("uninstall failed"),
-                    || panic!("uninstall failed"),
-                ),
-                Err(code)
-            );
-        }
-        assert_eq!(
-            migrate_then_install(
-                || Ok(()),
-                || Ok(false),
-                || panic!("old service still registered"),
-            ),
-            Err(REBOOT_REQUIRED)
-        );
-        let order = std::cell::RefCell::new(Vec::new());
-        migrate_then_install(
-            || {
-                order.borrow_mut().push("uninstall");
-                Ok(())
-            },
-            || {
-                order.borrow_mut().push("removed");
-                Ok(true)
-            },
-            || {
-                order.borrow_mut().push("install");
-                Ok(())
-            },
-        )
-        .unwrap();
-        assert_eq!(*order.borrow(), ["uninstall", "removed", "install"]);
-        assert_eq!(
-            migrate_then_install(|| Ok(()), || Ok(true), || Err(5)),
-            Err(5)
-        );
-    }
-
-    #[test]
-    fn legacy_ntstatus_is_preserved_as_a_dos_error() {
-        assert_eq!(normalize_installer_exit(Some(0), true), Some(0));
-        assert_eq!(
-            normalize_installer_exit(Some(0xc0000022u32 as i32), true),
-            Some(5)
-        );
-        assert_eq!(
-            normalize_installer_exit(Some(0xc0000022u32 as i32), false),
-            Some(0xc0000022u32 as i32)
-        );
-        for code in [3010, 1072, 1223] {
-            assert_eq!(normalize_installer_exit(Some(code), true), Some(code));
         }
     }
 
@@ -1311,17 +962,16 @@ mod tests {
 
     #[test]
     fn cancellation_failure_and_reboot_never_start_collection() {
-        for code in [1223, 3010, 1641, 5] {
+        for code in [1223, 3010, 1641, 5, INSTALL_REQUIRED] {
             assert_eq!(
                 finish_preparation(
                     Plan::Install,
-                    || installer_exit(Some(code)),
+                    || Err(code),
                     || panic!("installation did not finish")
                 ),
-                Err(code as u32)
+                Err(code)
             );
         }
-        assert!(installer_exit(None).is_err());
         assert!(
             finish_preparation(
                 Plan::Start,
@@ -1353,7 +1003,6 @@ mod tests {
         assert_eq!(plan(true, true, false), Plan::Start);
         assert_eq!(plan(true, true, true), Plan::Ready);
         assert!((3, 0, 0, 0) > MIN_VERSION);
-        assert_eq!(INSTALL_ARGS, ["-install", "-silent"]);
     }
 
     #[test]
@@ -1404,7 +1053,7 @@ mod tests {
 
         let dummy_path = std::env::temp_dir().join(format!(
             "argus-foreign-identity-{:?}.sys",
-            unsafe { CoCreateGuid() }.unwrap()
+            unsafe { windows::Win32::System::Com::CoCreateGuid() }.unwrap()
         ));
         fs::write(&dummy_path, b"not-a-valid-pawnio-driver").unwrap();
         let mut identity_trace = Inspection::default();
@@ -1742,7 +1391,7 @@ mod tests {
     }
 
     fn scratch_setup_folder() -> PathBuf {
-        let id = unsafe { CoCreateGuid() }.unwrap();
+        let id = unsafe { windows::Win32::System::Com::CoCreateGuid() }.unwrap();
         let root = std::env::temp_dir().join(format!("argus-setup-{id:?}"));
         fs::create_dir(&root).unwrap();
         root
@@ -1776,7 +1425,10 @@ mod tests {
     #[test]
     fn uninstall_removes_reports_lock_and_staging_by_name_only() {
         let root = scratch_setup_folder();
-        let staging = root.join(format!("{:?}", unsafe { CoCreateGuid() }.unwrap()));
+        let staging = root.join(format!(
+            "{:?}",
+            unsafe { windows::Win32::System::Com::CoCreateGuid() }.unwrap()
+        ));
         let other = root.join("other");
         for dir in [&staging, &other] {
             fs::create_dir(dir).unwrap();

@@ -1,14 +1,14 @@
-//! Release notes reader, changelog fold transitions, and update dialog.
+//! Release notes reader, changelog fold transitions, and the dialog of what
+//! this version changed.
 use super::super::*;
 use super::{
     CARD_HOVER_MS, FOLD_MAX_MS, FOLD_MIN_MS, FOLD_MS_PER_PX, FOLD_UNMEASURED_MS, ITEM_HOVER_MS,
     RISE_DISTANCE, RISE_LENGTH, RISE_STEP, RISE_STEPS, ROW_HOVER_MS, between, changelog, ease,
-    offered_releases, tabular, version,
+    tabular, version,
 };
-use crate::updater::{UpdatePhase, UpdateStatus};
 use gpui_kit::component::dialog::Dialog;
 use release_notes::{Kind, Note};
-use widgets::{ButtonExt, Tone};
+use widgets::Tone;
 
 impl Desktop {
     pub(in crate::frontend) fn update_head(&self, title: String, subtitle: String) -> AnyElement {
@@ -38,48 +38,20 @@ impl Desktop {
             .into_any_element()
     }
 
-    /// The channel and release date of `version` ("Stable · Released Oct 22").
-    pub(in crate::frontend) fn update_subtitle(
-        &self,
-        status: Option<&UpdateStatus>,
-        target: &str,
-        offer: bool,
-    ) -> String {
-        let releases = if offer {
-            status.map(offered_releases).unwrap_or_default()
-        } else {
-            changelog()
-        };
+    /// The release date of `version` ("Released Oct 22").
+    pub(in crate::frontend) fn update_subtitle(&self, target: &str) -> String {
         let wanted = version(target);
-        let date = releases
+        changelog()
             .iter()
             .find(|r| wanted.is_some() && version(&r.version) == wanted)
             .map(|r| r.date.clone())
-            .filter(|d| !d.is_empty());
-        let beta = wanted.is_some_and(|v| !v.pre.is_empty());
-        [
-            offer.then(|| {
-                label(if beta {
-                    "updates.dialog.beta"
-                } else {
-                    "updates.dialog.stable"
-                })
-            }),
-            date.map(|date| tr!("updates.dialog.released", date = date)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ")
+            .filter(|d| !d.is_empty())
+            .map(|date| tr!("updates.dialog.released", date = date))
+            .unwrap_or_default()
     }
 
-    /// This version beside the next one.
-    pub(in crate::frontend) fn update_versions(
-        &self,
-        from: Option<&str>,
-        to: &str,
-        installed: bool,
-    ) -> AnyElement {
+    /// The version before beside this one.
+    pub(in crate::frontend) fn update_versions(&self, from: Option<&str>, to: &str) -> AnyElement {
         let p = self.nav.palette;
         let Some(from) = from.filter(|f| !f.is_empty() && !to.is_empty()) else {
             return div().into_any_element();
@@ -123,25 +95,9 @@ impl Desktop {
             .flex()
             .items_center()
             .gap(px(10.))
-            .child(tile(
-                if installed {
-                    "updates.dialog.previous"
-                } else {
-                    "updates.dialog.current"
-                },
-                from.to_owned(),
-                false,
-            ))
+            .child(tile("updates.dialog.previous", from.to_owned(), false))
             .child(icon("ArrowRightIcon", p.muted))
-            .child(tile(
-                if installed {
-                    "updates.dialog.current"
-                } else {
-                    "updates.dialog.next"
-                },
-                to.to_owned(),
-                true,
-            ))
+            .child(tile("updates.dialog.current", to.to_owned(), true))
             .into_any_element()
     }
 
@@ -153,14 +109,13 @@ impl Desktop {
     /// folded (all open with `open_all`). A release folds and unfolds by
     /// easing its own height, the dialog following at once; the count's row
     /// opens or folds them all. The parts come into the dialog `dialog` one
-    /// after another from step `first` (`rise`). The releases are those the
-    /// update `status` offers, or without one those of the app's changelog.
+    /// after another from step `first` (`rise`). The releases are those of
+    /// the app's changelog.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::frontend) fn release_reader(
         &self,
         dialog: u64,
         first: usize,
-        status: Option<&UpdateStatus>,
         from: Option<&str>,
         to: &str,
         open_all: bool,
@@ -168,15 +123,7 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.nav.palette;
-        let offer = status.is_some();
-        let all = match status {
-            Some(status) => offered_releases(status),
-            None => changelog(),
-        };
-        let earlier = offer
-            && !all.is_empty()
-            && from.is_some_and(|from| all.iter().all(|r| version(&r.version) > version(from)));
-        let entries = between(all, from, to);
+        let entries = between(changelog(), from, to);
         let reader = div().flex().flex_col().gap(px(12.));
         if entries.is_empty() {
             let content = div()
@@ -355,11 +302,6 @@ impl Desktop {
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .child(format!("v{}", release.version)),
                                 )
-                                .when(offer && index == 0, |b| {
-                                    b.child(
-                                        self.release_badge(label("updates.dialog.next"), p.accent),
-                                    )
-                                })
                                 .child(
                                     div()
                                         .text_size(theme::font(12.))
@@ -408,20 +350,6 @@ impl Desktop {
                     ),
                 )
                 .child(self.rise("update-rise-list", dialog, first + 1, list, cx));
-        }
-        if earlier {
-            reader = reader.child(
-                self.rise(
-                    "update-rise-earlier",
-                    dialog,
-                    first + 2,
-                    div()
-                        .text_size(theme::font(12.))
-                        .text_color(p.muted)
-                        .child(label("updates.dialog.earlier")),
-                    cx,
-                ),
-            );
         }
         reader.into_any_element()
     }
@@ -541,42 +469,6 @@ impl Desktop {
             .into_any_element()
     }
 
-    /// The update dialog's main action: install a ready update, or open the
-    /// release page for a portable copy.
-    pub(in crate::frontend) fn update_primary(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(status) = self.held.updates.get() else {
-            return;
-        };
-        match status.state {
-            UpdatePhase::Ready => {
-                self.prefs.set("update.from", &self.held.info.version);
-                self.install_update(window, cx);
-            }
-            UpdatePhase::Available => {
-                let version = status.version.clone().unwrap_or_default();
-                self.request(
-                    crate::app_command::AppCommand::OpenReleasePage { version },
-                    None,
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-                self.close_overlay(window, cx);
-            }
-            UpdatePhase::Disabled
-            | UpdatePhase::Idle
-            | UpdatePhase::Checking
-            | UpdatePhase::UpToDate
-            | UpdatePhase::Downloading
-            | UpdatePhase::Installing
-            | UpdatePhase::Error => {}
-        }
-    }
-
     pub(in crate::frontend) fn update_dialog(
         &self,
         dialog: Dialog,
@@ -584,194 +476,24 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Dialog {
-        let p = self.nav.palette;
         let id = modal.id;
-        let offer = modal.kind == super::super::dialogs::ModalKind::Update;
-        let status = self.held.updates.get();
-        // The updater's state while the dialog offers an update; none before
-        // the status came.
-        let state = status.filter(|_| offer).map(|status| status.state);
         // The installed build: what the changelog inside it describes.
-        let current = if offer {
-            self.held.info.version.clone()
-        } else {
-            env!("CARGO_PKG_VERSION").to_owned()
-        };
-        let target = if offer {
-            status
-                .and_then(|status| status.version.clone())
-                .unwrap_or_default()
-        } else {
-            current.clone()
-        };
-        let from = if offer {
-            Some(current.clone())
-        } else {
-            modal.args["from"].as_str().map(str::to_owned)
-        };
-        let starting = self.overlay.busy.contains("install");
-        let busy = starting || state == Some(UpdatePhase::Installing);
-        let title = if !offer {
-            tr!("updates.dialog.installed", version = target)
-        } else {
-            match state {
-                Some(UpdatePhase::Available) => tr!("updates.dialog.available", version = target),
-                Some(UpdatePhase::Checking | UpdatePhase::Downloading) if !target.is_empty() => {
-                    tr!("updates.dialog.downloading", version = target)
-                }
-                Some(UpdatePhase::Checking | UpdatePhase::Downloading) => {
-                    label("settings.update.status.checking")
-                }
-                Some(UpdatePhase::Installing) => label("updates.dialog.installing"),
-                Some(UpdatePhase::Ready) => tr!("updates.dialog.ready", version = target),
-                Some(
-                    other @ (UpdatePhase::Disabled
-                    | UpdatePhase::Idle
-                    | UpdatePhase::UpToDate
-                    | UpdatePhase::Error),
-                ) => label(&format!("settings.update.status.{}", other.as_str())),
-                // The updater has not told of itself yet.
-                None => label("settings.update.status.idle"),
-            }
-        };
-        let subtitle = self.update_subtitle(status, &target, offer);
-        let can_install =
-            offer && matches!(state, Some(UpdatePhase::Ready | UpdatePhase::Installing));
-        let can_download = offer && state == Some(UpdatePhase::Available);
-        // The installer's size, once known.
-        let total = status
-            .and_then(|status| status.total)
-            .filter(|total| *total > 0)
-            .map(|total| total as f64);
-        let received = status.map_or(0., |status| status.received as f64);
-        let fact = |glyph: &str, text: String, color: Hsla| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .text_size(theme::font(12.))
-                .text_color(color)
-                .child(icon(glyph, color).size(px(14.)))
-                .child(text)
-        };
-        let mut facts = div().flex().flex_wrap().gap(px(16.));
-        if offer {
-            if let Some(total) = total {
-                facts = facts.child(fact(
-                    "UpdateIcon",
-                    if state == Some(UpdatePhase::Downloading) {
-                        tr!(
-                            "updates.dialog.progress",
-                            received = theme::bytes(received, false),
-                            total = theme::bytes(total, false)
-                        )
-                    } else {
-                        theme::bytes(total, false)
-                    },
-                    p.muted,
-                ));
-            }
-            if can_install {
-                facts = facts.child(fact(
-                    "ShieldIcon",
-                    label("updates.dialog.verified"),
-                    p.network,
-                ));
-            }
-            if let Some(source) = status.and_then(|status| status.source.as_deref()) {
-                facts = facts.child(fact(
-                    "GlobeIcon",
-                    tr!("updates.dialog.source", source = source),
-                    p.muted,
-                ));
-            }
-        }
-        let failure = self
-            .overlay
-            .errors
-            .get("install")
-            .map(|error| error.text.clone())
-            .or_else(|| {
-                status
-                    .filter(|_| state == Some(UpdatePhase::Error))
-                    .and_then(|status| status.error.clone())
-            })
-            .filter(|f| !f.is_empty());
-        let target_open = target.clone();
-        let mut footer = self.dialog_footer().child(
-            self.btn(
-                format!("modal-{id}-github"),
-                label("updates.dialog.github"),
-                Some("ExternalIcon"),
-                Tone::Ghost,
-            )
-            .mr_auto()
-            .inert(target.is_empty())
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.request(
-                    crate::app_command::AppCommand::OpenReleasePage {
-                        version: target_open.clone(),
-                    },
-                    None,
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-            })),
-        );
+        let target = env!("CARGO_PKG_VERSION").to_owned();
+        let from = modal.args["from"].as_str().map(str::to_owned);
+        let title = tr!("updates.dialog.installed", version = target);
+        let subtitle = self.update_subtitle(&target);
         let primary = self.focus_for(&format!("modal-{id}-primary"), cx);
-        if can_install {
-            footer = footer.child(
-                self.btn(format!("modal-{id}-install"), "", None, Tone::Accent)
-                    .min_w(px(96.))
-                    .track_focus(&primary)
-                    .when(busy, |b| {
-                        b.child(self.spinner(14., p.on_accent))
-                            .child(label("updates.dialog.starting"))
-                    })
-                    .when(!busy, |b| b.child(label("updates.dialog.install")))
-                    .inert(busy)
-                    .on_click(cx.listener(|this, _, window, cx| this.update_primary(window, cx))),
-            );
-        }
-        if can_download {
-            footer = footer.child(
-                self.btn(
-                    format!("modal-{id}-download"),
-                    label("updates.dialog.download"),
-                    Some("ExternalIcon"),
-                    Tone::Accent,
-                )
-                .min_w(px(96.))
-                .track_focus(&primary)
-                .on_click(cx.listener(|this, _, window, cx| this.update_primary(window, cx))),
-            );
-        }
-        footer = if can_install || can_download {
-            footer.child(
-                self.btn(
-                    format!("modal-{id}-later"),
-                    label("updates.dialog.later"),
-                    None,
-                    Tone::Plain,
-                )
-                .min_w(px(96.))
-                .inert(busy)
-                .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
+        let footer = self.dialog_footer().child(
+            self.btn(
+                format!("modal-{id}-close"),
+                label("updates.dialog.close"),
+                None,
+                Tone::Accent,
             )
-        } else {
-            footer.child(
-                self.btn(
-                    format!("modal-{id}-close"),
-                    label("updates.dialog.close"),
-                    None,
-                    Tone::Accent,
-                )
-                .min_w(px(96.))
-                .track_focus(&primary)
-                .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
-            )
-        };
+            .min_w(px(96.))
+            .track_focus(&primary)
+            .on_click(cx.listener(|this, _, window, cx| this.close_overlay(window, cx))),
+        );
         dialog
             .child(
                 self.dialog_body(id).child(
@@ -793,103 +515,23 @@ impl Desktop {
                             "update-rise-versions",
                             id,
                             1,
-                            self.update_versions(from.as_deref(), &target, !offer),
+                            self.update_versions(from.as_deref(), &target),
                             cx,
                         ))
-                        .when(offer, |d| {
-                            let progress = matches!(
-                                state,
-                                Some(UpdatePhase::Downloading | UpdatePhase::Checking)
-                            )
-                            .then(|| {
-                                self.progress_bar(
-                                    total.map(|total| (received / total).min(1.) as f32),
-                                    cx,
-                                )
-                            });
-                            d.child(
-                                self.rise(
-                                    "update-rise-facts",
-                                    id,
-                                    2,
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(14.))
-                                        .child(facts)
-                                        .children(progress),
-                                    cx,
-                                ),
-                            )
-                        })
-                        // An offer opens its newest release; the notes of an
-                        // update installed open every release it brought.
+                        // The notes of an update installed open every
+                        // release it brought.
                         .child(self.release_reader(
                             id,
                             3,
-                            status.filter(|_| offer),
                             from.as_deref(),
                             &target,
-                            !offer,
+                            true,
                             window,
                             cx,
-                        ))
-                        .when(can_install, |d| {
-                            d.child(
-                                self.rise(
-                                    "update-rise-hint",
-                                    id,
-                                    6,
-                                    div()
-                                        .text_size(theme::font(12.))
-                                        .text_color(p.muted)
-                                        .child(label("updates.dialog.hint")),
-                                    cx,
-                                ),
-                            )
-                        })
-                        .when(can_download, |d| {
-                            d.child(
-                                self.rise(
-                                    "update-rise-portable",
-                                    id,
-                                    6,
-                                    div()
-                                        .text_size(theme::font(12.))
-                                        .text_color(p.muted)
-                                        .child(label("updates.dialog.portable")),
-                                    cx,
-                                ),
-                            )
-                        })
-                        .when_some(failure, |d, failure| {
-                            d.child(
-                                div()
-                                    .text_size(theme::font(12.))
-                                    .text_color(p.danger)
-                                    .child(failure),
-                            )
-                        }),
+                        )),
                 ),
             )
             .footer(self.measure(id, 1).child(footer))
-    }
-
-    /// A small tag beside a release's version.
-    fn release_badge(&self, text: String, color: Hsla) -> AnyElement {
-        div()
-            .flex_shrink_0()
-            .h(px(20.))
-            .px(px(7.))
-            .flex()
-            .items_center()
-            .rounded(px(10.))
-            .bg(color.opacity(0.14))
-            .text_size(theme::font(11.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme::mix(color, self.nav.palette.ink, 0.3))
-            .child(text)
-            .into_any_element()
     }
 
     /// A kind's tag: its colour's dot, the heading and the number of changes.
@@ -956,10 +598,13 @@ impl Desktop {
     ) -> AnyElement {
         let p = self.nav.palette;
         let markdown = |key: String, text: &str| {
+            // Links in the notes are drawn as plain text: nothing here opens
+            // a web page.
             gpui_kit::component::text::TextView::markdown(
                 SharedString::from(key),
                 SharedString::from(text.to_owned()),
             )
+            .link(|_, _| None)
         };
         let mut parts: Vec<AnyElement> = Vec::new();
         if let Some(notice) = &note.notice {

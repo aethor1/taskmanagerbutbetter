@@ -113,16 +113,13 @@ impl Desktop {
             .filter(|v| !app.is_empty() && *v != app)
             .map(|v| tr!("settings.privilege.outdated", service = v, app = app));
         let service_error = match status {
-            Some(status) if status.incompatible => Some(CardError::new(
-                label("settings.privilege.incompatible"),
-                Some(crate::help::Help::ServiceUpdate),
-            )),
-            Some(status) => status.error.as_ref().map(|issue| {
-                CardError::new(
-                    crate::errors::format_service_issue(issue),
-                    crate::errors::service_issue_help(issue),
-                )
-            }),
+            Some(status) if status.incompatible => {
+                Some(CardError::new(label("settings.privilege.incompatible")))
+            }
+            Some(status) => status
+                .error
+                .as_ref()
+                .map(|issue| CardError::new(crate::errors::format_service_issue(issue))),
             None => None,
         };
         let error = self
@@ -134,7 +131,7 @@ impl Desktop {
             .or(outdated.map(CardError::from))
             // The state could not be read at all.
             .or_else(|| self.overlay.errors.get("privilegeStatus").cloned());
-        let error = self.card_error_opt("privilegedService", error, cx);
+        let error = self.card_error_opt(error);
         // What brings a damaged installation back, where this account may:
         // an update, or a repair that authorizes anew and asks first.
         let repair = status
@@ -464,24 +461,6 @@ impl Desktop {
         } else {
             label("settings.sensors.off")
         };
-        let driver = self
-            .btn(
-                "sensor-driver",
-                label("settings.sensors.driver"),
-                Some("ExternalIcon"),
-                Tone::Plain,
-            )
-            .inert(busy)
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.request(
-                    crate::app_command::AppCommand::OpenSensorDriverPage,
-                    None,
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-            }))
-            .into_any_element();
         let switch = self.toggle(
             "kernel-sensors",
             label("settings.sensors.title"),
@@ -535,15 +514,12 @@ impl Desktop {
                     .flex()
                     .flex_col()
                     .child(label("settings.sensors.desc"))
+                    .child(label("settings.sensors.manualInstall"))
                     .child(div().text_color(p.muted).child(status.clone()))
                     .into_any_element(),
             ),
-            self.card_error_opt(
-                "kernelSensors",
-                self.overlay.errors.get("sensors").cloned(),
-                cx,
-            ),
-            vec![driver, switch],
+            self.card_error_opt(self.overlay.errors.get("sensors").cloned()),
+            vec![switch],
             first,
         );
         SectionCard::new(
@@ -551,6 +527,7 @@ impl Desktop {
             [
                 label("settings.sensors.title"),
                 label("settings.sensors.desc"),
+                label("settings.sensors.manualInstall"),
                 status,
                 "PawnIO".to_owned(),
             ],
@@ -733,11 +710,7 @@ impl Desktop {
             state,
             tone,
             note.into_any_element(),
-            self.card_error_opt(
-                "taskManager",
-                self.overlay.errors.get("taskmgr").cloned(),
-                cx,
-            ),
+            self.card_error_opt(self.overlay.errors.get("taskmgr").cloned()),
             controls,
             restorable
                 .map(|status| tr!("settings.taskManager.recovery", path = status.recovery_path)),
@@ -826,23 +799,10 @@ impl Desktop {
             .or_else(|| {
                 status
                     .and_then(|status| status.error.as_ref())
-                    .map(|error| {
-                        CardError::new(
-                            crate::errors::format_admin_error(error),
-                            crate::errors::admin_error_help(error),
-                        )
-                    })
+                    .map(|error| CardError::new(crate::errors::format_admin_error(error)))
             })
             .or_else(|| self.overlay.errors.get("administratorStatus").cloned());
-        let error = self.card_error_opt(
-            if onboarding {
-                "onboarding-administrator"
-            } else {
-                "administrator"
-            },
-            error,
-            cx,
-        );
+        let error = self.card_error_opt(error);
         let mut controls = vec![];
         if view.repair {
             controls.push(

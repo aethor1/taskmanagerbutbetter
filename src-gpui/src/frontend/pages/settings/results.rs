@@ -86,14 +86,6 @@ impl Desktop {
                     );
                 }
             }
-            // The pipe opened or closed: its state follows at once.
-            "set_ai_access" => self.request(
-                AppCommand::AiAccessStatus,
-                Some(Answer::AiAccess),
-                RequestMeta::default(),
-                window,
-                cx,
-            ),
             "administrator_status" => {
                 self.overlay.busy.remove("administratorStatus");
                 self.overlay.errors.remove("administratorStatus");
@@ -179,18 +171,6 @@ impl Desktop {
                     self.succeed_hotkey(true, String::new(), window, cx);
                 }
             }
-            "install_update" => {
-                self.overlay.busy.remove("install");
-            }
-            "set_update_settings" => {
-                if let AppReply::Settings(view) = reply {
-                    let proxy = view.settings.update_proxy.as_str();
-                    if crate::updater::PROXY_PRESETS.contains(&proxy) {
-                        self.overlay.proxy_draft = None;
-                        self.overlay.inputs.remove("proxyDraft");
-                    }
-                }
-            }
             "export_config" => {
                 self.overlay.busy.remove("configTransfer");
                 self.notify_toast(ToastKind::Success, label("settings.transfer.exported"));
@@ -258,8 +238,8 @@ impl Desktop {
     ) -> bool {
         use crate::app_command::{AppCommand, HostActionError, RequestMeta};
         let wrapped = |key: &str| argus_core::i18n::format(key, &[("error", &message)]);
-        // As the card shows it, with the guide's section on resolving it.
-        let failure = || CardError::new(message.to_owned(), error.help());
+        // As the card shows it.
+        let failure = || CardError::new(message.to_owned());
         match command {
             "manage_privileged_service" => {
                 self.overlay.busy.remove("privilege");
@@ -373,16 +353,6 @@ impl Desktop {
                     self.finish_hotkey(true, true, window, cx);
                 }
             }
-            "install_update" => {
-                self.overlay.busy.remove("install");
-                if matches!(error, HostActionError::Install(err) if err.cancelled) {
-                    self.notify_toast_for(ToastKind::Info, message.to_owned(), 4000);
-                } else {
-                    self.overlay
-                        .errors
-                        .insert("install".into(), message.to_owned().into());
-                }
-            }
             // Both take effect before they are saved (`OnMain::Saving`): a
             // failure here is the save alone, the switch stands.
             "set_language" => {
@@ -397,7 +367,6 @@ impl Desktop {
                 ToastKind::Error,
                 wrapped("settings.startup.closeToTray.error"),
             ),
-            "set_ai_access" => self.notify_toast(ToastKind::Error, wrapped("settings.ai.error")),
             "set_background_intervals" => {
                 self.notify_toast(ToastKind::Error, wrapped("settings.data.background.error"))
             }
@@ -418,7 +387,7 @@ impl Desktop {
             }
             "history_open_dir" => self.notify_toast(ToastKind::Error, message.to_owned()),
             "set_rules" => self.notify_toast(ToastKind::Error, wrapped("settings.rules.error")),
-            "set_update_settings" | "set_whats_new" | "set_update_notify" => {
+            "set_whats_new" => {
                 self.notify_toast(ToastKind::Error, wrapped("settings.update.error"))
             }
             "set_hardware_acceleration" => self.notify_toast(

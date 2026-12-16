@@ -6,7 +6,6 @@
     "privilege": "Permisos",
     "motion": "Animaciones",
     "data": "Datos e historial",
-    "ai": "Acceso de IA",
     "rules": "Reglas",
     "update": "Actualizaciones",
     "transfer": "Importación y exportación"
@@ -16,7 +15,6 @@
     "off": "Desactivado"
   },
   "refreshStatus": "Actualizar estado",
-  "errorHelp": "Cómo solucionarlo",
   "vitals": {
     "title": "Resumen de recursos",
     "desc": "El modo automático oculta el resumen si falta espacio en la ventana.",
@@ -505,74 +503,11 @@
   },
   "update": {
     "error": "No se pudo guardar la configuración de actualización: {error}",
-    "status": {
-      "loading": "Leyendo el estado de actualización…",
-      "disabled": "No se buscan actualizaciones",
-      "idle": "Aún no se han buscado actualizaciones",
-      "checking": "Buscando actualizaciones…",
-      "upToDate": "Argus está actualizado",
-      "available": "Nueva versión disponible: {version}",
-      "downloading": "Descargando {version}",
-      "downloadingPercent": "Descargando {version} · {percent} %",
-      "ready": "Argus {version} está listo",
-      "installing": "Iniciando el instalador de {version}…",
-      "error": "Error en la actualización"
-    },
     "current": "Versión actual {version} · {build}",
-    "detail": {
-      "ready": "La instalación requiere permiso de administrador. Argus se cierra durante la instalación y se reinicia cuando termina.",
-      "portable": "La versión portátil no se actualiza automáticamente. Descargue la nueva versión desde la página de lanzamiento.",
-      "downloaded": "Descargado {received} de {source}.",
-      "downloadedOf": "Se han descargado {received} de {total} desde {source}.",
-      "checked": "Última comprobación: {time}.",
-      "checkedFrom": "Última comprobación: {time}, de {source}.",
-      "source": "Las actualizaciones proceden de GitHub Releases o del servidor espejo oficial de Argus. Se verifica la firma del instalador antes de instalar."
-    },
-    "restart": "Reiniciar y actualizar",
-    "download": "Descargar",
-    "check": "Buscar actualizaciones",
-    "auto": {
-      "title": "Buscar actualizaciones automáticamente",
-      "desc": "Comprueba una vez al día. Las nuevas versiones se descargan en segundo plano y se instalan solo después de la confirmación."
-    },
     "whatsNew": {
       "title": "Mostrar novedades después de actualizar",
       "desc": "Al desactivarlo, solo aparece un aviso de actualización en la esquina inferior derecha.",
       "view": "Ver cambios de esta versión"
-    },
-    "channel": {
-      "label": "Canal de actualizaciones",
-      "desc": "Beta obtiene nuevas funciones antes, pero puede ser menos estable que Estable. Después de cambiar de Beta a Estable, Argus se actualiza solo una vez que una versión estable es más nueva que la actual.",
-      "stable": "Estable",
-      "beta": "Beta"
-    },
-    "route": {
-      "label": "Origen de descarga",
-      "desc": "Los proxies de GitHub son operados por terceros y pueden conocer la dirección IP de este equipo y los archivos que descarga. Los instaladores deben superar la comprobación de firma y de versión.",
-      "auto": "Automático (GitHub, espejo oficial, luego proxies)",
-      "direct": "GitHub solamente",
-      "proxy": "Solo mediante proxy de GitHub"
-    },
-    "proxy": {
-      "label": "Proxy de GitHub",
-      "fallback": "Si fallan GitHub y el servidor espejo oficial, Argus prueba este proxy y después los demás proxies integrados.",
-      "only": "Todas las solicitudes de actualización pasan por este proxy.",
-      "custom": "Personalizado…"
-    },
-    "custom": {
-      "title": "Proxy personalizado",
-      "desc": "Prefijo que se añade a las direcciones de GitHub. Debe usar https, por ejemplo, https://example.com/.",
-      "label": "Dirección del proxy personalizado",
-      "save": "Guardar"
-    },
-    "star": {
-      "title": "Recordatorio de estrella",
-      "desc": "Muestra una vez al día una tarjeta en la esquina inferior derecha de la ventana que invita a dar una estrella en GitHub."
-    },
-    "notify": {
-      "title": "Notificar las nuevas versiones",
-      "desc": "Mientras la ventana está oculta en la bandeja o no está en primer plano, una notificación de Windows avisa de las nuevas versiones. Haga clic en ella para ver las novedades. Si se desactiva, solo la ventana muestra el aviso.",
-      "trayHidden": "El icono de la bandeja está oculto: las nuevas versiones se anuncian en la ventana al abrirla."
     }
   },
   "about": {
@@ -583,38 +518,10 @@
     "whatsNew": "Novedades",
     "quit": "Salir de Argus",
     "support": "Proyecto y soporte",
-    "links": {
-      "website": {
-        "title": "Sitio web de Argus",
-        "download": "Descargar",
-        "guide": "Guía de uso",
-        "changelog": "Cambios"
-      },
-      "repository": {
-        "title": "Repositorio de GitHub",
-        "issues": "Incidencias",
-        "discussions": "Discusiones",
-        "releases": "Versiones"
-      }
-    },
     "onboarding": {
       "title": "Guía de bienvenida",
       "desc": "Revise nuevamente las configuraciones y consejos esenciales.",
       "open": "Abrir guía"
-    },
-    "community": {
-      "title": "Comentarios y comunidad",
-      "desc": "Únase al grupo de QQ {group} para comunicar problemas, proponer funciones o compartir experiencias con otros usuarios (en chino).",
-      "join": "Unirse al grupo de QQ",
-      "copy": "Copiar número de grupo",
-      "number": "número de grupo"
-    },
-    "channel": {
-      "title": "Canal de Telegram",
-      "desc": "Únase al canal de Telegram {channel} para recibir novedades de las versiones y del proyecto.",
-      "join": "Unirse al canal",
-      "copy": "Copiar enlace",
-      "link": "enlace del canal"
     },
     "license": {
       "title": "Licencia",
@@ -665,7 +572,6 @@
     "desc": "Lee la temperatura de la CPU, las frecuencias y voltajes por núcleo, los límites de potencia y la velocidad de los ventiladores de la placa base. Active primero el servicio privilegiado. Instalar, actualizar o iniciar el controlador PawnIO requiere autorización de administrador. Al desactivarlo, Argus deja de leer los sensores del kernel y el controlador sigue instalado.",
     "off": "Desactivados; se siguen utilizando los sensores de Windows.",
     "resume": "La instalación de PawnIO está incompleta. Otras aplicaciones también pueden perder lecturas. Tras reiniciar Windows, vuelva a activar los sensores del kernel.",
-    "driver": "Sitio web de PawnIO",
     "preparing": "Preparando el controlador. Complete la solicitud de autorización de administrador si aparece; la primera instalación requiere descargar archivos.",
     "needService": "Instale primero el servicio privilegiado y luego active esta opción."
   },
@@ -706,42 +612,6 @@
       "one": "Restablecer {count} programa omitido",
       "many": "Restablecer {count} programas omitidos",
       "other": "Restablecer {count} programas omitidos"
-    }
-  },
-  "ai": {
-    "title": "Permitir clientes de IA",
-    "desc": "Los clientes de IA de este equipo pueden consultar, solo en lectura, procesos, rendimiento, historial, servicios y elementos de inicio mediante MCP. No pueden finalizar procesos ni cambiar la configuración.",
-    "scope": "No se facilitan líneas de comandos, nombres de cuenta, conexiones de red ni direcciones; las carpetas de usuario de las rutas aparecen como variables de entorno.",
-    "guide": "Guía",
-    "error": "No se pudo guardar la configuración: {error}",
-    "state": {
-      "on": "Activado",
-      "off": "Desactivado",
-      "failed": "Error",
-      "checking": "Comprobando"
-    },
-    "status": {
-      "title": "Estado del acceso",
-      "off": "Desactivado; los clientes de IA no pueden conectarse.",
-      "waiting": "Esperando a que se conecte un cliente de IA.",
-      "last": "Último acceso: {client}, {time}",
-      "unknownClient": "cliente de IA",
-      "failed": "No se pudo crear la canalización local (error {code}). Desactive y vuelva a activar la opción para reintentarlo."
-    },
-    "client": {
-      "title": "Configuración del cliente",
-      "desc": "Añada este comando a la configuración de MCP del cliente de IA (stdio). Argus debe estar en ejecución mientras el cliente lee datos.",
-      "copyConfig": "Copiar configuración",
-      "copyCommand": "Copiar comando",
-      "config": "configuración de MCP",
-      "command": "comando"
-    },
-    "prompt": {
-      "title": "Configuración por el cliente de IA",
-      "desc": "Copie esta instrucción y envíela a un cliente de IA que pueda ejecutar comandos o editar archivos; el cliente añadirá Argus a su propia configuración de MCP.",
-      "copy": "Copiar instrucción",
-      "what": "instrucción",
-      "text": "Añada Argus como servidor MCP local (nombre argus, transporte stdio, comando `{program}`, argumentos `{args}`) a la configuración de MCP de este cliente de IA y explique cómo recargarla para que el cambio surta efecto."
     }
   },
   "fonts": {

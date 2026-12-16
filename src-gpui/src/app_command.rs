@@ -11,10 +11,9 @@ use crate::explorer::RestartError;
 use crate::hotkey::HotkeyError;
 use crate::settings::{
     DesktopMonitorPatch, GraphicsAdapter, HistoryOptionsPatch, Language, Settings, SettingsView,
-    TaskbarMonitorPatch, Theme, ThresholdsPatch, TrayPatch, UpdateChannel, UpdateRoute,
+    TaskbarMonitorPatch, Theme, ThresholdsPatch, TrayPatch,
 };
 use crate::tasks::{TaskError, TaskOptions};
-use crate::updater::{InstallError, UpdateStatus};
 use argus_app::preferences::Preferences;
 use argus_app::settings::transfer::{ImportedConfig, TransferError, TransferOp};
 use argus_core::actions::{ActionError, IoPriority, MemoryPriority, Priority, TreeKillReport};
@@ -31,7 +30,7 @@ use argus_core::watch::{WatchAction, WatchView};
 use argus_service::ServiceStatus;
 
 /// Host-level command failure, wrapping core action errors together with
-/// host-only escalation/service mismatch variants and task/hotkey/updater errors.
+/// host-only escalation/service mismatch variants and task/hotkey errors.
 #[derive(Debug, Clone)]
 pub enum HostActionError {
     Action(ActionError),
@@ -40,7 +39,6 @@ pub enum HostActionError {
     Task(TaskError),
     Hotkey(HotkeyError),
     Restart(RestartError),
-    Install(InstallError),
     Transfer {
         op: TransferOp,
         error: TransferError,
@@ -48,31 +46,6 @@ pub enum HostActionError {
     /// The privileged service could not be asked: why, in the host's words.
     Routing(String),
     Message(String),
-    /// A failure the guide tells how to resolve: the host's words, and the
-    /// section the card links to.
-    Guided {
-        message: String,
-        help: crate::help::Help,
-    },
-}
-
-impl HostActionError {
-    /// `message`, with the section of the guide on resolving it where there
-    /// is one.
-    pub fn guided(message: String, help: Option<crate::help::Help>) -> Self {
-        match help {
-            Some(help) => Self::Guided { message, help },
-            None => Self::Message(message),
-        }
-    }
-
-    /// The guide's section on resolving this failure, if it has one.
-    pub fn help(&self) -> Option<crate::help::Help> {
-        match self {
-            Self::Guided { help, .. } => Some(*help),
-            _ => None,
-        }
-    }
 }
 
 impl From<ActionError> for HostActionError {
@@ -99,21 +72,9 @@ impl From<RestartError> for HostActionError {
     }
 }
 
-impl From<InstallError> for HostActionError {
-    fn from(error: InstallError) -> Self {
-        Self::Install(error)
-    }
-}
-
 impl From<String> for HostActionError {
     fn from(error: String) -> Self {
         Self::Message(error)
-    }
-}
-
-impl From<crate::help::Guided> for HostActionError {
-    fn from(error: crate::help::Guided) -> Self {
-        Self::guided(error.message, error.help)
     }
 }
 
@@ -182,9 +143,7 @@ impl HostActionError {
                 TransferError::Corrupt => "corrupt",
                 TransferError::Io { .. } => "io",
             },
-            Self::Install(_) | Self::Restart(_) | Self::Message(_) | Self::Guided { .. } => {
-                "failed"
-            }
+            Self::Restart(_) | Self::Message(_) => "failed",
         }
     }
 
@@ -193,11 +152,10 @@ impl HostActionError {
             Self::Action(error) => {
                 crate::errors::format_action_error(error).map(std::borrow::Cow::Owned)
             }
-            Self::Install(error) => Some(std::borrow::Cow::Borrowed(error.message.as_str())),
             Self::Transfer { op, error } => Some(std::borrow::Cow::Owned(
                 crate::errors::format_transfer_error(*op, error),
             )),
-            Self::Routing(message) | Self::Message(message) | Self::Guided { message, .. } => {
+            Self::Routing(message) | Self::Message(message) => {
                 Some(std::borrow::Cow::Borrowed(message.as_str()))
             }
             _ => None,
@@ -228,13 +186,9 @@ impl HostActionError {
             Self::Task(error) => serde_json::to_value(error).unwrap_or(Value::Null),
             Self::Hotkey(error) => serde_json::to_value(error).unwrap_or(Value::Null),
             Self::Restart(error) => serde_json::to_value(error).unwrap_or(Value::Null),
-            Self::Install(error) => serde_json::to_value(error).unwrap_or(Value::Null),
             Self::Transfer { op, .. } => json!({ "kind": self.kind(), "op": op }),
             Self::Routing(message) => json!({ "kind": "routing", "message": message }),
             Self::Message(message) => Value::String(message.clone()),
-            Self::Guided { message, help } => {
-                json!({ "kind": "guided", "message": message, "help": help.name() })
-            }
         }
     }
 
@@ -253,19 +207,6 @@ impl HostActionError {
                     return Self::Routing(message.to_owned());
                 }
             }
-            Some("guided") => {
-                if let (Some(message), Some(help)) = (
-                    value["message"].as_str(),
-                    value["help"]
-                        .as_str()
-                        .and_then(crate::help::Help::from_name),
-                ) {
-                    return Self::Guided {
-                        message: message.to_owned(),
-                        help,
-                    };
-                }
-            }
             _ => {}
         }
         match command {
@@ -279,9 +220,6 @@ impl HostActionError {
             }
             "restart_explorer" => serde_json::from_value::<RestartError>(value.clone())
                 .map(Self::Restart)
-                .unwrap_or_else(|_| Self::Message(value.to_string())),
-            "install_update" => serde_json::from_value::<InstallError>(value.clone())
-                .map(Self::Install)
                 .unwrap_or_else(|_| Self::Message(value.to_string())),
             _ => serde_json::from_value::<ActionError>(value.clone())
                 .map(Self::from)
@@ -635,9 +573,6 @@ pub enum AppCommand {
     SetWhatsNew {
         enabled: bool,
     },
-    SetUpdateNotify {
-        enabled: bool,
-    },
     SetHardwareAcceleration {
         enabled: bool,
     },
@@ -648,10 +583,6 @@ pub enum AppCommand {
     SetCloseToTray {
         enabled: bool,
     },
-    SetAiAccess {
-        enabled: bool,
-    },
-    AiAccessStatus,
     SetTray(TrayPatch),
     SetDesktopMonitor(DesktopMonitorPatch),
     SetTaskbarMonitor(TaskbarMonitorPatch),
@@ -735,32 +666,6 @@ pub enum AppCommand {
     },
     ClearHistory,
     Quit,
-    UpdateStatus,
-    CheckUpdate,
-    InstallUpdate,
-    SetUpdateSettings {
-        check: bool,
-        channel: UpdateChannel,
-        route: UpdateRoute,
-        proxy: String,
-    },
-    OpenReleasePage {
-        version: String,
-    },
-    OpenSensorDriverPage,
-    OpenHomepage,
-    OpenRepository,
-    OpenDownloadPage,
-    OpenProjectPage {
-        page: String,
-    },
-    /// The guide's section on resolving an error a card shows.
-    OpenHelp {
-        help: crate::help::Help,
-    },
-    OpenLatestRelease,
-    OpenCommunity,
-    OpenChannel,
     OpenLogDir,
     ListServices,
     ControlService {
@@ -906,7 +811,6 @@ pub enum AppReply {
     Settings(SettingsView),
     PrivilegedServiceStatus(ServiceStatus),
     AdministratorStatus(argus_service::admin::Status),
-    AiAccessStatus(argus_app::automation::AccessStatus),
     RuleStats(HashMap<String, RuleStats>),
     HistoryRange(Option<(i64, i64)>),
     Series(history::HistorySeries),
@@ -916,7 +820,6 @@ pub enum AppReply {
     HistoryTable(history::HistoryTable),
     HistoryUsage(argus_app::commands::HistoryUsageView),
     WatchProcess(Option<WatchView>),
-    UpdateStatus(UpdateStatus),
     Services(Vec<ServiceInfo>),
     ServiceDeletion(argus_app::commands::ServiceDeletion),
     Startup(Vec<StartupItem>),
@@ -954,9 +857,6 @@ impl AppReply {
             Self::AdministratorStatus(v) => {
                 serde_json::to_value(v).expect("serializable admin status")
             }
-            Self::AiAccessStatus(v) => {
-                serde_json::to_value(v).expect("serializable AI access status")
-            }
             Self::RuleStats(v) => serde_json::to_value(v).expect("serializable rule stats"),
             Self::HistoryRange(v) => serde_json::to_value(v).expect("serializable history range"),
             Self::Series(v) => serde_json::to_value(v).expect("serializable history series"),
@@ -968,7 +868,6 @@ impl AppReply {
             Self::HistoryTable(v) => serde_json::to_value(v).expect("serializable history table"),
             Self::HistoryUsage(v) => serde_json::to_value(v).expect("serializable history usage"),
             Self::WatchProcess(v) => serde_json::to_value(v).expect("serializable watch view"),
-            Self::UpdateStatus(v) => serde_json::to_value(v).expect("serializable update status"),
             Self::Services(v) => serde_json::to_value(v).expect("serializable services"),
             Self::ServiceDeletion(v) => {
                 serde_json::to_value(v).expect("serializable service deletion")
@@ -1028,12 +927,10 @@ impl AppReply {
             | "set_theme"
             | "complete_onboarding"
             | "set_whats_new"
-            | "set_update_notify"
             | "set_hardware_acceleration"
             | "set_graphics_adapter"
             | "note_version_seen"
             | "set_close_to_tray"
-            | "set_ai_access"
             | "set_tray"
             | "set_desktop_monitor"
             | "set_taskbar_monitor"
@@ -1048,8 +945,7 @@ impl AppReply {
             | "set_history_options"
             | "history_move"
             | "history_reset_dir"
-            | "set_kernel_sensors"
-            | "set_update_settings" => serde_json::from_value(value)
+            | "set_kernel_sensors" => serde_json::from_value(value)
                 .map(Self::Settings)
                 .map_err(|_| decode_err()),
             "privileged_service_status" | "manage_privileged_service" => {
@@ -1059,9 +955,6 @@ impl AppReply {
             }
             "administrator_status" | "set_administrator_mode" => serde_json::from_value(value)
                 .map(Self::AdministratorStatus)
-                .map_err(|_| decode_err()),
-            "ai_access_status" => serde_json::from_value(value)
-                .map(Self::AiAccessStatus)
                 .map_err(|_| decode_err()),
             "task_manager_status" | "manage_task_manager" => serde_json::from_value(value)
                 .map(Self::TaskManagerStatus)
@@ -1087,9 +980,6 @@ impl AppReply {
                 .map_err(|_| decode_err()),
             "watch_process" => serde_json::from_value(value)
                 .map(Self::WatchProcess)
-                .map_err(|_| decode_err()),
-            "update_status" | "check_update" => serde_json::from_value(value)
-                .map(Self::UpdateStatus)
                 .map_err(|_| decode_err()),
             "delete_service" => serde_json::from_value(value)
                 .map(Self::ServiceDeletion)
@@ -1156,13 +1046,10 @@ impl AppCommand {
             Self::ApplyAdministratorMode => "apply_administrator_mode",
             Self::CompleteOnboarding { .. } => "complete_onboarding",
             Self::SetWhatsNew { .. } => "set_whats_new",
-            Self::SetUpdateNotify { .. } => "set_update_notify",
             Self::SetHardwareAcceleration { .. } => "set_hardware_acceleration",
             Self::SetGraphicsAdapter { .. } => "set_graphics_adapter",
             Self::NoteVersionSeen => "note_version_seen",
             Self::SetCloseToTray { .. } => "set_close_to_tray",
-            Self::SetAiAccess { .. } => "set_ai_access",
-            Self::AiAccessStatus => "ai_access_status",
             Self::SetTray(_) => "set_tray",
             Self::SetDesktopMonitor(_) => "set_desktop_monitor",
             Self::SetTaskbarMonitor(_) => "set_taskbar_monitor",
@@ -1192,20 +1079,6 @@ impl AppCommand {
             Self::SetKernelSensors { .. } => "set_kernel_sensors",
             Self::ClearHistory => "clear_history",
             Self::Quit => "quit",
-            Self::UpdateStatus => "update_status",
-            Self::CheckUpdate => "check_update",
-            Self::InstallUpdate => "install_update",
-            Self::SetUpdateSettings { .. } => "set_update_settings",
-            Self::OpenReleasePage { .. } => "open_release_page",
-            Self::OpenSensorDriverPage => "open_sensor_driver_page",
-            Self::OpenHomepage => "open_homepage",
-            Self::OpenRepository => "open_repository",
-            Self::OpenDownloadPage => "open_download_page",
-            Self::OpenProjectPage { .. } => "open_project_page",
-            Self::OpenHelp { .. } => "open_help",
-            Self::OpenLatestRelease => "open_latest_release",
-            Self::OpenCommunity => "open_community",
-            Self::OpenChannel => "open_channel",
             Self::OpenLogDir => "open_log_dir",
             Self::ListServices => "list_services",
             Self::ControlService { .. } => "control_service",
@@ -1403,7 +1276,6 @@ impl AppCommand {
             Self::GetSettings
                 | Self::SetInterval { .. }
                 | Self::SetPaused { .. }
-                | Self::UpdateStatus
                 | Self::SetTheme { .. }
                 | Self::SetLanguage { .. }
                 | Self::SetHardwareAcceleration { .. }
@@ -1425,8 +1297,6 @@ impl AppCommand {
                 | Self::HistoryUsage
                 | Self::TaskManagerStatus
                 | Self::PrivilegedServiceStatus
-                | Self::AiAccessStatus
-                | Self::UpdateStatus
                 | Self::RuleStats
         )
     }
@@ -1579,9 +1449,7 @@ impl AppCommand {
             } => json!({ "enabled": enabled, "defer": defer, "repair": repair }),
             Self::CompleteOnboarding { version } => json!({ "version": version }),
             Self::SetWhatsNew { enabled }
-            | Self::SetUpdateNotify { enabled }
             | Self::SetCloseToTray { enabled }
-            | Self::SetAiAccess { enabled }
             | Self::SetHotkeyEnabled { enabled }
             | Self::SetAutostart { enabled }
             | Self::SetHistoryEnabled { enabled } => json!({ "enabled": enabled }),
@@ -1630,15 +1498,6 @@ impl AppCommand {
                 json!({ "dir": dir, "moveRecords": move_records })
             }
             Self::HistoryResetDir { move_records } => json!({ "moveRecords": move_records }),
-            Self::SetUpdateSettings {
-                check,
-                channel,
-                route,
-                proxy,
-            } => json!({ "check": check, "channel": channel, "route": route, "proxy": proxy }),
-            Self::OpenReleasePage { version } => json!({ "version": version }),
-            Self::OpenProjectPage { page } => json!({ "page": page }),
-            Self::OpenHelp { help } => json!({ "help": help.name() }),
             Self::ControlService { name, action } => json!({ "name": name, "action": action }),
             Self::SetServiceStartType { name, start_type }
             | Self::SetServiceStartTypeRegistry { name, start_type } => {
@@ -1907,18 +1766,11 @@ mod tests {
             HostActionError::ServiceOutdated,
             HostActionError::AccessDeniedPrivileged,
             HostActionError::Routing("unreachable".into()),
-            HostActionError::guided("stopped".into(), Some(crate::help::Help::FolderWritable)),
         ] {
             let read = HostActionError::from_resolve("delete_service", error.to_value());
             assert_eq!(read.kind(), error.kind());
-            assert_eq!(read.help(), error.help());
             assert!(!matches!(read, HostActionError::Message(_)));
         }
-        // Without a section to open it is a plain message.
-        assert!(matches!(
-            HostActionError::guided("stopped".into(), None),
-            HostActionError::Message(_)
-        ));
         // Errors of the collection layer still come through as themselves.
         assert!(matches!(
             HostActionError::from_resolve("delete_service", json!({"kind": "accessDenied"})),

@@ -209,9 +209,6 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
         AppCommand::SetWhatsNew { enabled } => {
             Ok(AppReply::Settings(commands::set_whats_new(host, enabled)?))
         }
-        AppCommand::SetUpdateNotify { enabled } => Ok(AppReply::Settings(
-            commands::set_update_notify(host, enabled)?,
-        )),
         AppCommand::SetHardwareAcceleration { enabled } => Ok(AppReply::Settings(
             commands::set_hardware_acceleration(host, enabled)?,
         )),
@@ -222,12 +219,6 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
         AppCommand::SetCloseToTray { enabled } => Ok(AppReply::Settings(
             commands::set_close_to_tray(host, enabled)?,
         )),
-        AppCommand::SetAiAccess { enabled } => {
-            Ok(AppReply::Settings(commands::set_ai_access(host, enabled)?))
-        }
-        AppCommand::AiAccessStatus => {
-            Ok(AppReply::AiAccessStatus(commands::ai_access_status(host)))
-        }
         AppCommand::SetTray(patch) => Ok(AppReply::Settings(commands::set_tray(host, patch)?)),
         AppCommand::SetDesktopMonitor(patch) => Ok(AppReply::Settings(
             commands::set_desktop_monitor(host, patch)?,
@@ -321,10 +312,7 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
                 Ok(view) => Ok(AppReply::Settings(view)),
                 // The card asks whether to replace it, not only shows it.
                 Err(error) if error.replaceable => Ok(AppReply::SensorDriverForeign(error.message)),
-                Err(error) => Err(HostActionError::guided(
-                    error.message,
-                    error.help.and_then(crate::help::Help::from_name),
-                )),
+                Err(error) => Err(HostActionError::Message(error.message)),
             }
         }
         AppCommand::ClearHistory => {
@@ -333,60 +321,6 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
         }
         AppCommand::Quit => {
             commands::quit(host);
-            Ok(AppReply::Unit)
-        }
-        AppCommand::UpdateStatus => Ok(AppReply::UpdateStatus(commands::update_status(host))),
-        AppCommand::CheckUpdate => Ok(AppReply::UpdateStatus(commands::check_update(host))),
-        AppCommand::InstallUpdate => {
-            commands::install_update(host)?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::SetUpdateSettings {
-            check,
-            channel,
-            route,
-            proxy,
-        } => Ok(AppReply::Settings(commands::set_update_settings(
-            host, check, channel, route, proxy,
-        )?)),
-        AppCommand::OpenReleasePage { version } => {
-            commands::open_release_page(version)?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenSensorDriverPage => {
-            commands::open_sensor_driver_page()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenHomepage => {
-            commands::open_homepage()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenRepository => {
-            commands::open_repository()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenDownloadPage => {
-            commands::open_download_page()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenProjectPage { page } => {
-            commands::open_project_page(page)?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenHelp { help } => {
-            commands::open_help(help)?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenLatestRelease => {
-            commands::open_latest_release()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenCommunity => {
-            commands::open_community()?;
-            Ok(AppReply::Unit)
-        }
-        AppCommand::OpenChannel => {
-            commands::open_channel()?;
             Ok(AppReply::Unit)
         }
         AppCommand::OpenLogDir => {

@@ -110,18 +110,7 @@
     "versionHint": "Argus {version} · {build}\nHaga clic para ver las novedades de esta versión; haga clic derecho para copiar el número de versión"
   },
   "star": {
-    "title": "Dar una estrella a Argus en GitHub",
-    "body": "Argus es gratuito y de código abierto. Una estrella en GitHub ayuda a que más personas lo descubran e impulsa su desarrollo.",
-    "open": "Dar estrella en GitHub",
-    "quiet": "No volver a avisar",
-    "off": "El recordatorio de estrella se ha desactivado. Puede volver a activarse en Configuración.",
     "settings": "Abrir Configuración"
-  },
-  "portable": {
-    "title": "Esta es la versión portátil",
-    "body": "No incluye actualizaciones integradas, acceso directo en el menú Inicio ni entrada de desinstalación, y no actualiza el servicio privilegiado ni la sustitución del Administrador de tareas junto con Argus. Para el uso diario se recomienda la versión instalada; la configuración y el historial actuales se conservan.",
-    "website": "Descargar desde el sitio web",
-    "github": "Descargar desde GitHub"
   },
   "pickWindow": {
     "label": "Buscar proceso de una ventana",

@@ -27,7 +27,7 @@ pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 /// Copies machine-local, installation-local and security-sensitive settings
 /// from `local` onto `target`: the onboarding and seen version, the history
 /// folder, hardware acceleration and the graphics adapter, kernel sensors
-/// (enabling them installs a driver), AI access and the desktop monitor's
+/// (enabling them installs a driver) and the desktop monitor's
 /// position on screen.
 ///
 /// Export passes `&Settings::default()` as `local` so sparse serialization
@@ -41,7 +41,6 @@ pub fn keep_local(target: &mut Settings, local: &Settings) {
     target.graphics_adapter = local.graphics_adapter.clone();
     target.kernel_sensors = local.kernel_sensors;
     target.sensor_setup_pending = local.sensor_setup_pending;
-    target.ai_access = local.ai_access;
     target.desktop_monitor.position = local.desktop_monitor.position;
 }
 
@@ -336,7 +335,7 @@ mod tests {
     use super::*;
     use crate::settings::{
         DeskLayout, DeskStyle, GraphicsAdapter, Language, Metric, Reading, SelectedAdapter,
-        TaskbarSize, Theme, TrayIcon, UpdateChannel,
+        TaskbarSize, Theme, TrayIcon,
     };
 
     fn sample_time() -> OffsetDateTime {
@@ -369,7 +368,6 @@ mod tests {
             }),
             kernel_sensors: true,
             sensor_setup_pending: true,
-            ai_access: true,
             ..Settings::default()
         };
         settings.desktop_monitor.position = Some([-1440, 64]);
@@ -406,7 +404,6 @@ mod tests {
             "graphicsAdapter",
             "kernelSensors",
             "sensorSetupPending",
-            "aiAccess",
             "desktopMonitor",
             "language",
             "trayVisible",
@@ -435,7 +432,7 @@ mod tests {
         // must revert to defaults rather than linger.
         local.close_to_tray = false;
         local.tray_icon = TrayIcon::Runner;
-        local.update_channel = UpdateChannel::Beta;
+        local.whats_new = false;
         local.desktop_monitor.enabled = true;
         local.desktop_monitor.opacity = 70;
 
@@ -453,7 +450,6 @@ mod tests {
                 "hardwareAcceleration": true,
                 "graphicsAdapter": "auto",
                 "kernelSensors": false,
-                "aiAccess": false,
                 "desktopMonitor": {
                     "layout": "strip",
                     "position": [500, 600]
@@ -475,7 +471,7 @@ mod tests {
         // Transferable settings omitted from file revert to defaults:
         assert!(merged.close_to_tray);
         assert_eq!(merged.tray_icon, TrayIcon::default());
-        assert_eq!(merged.update_channel, UpdateChannel::default());
+        assert!(merged.whats_new);
         assert!(!merged.desktop_monitor.enabled);
         assert_eq!(merged.desktop_monitor.opacity, 100);
         // Local-only settings keep the machine's current values:
@@ -486,7 +482,6 @@ mod tests {
         assert_eq!(merged.graphics_adapter, local.graphics_adapter);
         assert_eq!(merged.kernel_sensors, local.kernel_sensors);
         assert_eq!(merged.sensor_setup_pending, local.sensor_setup_pending);
-        assert_eq!(merged.ai_access, local.ai_access);
         assert_eq!(
             merged.desktop_monitor.position,
             local.desktop_monitor.position
@@ -610,8 +605,6 @@ mod tests {
         source.history = false;
         source.history_keep_days = Some(14);
         source.history_processes = 40;
-        source.update_check = false;
-        source.update_channel = UpdateChannel::Beta;
         source.whats_new = false;
         source.desktop_monitor.enabled = true;
         source.desktop_monitor.style = DeskStyle::Curves;
@@ -657,7 +650,6 @@ mod tests {
             hardware_acceleration: true,
             graphics_adapter: GraphicsAdapter::Auto,
             kernel_sensors: false,
-            ai_access: false,
             ..Settings::default()
         };
         let merged = merge_settings(&imported.settings, &destination_local);

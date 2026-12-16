@@ -1,8 +1,6 @@
 mod activation;
 mod admin;
 mod app_command;
-mod async_runtime;
-mod automation;
 mod autostart;
 mod catalog;
 mod commands;
@@ -13,7 +11,6 @@ mod errors;
 mod explorer;
 mod frontend;
 mod graphics_startup;
-mod help;
 mod hotkey;
 mod installer;
 mod instance;
@@ -36,11 +33,6 @@ mod task_manager_start;
 mod tasks;
 mod tray_anchor;
 mod ui_stall;
-mod update_check;
-mod update_signature;
-mod update_state;
-mod update_transport;
-mod updater;
 mod window_motion;
 mod window_picker;
 mod window_state;
@@ -150,8 +142,6 @@ pub fn run() -> anyhow::Result<()> {
     // Development builds never install the per-account administrator grant.
     argus_service::admin::configure_support(!cfg!(debug_assertions));
     for mode in [
-        updater::run_mode,
-        update_check::run_mode,
         packaging::run_mode,
         installer::run_mode,
         explorer::run_mode,
@@ -191,11 +181,6 @@ pub fn run() -> anyhow::Result<()> {
         "invalid window dimensions"
     );
     restart::record_identity(&options);
-    // An AI client's bridge: before the administrator start, which would
-    // elevate it, and before the single instance, which it is not.
-    if let Some(code) = automation::run_mode(&options.identifier) {
-        std::process::exit(code);
-    }
     let _ = NETWORK_SESSION.set(format!(
         "{} Network ({})",
         argus_app::config::product_name(),
@@ -365,7 +350,6 @@ pub fn run() -> anyhow::Result<()> {
         default,
         recording_allowed: record_history,
     };
-    let (updates, update_worker) = updater::init_updates(&options.identifier, unread);
     let host = Host::new(
         options.identifier.clone(),
         app_state,
@@ -373,7 +357,6 @@ pub fn run() -> anyhow::Result<()> {
         hotkey::HotkeyState::default(),
         Latest::default(),
         history_dir,
-        updates,
     );
     let state = host.app();
     if record_history {
@@ -423,9 +406,6 @@ pub fn run() -> anyhow::Result<()> {
             Ok(())
         }
     })));
-    if saved.ai_access {
-        automation::apply(&host, true);
-    }
     if task_manager_start && !options.test {
         let host = host.clone();
         std::thread::spawn(move || {
@@ -450,10 +430,6 @@ pub fn run() -> anyhow::Result<()> {
             }
         });
     }
-    if update_worker {
-        updater::start(&host);
-    }
-    options.hidden |= updater::take_relaunch_hidden(&host);
     log_start(options.hidden);
     if let Some(seconds) = options.stop_after {
         let host = host.clone();
@@ -479,27 +455,14 @@ pub fn run() -> anyhow::Result<()> {
 
 /// Writes the settings changed on the interface thread and not yet saved
 /// (they are saved in the background), waiting for a save in progress.
-/// Every exit comes here: the quit handlers, the end of `run`, `exit_now`.
+/// Every exit comes here: the quit handlers and the end of `run`.
 pub(crate) fn flush_settings(host: &native_runtime::HostServices) {
     // A failure is logged where the file is written.
     let _ = host.settings().flush();
 }
 
-/// Leaves the process at once. `std::process::exit` skips the handlers of an
-/// ordinary quit, so what they write and stop is written and stopped here.
-pub(crate) fn exit_now(host: &Host) -> ! {
-    window_state::flush();
-    disk_reads::finish();
-    shutdown_all(host);
-    stop_network_session();
-    frontend::flush_preferences();
-    log::logger().flush();
-    std::process::exit(0)
-}
-
 pub fn shutdown_all(host: &native_runtime::HostServices) {
     graphics_startup::finish();
-    automation::shutdown();
     flush_settings(host);
     host.app().sampler.shutdown();
     shell::shutdown(host);

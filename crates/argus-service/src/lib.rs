@@ -29,7 +29,6 @@ mod server;
 mod snapshot;
 pub mod taskmgr;
 mod uac;
-pub mod user_pipe;
 mod util;
 mod verified;
 

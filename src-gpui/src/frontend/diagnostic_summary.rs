@@ -324,7 +324,6 @@ mod tests {
         let settings = &mut held.settings.settings;
         settings.minimized_interval = 10000;
         settings.tray_interval = 5000;
-        settings.update_proxy = "private-proxy".into();
         settings.rules = vec![argus_core::rules::ProcessRule {
             id: "private-rule".into(),
             name: "private-rule.exe".into(),

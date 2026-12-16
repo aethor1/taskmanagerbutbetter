@@ -70,38 +70,6 @@ function steps(job) {
   });
 }
 
-// The signer an earlier step built, given arguments and nothing else, and
-// the shell's own conditionals around it.
-const SIGNER = /^(?:\.\/)?target\/(?:[\w.-]+\/)+argus-update-signer(?:\.exe)?(?:\s[^;&|`<>]*)?$/;
-const SHELL = /^(?:(?:if|elif)\s+\[\[[^;&|`]*\]\]\s*;\s*then|then|else|fi)$/;
-
-test("the release signing keys reach only the step that runs the prebuilt signer", () => {
-  const build = steps("build");
-  const keyed = build.filter((step) => keys(step.text).length);
-  assert.equal(keyed.length, 1, `steps with the keys: ${keyed.map((step) => step.name).join(", ")}`);
-  const [sign] = keyed;
-  // Nowhere else: not the workflow's or a job's env, not another job.
-  assert.equal(keys(workflow).length, keys(sign.text).length, "signing secrets outside the signing step");
-  for (const name of SECRETS) assert(keys(sign.text).includes(name), `the signing step does not pass ${name}`);
-  // No action, compiler, package manager or script: the dependencies' build
-  // scripts and the packaging run without the keys.
-  assert(!sign.action, "the signing step runs an action");
-  for (const line of sign.run) assert(!line.includes("$(") && (SIGNER.test(line) || SHELL.test(line)), `the signing step runs: ${line}`);
-  assert(sign.run.some((line) => SIGNER.test(line)), "the signing step does not run the prebuilt signer");
-
-  const signing = build.indexOf(sign);
-  for (const [what, match] of [
-    ["the build", (line) => /\bscripts\/build\.mjs\b/.test(line)],
-    ["the signer's build", (line) => /\bcargo\s+build\b/.test(line) && /\bargus-update-signer\b/.test(line)],
-    ["the release notes", (line) => /\brelease\.mjs\s+release-notes\b/.test(line)],
-  ]) {
-    const at = build.findIndex((step) => step.run.some(match));
-    assert(at >= 0 && at < signing, `${what} must come before the signing step, without the keys`);
-  }
-  const checks = build.flatMap((step, at) => (step.run.some((line) => /\brelease\.mjs\s+check-signature\b/.test(line)) ? [at] : []));
-  assert(checks.length && checks.every((at) => at > signing), "the signature checks must come after the signing step");
-});
-
 test("the WinGet publishing workflow stays isolated from signing keys, pins actions, and publishes stable releases only", () => {
   assert.equal(keys(wingetWorkflow).length, 0, "winget.yml must never touch update signing secrets");
   for (const match of wingetWorkflow.matchAll(/\buses:\s*([^\s#]+)/g)) {

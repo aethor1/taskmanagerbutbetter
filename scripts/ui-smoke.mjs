@@ -49,7 +49,6 @@ writeFileSync(
     language: preview ?? "zh-CN",
     theme: "dark",
     closeToTray: false,
-    updateCheck: false,
     hardwareAcceleration: !softwareRendering,
   }),
 );

@@ -64,8 +64,6 @@ pub(in crate::frontend) fn polled(command: &str) -> bool {
             | "history_usage"
             | "task_manager_status"
             | "privileged_service_status"
-            | "ai_access_status"
-            | "update_status"
             | "rule_stats"
     )
 }
@@ -187,7 +185,6 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) {
         match held {
-            settings_edit::Held::Same => {}
             settings_edit::Held::Rule(id) => {
                 self.nav.focus_rule = Some((id, Instant::now()));
                 cx.notify();
@@ -452,11 +449,6 @@ impl Desktop {
                 })
                 .flatten();
             match event {
-                HostEvent::UpdateStatus(status) => {
-                    changed |= self.held.updates.get() != Some(&status);
-                    self.held.updates = held::Heard::Told(status);
-                    self.refresh_tray(cx);
-                }
                 HostEvent::ThemeChanged { dark } => {
                     self.set_theme(dark, window, cx);
                 }
@@ -470,7 +462,6 @@ impl Desktop {
                 }
                 HostEvent::Restored(info) => self.restored(&info, window, cx),
                 HostEvent::HotkeyChanged => self.hotkey_changed(window, cx),
-                HostEvent::ShowUpdate => self.open_dialog("update", json!({}), window, cx),
                 HostEvent::TrayPanel(anchor) => {
                     self.tray_flyout(super::tray::Kind::Panel, anchor, window, cx)
                 }

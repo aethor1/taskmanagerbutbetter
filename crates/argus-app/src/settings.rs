@@ -190,28 +190,6 @@ pub use argus_core::monitors::{
     lenient_metrics, lenient_monitor, lenient_order, taskbar_name, taskbar_names, taskbar_swapped,
 };
 
-/// Which releases count as updates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum UpdateChannel {
-    #[default]
-    Stable,
-    /// Prereleases as well as stable releases.
-    Beta,
-}
-
-/// How update requests reach GitHub.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum UpdateRoute {
-    /// GitHub first, then the proxies.
-    #[default]
-    Auto,
-    Direct,
-    /// Only the chosen proxy.
-    Proxy,
-}
-
 /// Groups of settings in it (the monitors, what history records) are saved
 /// without their defaults too: their structs read a missing field as its
 /// default (`#[serde(default)]`).
@@ -275,18 +253,6 @@ pub struct Settings {
     pub kernel_sensors: bool,
     /// A reminder only. Never authorizes setup, replacement or sampling.
     pub sensor_setup_pending: bool,
-    /// Answer AI clients' read-only questions (`argus --mcp`) over the
-    /// user's local pipe; off, the pipe does not exist.
-    pub ai_access: bool,
-    /// Check for updates in the background.
-    pub update_check: bool,
-    /// Say in a Windows notification that an update waits while the window
-    /// is not the one in use; off, only the window says it once shown.
-    pub update_notify: bool,
-    pub update_channel: UpdateChannel,
-    pub update_route: UpdateRoute,
-    /// GitHub proxy prefix, e.g. `https://gh-proxy.com/`.
-    pub update_proxy: String,
     /// Show what a new version changed on its first start; off, a notice
     /// says it was updated instead.
     pub whats_new: bool,
@@ -327,12 +293,6 @@ impl Default for Settings {
             history_processes: Recording::default().processes,
             kernel_sensors: false,
             sensor_setup_pending: false,
-            ai_access: false,
-            update_check: true,
-            update_notify: true,
-            update_channel: UpdateChannel::default(),
-            update_route: UpdateRoute::default(),
-            update_proxy: crate::config::PROXY_PRESETS[0].into(),
             whats_new: true,
             hardware_acceleration: true,
             graphics_adapter: GraphicsAdapter::default(),
@@ -915,12 +875,15 @@ mod tests {
     }
 
     #[test]
-    fn update_notifications_are_on_until_turned_off() {
-        // Settings saved before the choice existed.
-        let old: Settings = serde_json::from_str(r#"{"updateCheck": true}"#).unwrap();
-        assert!(old.update_notify);
-        let saved: Settings = serde_json::from_str(r#"{"updateNotify": false}"#).unwrap();
-        assert!(!saved.update_notify);
+    fn settings_of_removed_features_still_load() {
+        // Settings an earlier version saved with its updater and AI access.
+        let old: Settings = serde_json::from_str(
+            r#"{"theme": "dark", "updateCheck": false, "updateNotify": false,
+                "updateChannel": "beta", "updateRoute": "proxy",
+                "updateProxy": "https://example.invalid/", "aiAccess": true}"#,
+        )
+        .unwrap();
+        assert_eq!(old.theme, Theme::Dark);
     }
 
     #[test]
@@ -1303,7 +1266,7 @@ mod tests {
                 "trayInterval": 30000, "hotkey": "Ctrl+Alt+Escape", "hotkeyEnabled": true,
                 "rules": [], "history": true, "kernelSensors": false, "updateCheck": true,
                 "updateChannel": "stable", "updateRoute": "auto",
-                "updateProxy": crate::config::PROXY_PRESETS[0], "whatsNew": true,
+                "updateProxy": "https://example.invalid/", "aiAccess": false, "whatsNew": true,
             }))
             .unwrap(),
         )

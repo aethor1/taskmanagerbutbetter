@@ -135,6 +135,53 @@ fn compare_version(current: &str, installed: Option<&str>) -> i32 {
     }
 }
 
+/// The argument the installer passes when it relaunches Argus after
+/// installing over an earlier version (`--argus-launch-installed`).
+pub const UPDATED_ARG: &str = "--updated";
+
+/// Whether this image is a portable download rather than the installation:
+/// the installed argus.exe, or a copy made from it (an administrator start's,
+/// or the Task Manager replacement's), neither of which has the uninstaller
+/// beside it. A portable download stays portable wherever it runs, even beside
+/// another installation's uninstaller.
+pub fn is_portable(id: &str) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return true;
+    };
+    let installed = crate::autostart::installed(argus_app::config::product_name());
+    let admin_source = argus_service::admin::is_copy(&exe, id)
+        .then(|| argus_service::admin::source(id))
+        .flatten();
+    !installed_image(
+        &exe,
+        installed.as_deref(),
+        admin_source.as_deref(),
+        argus_service::taskmgr::is_interface_copy(&exe),
+    )
+}
+
+/// `exe` is the installed image, a Task Manager interface copy (only an
+/// installation sets the replacement up), or an administrator copy of the
+/// installed image.
+fn installed_image(
+    exe: &std::path::Path,
+    installed: Option<&std::path::Path>,
+    admin_source: Option<&std::path::Path>,
+    task_manager_copy: bool,
+) -> bool {
+    let same = |a: &std::path::Path, b: &std::path::Path| {
+        let full =
+            |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        full(a)
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&full(b).to_string_lossy())
+    };
+    task_manager_copy
+        || installed.is_some_and(|installed| {
+            same(exe, installed) || admin_source.is_some_and(|source| same(source, installed))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -167,5 +214,36 @@ mod tests {
         assert_eq!(found, ["Argus.lnk", "Other.LNK"]);
         assert!(links_in(&folder.join("missing")).is_empty());
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn copies_of_the_installation_count_as_installed() {
+        use super::installed_image;
+        use std::path::Path;
+        let installed = Path::new(r"C:Program FilesArgusargus.exe");
+        let portable = Path::new(r"C:Downloadsargus.exe");
+        let copy = Path::new(r"C:UsersaAppDataLocaladminargus-admin-1.exe");
+        assert!(installed_image(installed, Some(installed), None, false));
+        assert!(installed_image(
+            Path::new(r"c:program filesargusARGUS.EXE"),
+            Some(installed),
+            None,
+            false
+        ));
+        assert!(!installed_image(portable, Some(installed), None, false));
+        assert!(!installed_image(portable, None, None, false));
+        assert!(installed_image(
+            copy,
+            Some(installed),
+            Some(installed),
+            false
+        ));
+        assert!(!installed_image(
+            copy,
+            Some(installed),
+            Some(portable),
+            false
+        ));
+        assert!(installed_image(copy, None, None, true));
     }
 }

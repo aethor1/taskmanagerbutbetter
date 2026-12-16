@@ -109,18 +109,7 @@
     "versionHint": "Argus {version} · {build}\nBu sürümdeki yenilikleri görmek için tıklayın; sürüm numarasını kopyalamak için sağ tıklayın"
   },
   "star": {
-    "title": "Argus'a GitHub'da yıldız verin",
-    "body": "Argus ücretsiz ve açık kaynaklıdır. GitHub'da verilen bir yıldız, daha fazla kişinin onu bulmasına ve geliştirmenin sürmesine yardımcı olur.",
-    "open": "GitHub'da yıldız ver",
-    "quiet": "Bana hatırlatma",
-    "off": "Yıldız hatırlatıcısı kapatıldı. Ayarlar'dan yeniden açılabilir.",
     "settings": "Ayarlar'ı aç"
-  },
-  "portable": {
-    "title": "Bu, taşınabilir sürüm",
-    "body": "Uygulama içi güncellemesi, Başlat menüsü kısayolu veya kaldırma girdisi yoktur ve ayrıcalıklı hizmeti ya da Görev Yöneticisi değiştirmesini Argus ile birlikte güncellemez. Günlük kullanım için yüklü sürüm önerilir; mevcut ayarlar ve geçmiş korunur.",
-    "website": "Web sitesinden indir",
-    "github": "GitHub'dan indir"
   },
   "pickWindow": {
     "label": "Pencerenin işlemini bul",

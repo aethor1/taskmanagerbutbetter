@@ -13,7 +13,6 @@ use super::{HostShellPort, ServicePrivilegeRouter};
 use crate::AppState;
 use crate::app_command::HostActionError;
 use crate::autostart;
-use crate::help::Guided;
 use crate::hotkey::HotkeyError;
 use crate::native_runtime::{Host, HostEvent};
 use crate::settings::{
@@ -32,7 +31,6 @@ fn settings_view_with(app: &Host, refresh_gpus: bool) -> SettingsView {
     if store.unread() {
         settings.history = false;
         settings.hotkey_enabled = false;
-        settings.update_check = false;
     }
     SettingsView {
         settings,
@@ -49,14 +47,14 @@ pub fn get_settings(app: &Host) -> SettingsView {
     settings_view_with(app, true)
 }
 
-pub fn privileged_service_status() -> Result<ServiceStatus, Guided> {
+pub fn privileged_service_status() -> Result<ServiceStatus, String> {
     argus_service::status().map_err(|issue| crate::errors::service_failure(&issue))
 }
 
 pub fn manage_privileged_service(
     state: &AppState,
     action: argus_service::ManageServiceAction,
-) -> Result<ServiceStatus, Guided> {
+) -> Result<ServiceStatus, String> {
     let status = argus_service::manage(action)
         .inspect_err(|issue| {
             log::warn!(
@@ -116,12 +114,12 @@ pub fn set_administrator_mode(
     enabled: bool,
     defer: bool,
     repair: Option<bool>,
-) -> Result<argus_service::admin::Status, Guided> {
+) -> Result<argus_service::admin::Status, String> {
     crate::admin::set_mode(app, enabled, defer, repair)
 }
 
 /// Applies a deferred administrator start change.
-pub fn apply_administrator_mode(app: &Host) -> Result<(), Guided> {
+pub fn apply_administrator_mode(app: &Host) -> Result<(), String> {
     crate::admin::apply_mode(app)
 }
 
@@ -134,12 +132,6 @@ pub fn complete_onboarding(app: &Host, version: u32) -> Result<SettingsView, Str
 /// Whether the first start of a new version shows what it changed.
 pub fn set_whats_new(app: &Host, enabled: bool) -> Result<SettingsView, String> {
     app_commands::set_whats_new(app.settings(), enabled)?;
-    Ok(settings_view(app))
-}
-
-/// Whether a Windows notification says that an update waits.
-pub fn set_update_notify(app: &Host, enabled: bool) -> Result<SettingsView, String> {
-    app_commands::set_update_notify(app.settings(), enabled)?;
     Ok(settings_view(app))
 }
 
@@ -168,18 +160,6 @@ pub fn note_version_seen(app: &Host) -> Result<SettingsView, String> {
 pub fn set_close_to_tray(app: &Host, value: bool) -> Result<SettingsView, String> {
     app_commands::set_close_to_tray(app.settings(), value)?;
     Ok(settings_view(app))
-}
-
-/// Turns AI access on or off: the pipe opens or closes at once.
-pub fn set_ai_access(app: &Host, value: bool) -> Result<SettingsView, String> {
-    app_commands::set_ai_access(app.settings(), value, |on| {
-        crate::automation::apply(app, on)
-    })?;
-    Ok(settings_view(app))
-}
-
-pub fn ai_access_status(app: &Host) -> argus_app::automation::AccessStatus {
-    crate::automation::status(app)
 }
 
 /// Whether the tray icon shows, its look, its hover card and what a right

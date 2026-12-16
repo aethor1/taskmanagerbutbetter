@@ -37,8 +37,8 @@ use crate::{
 use crate::tray_anchor;
 pub(crate) use argus_view_logic::taskbar_layout::Target as TaskbarTarget;
 pub use foreground::{
-    dismiss_on_foreground, follow_visibility, open_url, resync_visibility, show_main,
-    started_hidden, toggle_main, window_state,
+    dismiss_on_foreground, follow_visibility, resync_visibility, show_main, started_hidden,
+    toggle_main, window_state,
 };
 pub(crate) use foreground::{ignored_pointer, ignores_pointer, show_task_manager};
 pub(crate) use gdi_icon::{TaskbarGroup, TaskbarLook, clear_preview_painter};
@@ -62,7 +62,6 @@ struct ShellRuntime {
     pub(super) view: AtomicU8,
     pub(super) has_shown: AtomicBool,
     pub(super) away: Mutex<Option<(bool, Option<Instant>)>>,
-    pub(super) update: Mutex<Option<String>>,
     tray: Mutex<Option<Arc<tray::Worker>>>,
     pub(super) taskbar: Mutex<Option<taskbar::Monitor>>,
     pub(super) tray_id: OnceLock<GUID>,
@@ -95,7 +94,6 @@ impl ShellRuntime {
             view: AtomicU8::new(WindowState::Hidden as u8),
             has_shown: AtomicBool::new(false),
             away: Mutex::new(None),
-            update: Mutex::new(None),
             tray: Mutex::new(None),
             taskbar: Mutex::new(None),
             tray_id: OnceLock::new(),
@@ -400,7 +398,6 @@ pub fn build_tray(app: &Host) -> anyhow::Result<()> {
                 argus_core::diagnostics::io(error),
             )
         })?;
-    worker.badge(RUNTIME.update.lock().unwrap().is_some());
     *slot = Some(Arc::new(worker));
     Ok(())
 }
@@ -778,41 +775,6 @@ pub fn apply_tray(settings: &Settings) {
             open: false,
             anchor: None,
         });
-    }
-}
-
-/// `text` in a fixed-size, null-terminated UTF-16 field, cut between characters.
-pub(super) fn fill_wide(field: &mut [u16], text: &str) {
-    let mut at = 0;
-    for c in text.chars() {
-        let mut units = [0u16; 2];
-        let units = c.encode_utf16(&mut units);
-        if at + units.len() >= field.len() {
-            break;
-        }
-        field[at..at + units.len()].copy_from_slice(units);
-        at += units.len();
-    }
-    if let Some(end) = field.get_mut(at) {
-        *end = 0;
-    }
-}
-
-/// A Windows notification from the tray icon that an update waits; a click
-/// on it shows the window with the update dialog (`TrayAction::Notification`).
-/// Windows shows it under the program's name and icon, with no registration:
-/// it drops notifications of an AppUserModelID that only the registry names,
-/// and only an installation has a Start menu shortcut to name one.
-pub fn notify_update(title: &str, text: &str) {
-    if let Some(worker) = RUNTIME.tray.lock().unwrap().clone() {
-        worker.notify(title, text);
-    }
-}
-
-pub fn set_tray_update(_app: &Host, version: Option<&str>) {
-    *RUNTIME.update.lock().unwrap() = version.map(str::to_owned);
-    if let Some(worker) = RUNTIME.tray.lock().unwrap().clone() {
-        worker.badge(version.is_some());
     }
 }
 

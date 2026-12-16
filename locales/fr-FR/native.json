@@ -51,7 +51,6 @@
   "tray": {
     "show": "Afficher Argus",
     "quit": "Quitter",
-    "update": "Mise à jour vers {version}…",
     "tooltip": "CPU {cpu} % Mémoire {memory} %"
   },
   "startup": {
@@ -71,32 +70,6 @@
     "pickFailed": "Impossible d’ouvrir la boîte de dialogue de sélection d’un fichier ou d’un dossier.",
     "invalidInterval": "Cet intervalle d’actualisation n’est pas pris en charge",
     "autostartNotInstalled": "Cette fenêtre a été ouverte par le remplacement du Gestionnaire des tâches, mais aucune installation d’Argus n’a été trouvée. Le lancement à l’ouverture de session ne peut pas être activé ici. Quittez Argus, lancez-le directement, puis activez cette option."
-  },
-  "updater": {
-    "devBuild": "Les versions de développement ne vérifient pas les mises à jour.",
-    "noPublicKey": "Cette version ne dispose pas de clé publique de signature des mises à jour. Les mises à jour ne peuvent pas être vérifiées.",
-    "proxyInvalid": "Adresse proxy invalide",
-    "proxyNotHttps": "L’adresse proxy doit commencer par https://",
-    "proxyQuery": "L’adresse du proxy ne doit contenir ni « ? » ni « # ».",
-    "addressInvalid": "Adresse de mise à jour invalide",
-    "signatureFailed": "La mise à jour a échoué dans la vérification de la signature et a été rejetée",
-    "notFound": "Aucune information de mise à jour trouvée",
-    "timeout": "Délai de connexion expiré",
-    "connectFailed": "Impossible de se connecter",
-    "dnsFailed": "Impossible de résoudre l’adresse du serveur",
-    "httpStatus": "Le serveur a renvoyé une erreur (HTTP {code})",
-    "interrupted": "Le transfert a été interrompu",
-    "redirects": "Trop de redirections",
-    "requestFailed": "Impossible de terminer la requête",
-    "sourceFailed": "{source} : {error}",
-    "downloadFailed": "Impossible de télécharger la mise à jour : {error}",
-    "nothingReady": "Aucune mise à jour n’est prête à être installée.",
-    "installerFailed": "Impossible de démarrer le programme d’installation : {error}",
-    "invalidVersion": "Numéro de version invalide",
-    "noDataFolder": "Impossible de trouver le dossier des mises à jour téléchargées",
-    "saveFailed": "Impossible d’enregistrer la mise à jour téléchargée : {error}",
-    "keptChanged": "Le paquet de mise à jour téléchargé a été modifié ou supprimé ; il sera téléchargé à nouveau.",
-    "cancelled": "L’autorisation d’administrateur a été refusée ; la mise à jour n’a pas été installée."
   },
   "core": {
     "connections": {
@@ -264,9 +237,6 @@
   "sensorSetup": {
     "busy": "La configuration du capteur du noyau est en cours. Attendez la fin de l’opération en cours.",
     "serviceRequired": "Installez ou mettez à jour et démarrez le service privilégié Argus sous Autorisations avant d’activer les capteurs du noyau.",
-    "download": "Impossible de télécharger le programme d’installation officiel de PawnIO. Vérifiez la connexion réseau ou installez PawnIO depuis son site officiel, puis réessayez.",
-    "packageInvalid": "La taille ou la somme SHA-256 du programme d’installation de PawnIO ne correspond pas à la valeur attendue. L’installation a été arrêtée.",
-    "signatureInvalid": "Windows n’a pas pu vérifier la signature du programme d’installation de PawnIO. L’installation a été arrêtée.",
     "foreignDriver": "La validation du type de service PawnIO existant, de l’emplacement du pilote ou de l’identité de la version a échoué. Le service n’a pas été modifié. L’échec de la vérification et les détails du pilote se trouvent dans le journal de diagnostic ; réparez l’installation avec l’installateur officiel et réessayez.",
     "foreignDriverServiceType": "Le service PawnIO existant n’est pas configuré comme pilote noyau ; le service n’a pas été modifié. Les détails du pilote se trouvent dans le journal de diagnostic ; vérifiez quel programme a installé ce service avant de le supprimer et d’installer le pilote officiel.",
     "foreignDriverPath": "La syntaxe du chemin ou le nom du fichier du pilote du service PawnIO existant a échoué à la validation ; le service n’a pas été modifié. Les détails du pilote se trouvent dans le journal de diagnostic ; vérifiez la configuration du service, puis réparez avec l’installateur officiel et réessayez.",

@@ -10,7 +10,7 @@ use windows::{
     core::{GUID, PCWSTR},
 };
 
-use super::{RUNTIME, TRAY_MESSAGE, fill_wide, notify_icon, taskbar_draw, tray, tray_icon, wide};
+use super::{RUNTIME, TRAY_MESSAGE, notify_icon, taskbar_draw, tray, tray_icon, wide};
 use crate::settings::TrayIcon;
 pub(crate) use taskbar_draw::{Group as TaskbarGroup, Look as TaskbarLook};
 
@@ -458,8 +458,6 @@ pub(super) struct NativeTray {
     pub(super) runner: Option<RunnerIcons>,
     /// Reusable GDI surface/font for `Look::Number`.
     pub(super) text_scratch: TextScratch,
-    /// The number of the last notification the shell took (`tray::Notification`).
-    pub(super) notified: u64,
 }
 
 impl NativeTray {
@@ -473,7 +471,6 @@ impl NativeTray {
             live: None,
             runner: None,
             text_scratch: TextScratch::default(),
-            notified: 0,
         }
     }
 
@@ -511,10 +508,6 @@ impl NativeTray {
             self.clear_runner();
             self.clear_badge();
             self.text_scratch.release();
-            // A notification the shell never took is not shown later.
-            if let Some(notification) = &update.notification {
-                self.notified = notification.number;
-            }
             return true;
         }
         if update.look != TrayIcon::Number {
@@ -565,19 +558,6 @@ impl NativeTray {
         let title = wide(&update.title);
         let length = title.len().saturating_sub(1).min(data.szTip.len() - 1);
         data.szTip[..length].copy_from_slice(&title[..length]);
-        // A notification the shell has not taken yet goes with this write.
-        let notification = update
-            .notification
-            .as_ref()
-            .filter(|notification| notification.number != self.notified);
-        if let Some(notification) = notification {
-            data.uFlags |= NIF_INFO;
-            // No icon in the body: the notification's header shows the
-            // program's own. Quiet time (a new account's first hour) holds it.
-            data.dwInfoFlags = NIIF_NONE | NIIF_RESPECT_QUIET_TIME;
-            fill_wide(&mut data.szInfoTitle, &notification.title);
-            fill_wide(&mut data.szInfo, &notification.text);
-        }
         let known = self.generation == Some(update.generation);
         let (first, retry) = if known {
             (NIM_MODIFY, NIM_ADD)
@@ -645,9 +625,6 @@ impl NativeTray {
                         .store(notify(NIM_SETVERSION, &version), Ordering::Relaxed);
                 }
                 self.generation = Some(update.generation);
-                if let Some(notification) = notification {
-                    self.notified = notification.number;
-                }
                 true
             }
             None => {
@@ -778,49 +755,9 @@ mod tray_tests {
     use crate::settings::TrayIcon;
     use std::path::Path;
     use windows::Win32::UI::Shell::{
-        NIF_GUID, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_RESPECT_QUIET_TIME,
-        NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
+        NIF_GUID, NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+        NIM_SETVERSION,
     };
-
-    #[test]
-    fn a_notification_goes_with_writes_until_the_shell_takes_it_and_then_never_again() {
-        let mut icon = NativeTray::new(
-            1,
-            tray_identity::guid(
-                "dev.argus.taskmanager.test.tray",
-                Path::new(r"C:\Argus\argus.exe"),
-            ),
-        );
-        let update = tray::Update {
-            title: "Argus".into(),
-            look: TrayIcon::Logo,
-            notification: Some(tray::Notification {
-                number: 1,
-                title: "Argus 1.2.0 已准备就绪".into(),
-                text: "更".repeat(300),
-            }),
-            ..Default::default()
-        };
-        let mut carried = Vec::new();
-        for shell_answers in [false, true, true] {
-            icon.write_with(update.clone(), |message, data| {
-                if message == NIM_ADD || message == NIM_MODIFY {
-                    let info = data.uFlags.contains(NIF_INFO);
-                    carried.push(info);
-                    if info {
-                        let title = data.szInfoTitle.split(|unit| *unit == 0).next().unwrap();
-                        assert_eq!(String::from_utf16_lossy(title), "Argus 1.2.0 已准备就绪");
-                        // Cut to the field, with room for the terminating null.
-                        assert_eq!(data.szInfo.iter().position(|unit| *unit == 0), Some(255));
-                        assert!(data.dwInfoFlags.contains(NIIF_RESPECT_QUIET_TIME));
-                    }
-                }
-                shell_answers
-            });
-        }
-        // Refused (both attempts carried it), taken, then not sent again.
-        assert_eq!(carried, [true, true, true, false]);
-    }
 
     #[test]
     fn tray_requests_keep_identity_through_changes_recreation_retry_and_deletion() {
@@ -898,40 +835,27 @@ mod tray_tests {
             Path::new(r"C:\Argus\argus.exe"),
         );
         let mut tray = NativeTray::new(1, guid);
-        let update = |hidden: bool, notification: Option<u64>| tray::Update {
+        let update = |hidden: bool| tray::Update {
             title: "Argus".into(),
             look: TrayIcon::Load,
             load: Some(40),
             hidden,
-            notification: notification.map(|number| tray::Notification {
-                number,
-                title: "update".into(),
-                text: "text".into(),
-            }),
             ..Default::default()
         };
         let write = |tray: &mut NativeTray, update: tray::Update| {
             let mut calls = Vec::new();
-            let mut info = false;
-            assert!(tray.write_with(update, |message, data| {
+            assert!(tray.write_with(update, |message, _| {
                 calls.push(message);
-                info |= data.uFlags.contains(NIF_INFO);
                 true
             }));
-            (calls, info)
+            calls
         };
-        assert_eq!(
-            write(&mut tray, update(false, None)).0,
-            [NIM_ADD, NIM_SETVERSION]
-        );
+        assert_eq!(write(&mut tray, update(false)), [NIM_ADD, NIM_SETVERSION]);
         assert!(tray.live.is_some());
-        // Hidden with a notification the shell never took.
-        assert_eq!(write(&mut tray, update(true, Some(1))).0, [NIM_DELETE]);
+        assert_eq!(write(&mut tray, update(true)), [NIM_DELETE]);
         assert!(tray.live.is_none() && tray.runner.is_none() && tray.badge.is_none());
-        // Shown again: added anew, the old notification left out.
-        let (calls, info) = write(&mut tray, update(false, Some(1)));
-        assert_eq!(calls, [NIM_ADD, NIM_SETVERSION]);
-        assert!(!info);
+        // Shown again: added anew.
+        assert_eq!(write(&mut tray, update(false)), [NIM_ADD, NIM_SETVERSION]);
     }
 
     #[test]

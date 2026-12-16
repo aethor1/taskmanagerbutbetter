@@ -2,11 +2,7 @@
 use super::super::*;
 use super::configuration;
 use crate::hotkey::HotkeyError;
-use crate::settings::{
-    DesktopMonitorPatch, TaskbarMonitorPatch, Theme, TrayIcon, TrayPatch, UpdateChannel,
-    UpdateRoute,
-};
-use crate::updater::UpdatePhase;
+use crate::settings::{DesktopMonitorPatch, TaskbarMonitorPatch, Theme, TrayIcon, TrayPatch};
 use argus_service::ServiceState;
 use argus_service::taskmgr::TaskmgrState;
 use gpui_kit::component::dialog::Dialog;
@@ -135,7 +131,6 @@ impl Desktop {
                 matches!(
                     m.kind,
                     super::super::dialogs::ModalKind::Onboarding
-                        | super::super::dialogs::ModalKind::Update
                         | super::super::dialogs::ModalKind::WhatsNew
                         | super::super::dialogs::ModalKind::Confirm
                 )
@@ -271,25 +266,9 @@ impl Desktop {
         }
     }
 
-    /// A step's failure as a warning note, with the link to the guide's
-    /// section on resolving it under the text (past the icon and its gap).
-    fn onboarding_error(&self, id: &str, error: CardError, cx: &mut Context<Self>) -> AnyElement {
-        let Some(help) = error.help else {
-            return self.onboarding_note(error.text, true);
-        };
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .flex_shrink_0()
-            .child(self.onboarding_note(error.text, true))
-            .child(
-                div()
-                    .pl(px(20.))
-                    .text_size(theme::font(12.))
-                    .child(self.help_link(id, help, cx)),
-            )
-            .into_any_element()
+    /// A step's failure as a warning note.
+    fn onboarding_error(&self, error: CardError) -> AnyElement {
+        self.onboarding_note(error.text, true)
     }
 
     fn onboarding_list(&self, items: Vec<AnyElement>) -> AnyElement {
@@ -315,99 +294,6 @@ impl Desktop {
                     )
                     .child(div().flex_1().min_w_0().child(item))
             }))
-            .into_any_element()
-    }
-
-    /// The first step's note on a portable copy: what it lacks beside the
-    /// installed version, and the two places to download the installer from.
-    fn onboarding_portable(&self, cx: &mut Context<Self>) -> AnyElement {
-        let p = self.nav.palette;
-        let mut downloads = div().flex().flex_wrap().gap(px(8.)).mt(px(4.));
-        for (id, make) in [
-            (
-                "website",
-                (|| crate::app_command::AppCommand::OpenDownloadPage)
-                    as fn() -> crate::app_command::AppCommand,
-            ),
-            ("github", || {
-                crate::app_command::AppCommand::OpenLatestRelease
-            }),
-        ] {
-            downloads = downloads.child(
-                self.btn(
-                    format!("onboarding-portable-{id}"),
-                    label(&format!("onboarding.portable.{id}")),
-                    Some("ExternalIcon"),
-                    Tone::Plain,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.request(
-                        make(),
-                        None,
-                        crate::app_command::RequestMeta::default(),
-                        window,
-                        cx,
-                    )
-                })),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .px(px(14.))
-            .py(px(12.))
-            .border_1()
-            .border_color(p.accent.opacity(0.4))
-            .rounded(px(6.))
-            .bg(p.accent.opacity(0.08))
-            .flex_shrink_0()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(icon("InfoIcon", p.accent).size(px(16.)).flex_shrink_0())
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .font_weight(theme::LABEL_WEIGHT)
-                            .child(label("onboarding.portable.title")),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .text_size(theme::font(12.))
-                    .text_color(p.muted)
-                    .children(["update", "shortcuts", "service"].into_iter().map(|item| {
-                        div()
-                            .flex()
-                            .items_start()
-                            .gap(px(8.))
-                            .pl(px(4.))
-                            .child(
-                                div()
-                                    .mt(px(7.))
-                                    .size(px(4.))
-                                    .flex_shrink_0()
-                                    .rounded_full()
-                                    .bg(p.accent),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_color(p.ink)
-                                    .child(label(&format!("onboarding.portable.{item}"))),
-                            )
-                    }))
-                    .child(label("onboarding.portable.advice")),
-            )
-            .child(downloads)
             .into_any_element()
     }
 
@@ -476,41 +362,24 @@ impl Desktop {
         let mut body = div().flex().flex_col().gap(px(12.));
         match section {
             "welcome" => {
-                let portable = self.portable().then(|| self.onboarding_portable(cx));
                 // The hundred dots form the A, then chart the recent CPU loads.
-                // A portable copy's note takes its room from the mark, which
-                // moves beside the title, so that the step still shows whole
-                // in the languages with long texts.
-                let mark = if portable.is_some() { 40. } else { 72. };
-                let hundred = hundred::hundred("onboarding-hundred", mark, self, window, cx);
+                let hundred = hundred::hundred("onboarding-hundred", 72., self, window, cx);
                 let title = self
                     .dialog_title(label("onboarding.welcome.title"))
                     .text_size(theme::font(24.));
-                let header = if portable.is_some() {
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .gap(px(12.))
-                        .child(hundred)
-                        .child(title)
-                        .into_any_element()
-                } else {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(12.))
-                        .child(
-                            div()
-                                .flex()
-                                .justify_center()
-                                .pt(px(8.))
-                                .pb(px(4.))
-                                .child(hundred),
-                        )
-                        .child(title.flex().justify_center())
-                        .into_any_element()
-                };
+                let header = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .pt(px(8.))
+                            .pb(px(4.))
+                            .child(hundred),
+                    )
+                    .child(title.flex().justify_center());
                 let theme = settings.theme;
                 let themes = self.segments(
                     "onboarding-theme",
@@ -552,8 +421,7 @@ impl Desktop {
                                 .child(self.language_select("onboarding-language", cx)),
                         ),
                     )
-                    .child(self.onboarding_row(label("settings.theme.title"), None, themes))
-                    .children(portable);
+                    .child(self.onboarding_row(label("settings.theme.title"), None, themes));
             }
             "display" => {
                 let positions = [("side", "NavSideIcon"), ("top", "NavTopIcon")];
@@ -751,104 +619,6 @@ impl Desktop {
                     ))
                     .child(self.onboarding_note(label("onboarding.components.more"), false));
             }
-            "update" => {
-                let channel = settings.update_channel;
-                let routes = [UpdateRoute::Auto, UpdateRoute::Direct, UpdateRoute::Proxy];
-                let route = settings.update_route;
-                let disabled = self
-                    .held
-                    .updates
-                    .get()
-                    .filter(|status| status.state == UpdatePhase::Disabled);
-                body = body
-                    .child(self.onboarding_heading("UpdateIcon", "update"))
-                    .child(self.onboarding_row(
-                        label("onboarding.update.check"),
-                        Some(label("onboarding.update.checkHint")),
-                        self.toggle(
-                            "onboarding-check",
-                            label("onboarding.update.check"),
-                            settings.update_check,
-                            false,
-                            |this, on, window, cx| {
-                                this.preference("updateCheck", json!(on), window, cx)
-                            },
-                            window,
-                            cx,
-                        ),
-                    ))
-                    .child(self.onboarding_row(
-                        label("settings.update.notify.title"),
-                        Some(label("onboarding.update.notifyHint")),
-                        self.setting_toggle(
-                            "onboarding-updateNotify",
-                            "settings.update.notify.title",
-                            settings.update_notify,
-                            |enabled| crate::app_command::AppCommand::SetUpdateNotify { enabled },
-                            window,
-                            cx,
-                        ),
-                    ))
-                    .child(
-                        self.onboarding_row(
-                            label("onboarding.update.channel"),
-                            (channel == UpdateChannel::Beta)
-                                .then(|| label("onboarding.update.betaHint")),
-                            self.segments(
-                                "onboarding-channel",
-                                [UpdateChannel::Stable, UpdateChannel::Beta]
-                                    .into_iter()
-                                    .map(|value| {
-                                        (
-                                            label(match value {
-                                                UpdateChannel::Stable => "onboarding.update.stable",
-                                                UpdateChannel::Beta => "onboarding.update.beta",
-                                            }),
-                                            None,
-                                            FrontendAction::Preference(
-                                                "updateChannel".into(),
-                                                json!(value),
-                                            ),
-                                            channel == value,
-                                        )
-                                    })
-                                    .collect(),
-                                cx,
-                            ),
-                        ),
-                    )
-                    .child(self.onboarding_row(
-                        label("onboarding.update.route"),
-                        None,
-                        self.select(
-                            "onboarding-route",
-                            label("onboarding.update.route"),
-                            vec![
-                                label("onboarding.update.routeAuto"),
-                                label("onboarding.update.routeDirect"),
-                                label("onboarding.update.routeProxy"),
-                            ],
-                            routes.iter().position(|r| *r == route),
-                            false,
-                            move |this, index, window, cx| {
-                                this.preference("updateRoute", json!(routes[index]), window, cx)
-                            },
-                            cx,
-                        ),
-                    ))
-                    .child(self.onboarding_note(label("onboarding.update.proxyNotice"), false))
-                    .when_some(disabled, |d, status| {
-                        d.child(
-                            self.onboarding_note(
-                                status
-                                    .error
-                                    .clone()
-                                    .unwrap_or_else(|| label("onboarding.update.unavailable")),
-                                false,
-                            ),
-                        )
-                    });
-            }
             "administrator" => {
                 body = body
                     .child(self.onboarding_heading_text(
@@ -951,7 +721,7 @@ impl Desktop {
                         ),
                     )
                     .when_some(self.overlay.errors.get("privilege").cloned(), |d, error| {
-                        d.child(self.onboarding_error("onboarding-privilege", error, cx))
+                        d.child(self.onboarding_error(error))
                     });
             }
             "sensors" => {
@@ -1019,7 +789,7 @@ impl Desktop {
                         self.state_row(self.onboarding_state(state, busy, enabled, hint), control),
                     )
                     .when_some(self.overlay.errors.get("sensors").cloned(), |d, error| {
-                        d.child(self.onboarding_error("onboarding-sensors", error, cx))
+                        d.child(self.onboarding_error(error))
                     });
             }
             "taskManager" => {
@@ -1084,7 +854,7 @@ impl Desktop {
                         self.state_row(self.onboarding_state(state, busy, enabled, hint), control),
                     )
                     .when_some(self.overlay.errors.get("taskmgr").cloned(), |d, error| {
-                        d.child(self.onboarding_error("onboarding-taskManager", error, cx))
+                        d.child(self.onboarding_error(error))
                     });
             }
             _ => {
@@ -1120,7 +890,6 @@ impl Desktop {
                         label("onboarding.tips.pick").into_any_element(),
                         label("onboarding.tips.drop").into_any_element(),
                         label("onboarding.tips.history").into_any_element(),
-                        label("onboarding.tips.ai").into_any_element(),
                     ]))
                     .child(self.onboarding_note(label("onboarding.tips.reopen"), false));
             }

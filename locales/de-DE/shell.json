@@ -109,18 +109,7 @@
     "versionHint": "Argus {version} · {build}\nKlicken, um die Neuerungen dieser Version anzuzeigen; rechtsklicken, um die Versionsnummer zu kopieren"
   },
   "star": {
-    "title": "Argus auf GitHub einen Stern geben",
-    "body": "Argus ist kostenlos und quelloffen. Ein Stern auf GitHub hilft anderen, Argus zu finden, und motiviert die Weiterentwicklung.",
-    "open": "Stern auf GitHub vergeben",
-    "quiet": "Nicht erneut erinnern",
-    "off": "Die Stern-Erinnerung wurde deaktiviert. Sie lässt sich in den Einstellungen wieder aktivieren.",
     "settings": "Einstellungen öffnen"
-  },
-  "portable": {
-    "title": "Dies ist die portable Version",
-    "body": "Sie bietet keine Updates in der Anwendung, keine Startmenüverknüpfung und keinen Deinstallationseintrag; der privilegierte Dienst und die Task-Manager-Ersetzung werden nicht zusammen mit Argus aktualisiert. Für den täglichen Gebrauch wird die installierte Version empfohlen; Einstellungen und Verlauf bleiben erhalten.",
-    "website": "Von der Website herunterladen",
-    "github": "Von GitHub herunterladen"
   },
   "pickWindow": {
     "label": "Prozess über Fenster finden",

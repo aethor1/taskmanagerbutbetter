@@ -56,10 +56,6 @@
         "title": "Tray menu",
         "desc": "Common actions, opened by right-clicking the icon."
       },
-      "notify": {
-        "title": "New version notifications",
-        "desc": "No Windows notification is sent; the window shows the notice once opened."
-      },
       "ways": "The window still opens by",
       "way": {
         "taskbar": "Clicking the taskbar monitor",
@@ -457,17 +453,13 @@
     "label": "Argus quick panel",
     "open": "Open Argus",
     "busiest": "Busiest",
-    "update": "Version {version} is ready",
-    "updateHint": "See what changed and install",
-    "install": "Update",
     "settings": "Tray settings",
     "quit": "Exit Argus"
   },
   "card": {
     "click": "Click: show or hide the window",
     "rightPanel": "Right-click: open the quick panel",
-    "rightMenu": "Right-click: open the menu",
-    "update": "Version {version}"
+    "rightMenu": "Right-click: open the menu"
   },
   "thresholds": {
     "title": "High and critical",

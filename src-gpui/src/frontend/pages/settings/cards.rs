@@ -4,7 +4,6 @@
 //! The About and Components pages and the history's settings use them too.
 use super::super::section_rail::SectionCard;
 use super::*;
-use crate::frontend::layout::anchor_probe;
 
 /// How far a card's body sits in under its title: past the icon and the gap
 /// beside it.
@@ -60,70 +59,12 @@ impl Desktop {
     }
 
     /// A card's failure as the card shows it (in its own color, set by the
-    /// card): the text, and below it a link that opens the guide's section on
-    /// resolving it, where there is one. The link is a ghost button whose
-    /// label lines up with the text; tests reach it as `<id>-help`.
-    pub(in crate::frontend) fn card_error(
-        &self,
-        id: &str,
-        error: CardError,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(help) = error.help else {
-            return error.text.into_any_element();
-        };
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .child(error.text)
-            .child(self.help_link(id, help, cx))
-            .into_any_element()
-    }
-
-    /// The link under an error that opens the guide's section on resolving
-    /// it: a small ghost button pulled left by its padding, so that its label
-    /// starts where the text above it does. Tests reach it as `<id>-help`.
-    pub(in crate::frontend) fn help_link(
-        &self,
-        id: &str,
-        help: crate::help::Help,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let anchor = format!("{id}-help");
-        let link = self
-            .btn_small(
-                anchor.clone(),
-                label("settings.errorHelp"),
-                Some("ExternalIcon"),
-                Tone::Ghost,
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.request(
-                    crate::app_command::AppCommand::OpenHelp { help },
-                    None,
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-            }));
-        div()
-            .relative()
-            .mt(px(2.))
-            .ml(px(-8.))
-            .child(link)
-            .child(anchor_probe(anchor, self.nav.anchors.clone()))
-            .into_any_element()
-    }
-
-    /// `card_error` for an error that may be there.
+    /// card), for an error that may be there.
     pub(in crate::frontend) fn card_error_opt(
         &self,
-        id: &str,
         error: Option<CardError>,
-        cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        error.map(|error| self.card_error(id, error, cx))
+        error.map(|error| error.text.into_any_element())
     }
 
     /// One setting (`.setting`): icon, title and description, controls on the right.

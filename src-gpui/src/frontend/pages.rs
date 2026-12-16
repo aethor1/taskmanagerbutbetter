@@ -666,39 +666,12 @@ impl Desktop {
                 return;
             }
             DISK_RAW_HEX => self.perf.disk_raw_hex = value.as_bool().unwrap_or(false),
-            star::REMIND => {
-                // Turned off while its card shows: the card leaves.
-                if value.as_bool() == Some(false) {
-                    self.dismiss_star();
-                }
-            }
             "navPosition" => self.nav.nav_top = value.as_str() != Some("side"),
             "navExpanded" => self.nav.nav_expanded = value.as_bool().unwrap_or(false),
             "historyRange" => {
                 if let Some(id) = value.as_str() {
                     self.history_range_preference(id, window, cx);
                 }
-            }
-            "updateCheck" | "updateChannel" | "updateRoute" | "updateProxy" => {
-                use crate::frontend::backend::settings_edit::{UpdateChange, update_settings};
-                // The update settings are saved together: those held as the
-                // command is sent, with the one named changed.
-                let change = match key {
-                    "updateCheck" => Some(UpdateChange::Check(value.as_bool().unwrap_or(false))),
-                    "updateChannel" => serde_json::from_value(value)
-                        .ok()
-                        .map(UpdateChange::Channel),
-                    "updateRoute" => serde_json::from_value(value).ok().map(UpdateChange::Route),
-                    // "updateProxy", the last of the four.
-                    _ => Some(UpdateChange::Proxy(
-                        value.as_str().unwrap_or_default().to_owned(),
-                    )),
-                };
-                // A channel or a route that is none saves nothing.
-                if let Some(change) = change {
-                    self.edit_settings(update_settings(change), window, cx);
-                }
-                return;
             }
             _ => {}
         }

@@ -1,6 +1,5 @@
 //! Host integration for the per-account administrator startup grant
 //! (`argus_service::admin`).
-use crate::help::Guided;
 use crate::native_runtime::Host;
 use argus_service::AdminError;
 use std::sync::{Mutex, OnceLock};
@@ -84,7 +83,7 @@ pub fn set_mode(
     enabled: bool,
     defer: bool,
     repair: Option<bool>,
-) -> Result<argus_service::admin::Status, Guided> {
+) -> Result<argus_service::admin::Status, String> {
     let id = &app.config().identifier;
     let old_source = argus_service::admin::source(id);
     let restart = enabled
@@ -107,7 +106,7 @@ pub fn set_mode(
             .error
             .as_ref()
             .map(crate::errors::admin_failure)
-            .unwrap_or_else(|| argus_core::tr!("admin.notReady").into()));
+            .unwrap_or_else(|| argus_core::tr!("admin.notReady")));
     }
     // Keep the existing Startup Apps toggle; only its target follows the policy.
     crate::autostart::follow_admin(app, old_source.as_deref());
@@ -149,7 +148,7 @@ fn restart_args(app: &Host) -> Vec<String> {
 }
 
 /// Applies a change `set_mode` deferred (onboarding finishes first).
-pub fn apply_mode(app: &Host) -> Result<(), Guided> {
+pub fn apply_mode(app: &Host) -> Result<(), String> {
     let desired = DEFERRED.lock().unwrap().take();
     if let Some(enabled) = desired
         && (enabled

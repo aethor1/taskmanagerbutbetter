@@ -58,7 +58,8 @@ export function renderInstaller(metadata, paths) {
     version: metadata.version,
     display_version: paths.build?.build ?? metadata.version,
     version_with_build: paths.build?.fileVersion ?? metadata.version.split(/[-+]/)[0] + ".0",
-    homepage: metadata.homepage,
+    // No web address: the installation lists no links to a website.
+    homepage: metadata.homepage ?? "",
     install_mode: "perMachine",
     installer_icon: paths.icon,
     uninstaller_icon: paths.icon,

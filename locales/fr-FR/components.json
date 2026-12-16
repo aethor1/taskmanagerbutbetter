@@ -56,10 +56,6 @@
         "title": "Menu de l’icône",
         "desc": "Actions courantes, ouvertes par un clic droit sur l’icône."
       },
-      "notify": {
-        "title": "Notifications de nouvelle version",
-        "desc": "Aucune notification Windows n’est envoyée ; la fenêtre affiche l’avis à son ouverture."
-      },
       "ways": "La fenêtre s’ouvre toujours par",
       "way": {
         "taskbar": "Clic sur le moniteur de barre des tâches",
@@ -461,17 +457,13 @@
     "label": "Panneau rapide d’Argus",
     "open": "Ouvrir Argus",
     "busiest": "Les plus actifs",
-    "update": "La version {version} est prête",
-    "updateHint": "Voir les nouveautés et installer",
-    "install": "Mettre à jour",
     "settings": "Paramètres de la zone de notification",
     "quit": "Quitter Argus"
   },
   "card": {
     "click": "Clic : afficher ou masquer la fenêtre",
     "rightPanel": "Clic droit : ouvrir le panneau rapide",
-    "rightMenu": "Clic droit : ouvrir le menu",
-    "update": "Version {version}"
+    "rightMenu": "Clic droit : ouvrir le menu"
   },
   "thresholds": {
     "title": "Élevé et critique",

@@ -36,7 +36,6 @@ pub(in crate::frontend) enum ModalKind {
     Columns,
     Visibility,
     Note,
-    Update,
     License,
     Notices,
     Shortcuts,
@@ -69,7 +68,6 @@ impl ModalKind {
             "columns" => Some(Self::Columns),
             "visibility" => Some(Self::Visibility),
             "note" => Some(Self::Note),
-            "update" => Some(Self::Update),
             "license" => Some(Self::License),
             "notices" => Some(Self::Notices),
             "shortcuts" => Some(Self::Shortcuts),
@@ -103,7 +101,6 @@ impl ModalKind {
             Self::Columns => "columns",
             Self::Visibility => "visibility",
             Self::Note => "note",
-            Self::Update => "update",
             Self::License => "license",
             Self::Notices => "notices",
             Self::Shortcuts => "shortcuts",
@@ -477,13 +474,6 @@ impl Desktop {
             ModalKind::Task => {
                 !self.overlay.busy.contains("task") && !self.overlay.busy.contains("pick")
             }
-            ModalKind::Update => {
-                !self.overlay.busy.contains("install")
-                    && !matches!(
-                        self.held.updates.get().map(|status| status.state),
-                        Some(crate::updater::UpdatePhase::Installing)
-                    )
-            }
             _ => true,
         }
     }
@@ -705,9 +695,9 @@ impl Desktop {
                     clip: None,
                     scroll: ScrollHandle::new(),
                 });
-                let centered = self.find_modal(id).is_some_and(|modal| {
-                    matches!(modal.kind, ModalKind::Update | ModalKind::WhatsNew)
-                });
+                let centered = self
+                    .find_modal(id)
+                    .is_some_and(|modal| matches!(modal.kind, ModalKind::WhatsNew));
                 let (height, cap) = frame.place(
                     natural,
                     DialogLayout {
@@ -939,7 +929,7 @@ impl Desktop {
                 let dialog = self.surface(dialog, id, 960., 16., window, cx);
                 self.inspector_dialog(dialog, &modal, window, cx)
             }
-            ModalKind::Update | ModalKind::WhatsNew => {
+            ModalKind::WhatsNew => {
                 let dialog = self.surface(dialog, id, 620., 32., window, cx);
                 self.update_dialog(dialog, &modal, window, cx)
             }

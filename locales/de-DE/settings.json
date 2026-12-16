@@ -6,7 +6,6 @@
     "privilege": "Berechtigungen",
     "motion": "Animationen",
     "data": "Daten und Verlauf",
-    "ai": "KI-Zugriff",
     "rules": "Regeln",
     "update": "Updates",
     "transfer": "Import und Export"
@@ -16,7 +15,6 @@
     "off": "Aus"
   },
   "refreshStatus": "Status aktualisieren",
-  "errorHelp": "Lösung anzeigen",
   "vitals": {
     "title": "Ressourcenübersicht",
     "desc": "Der Automatikmodus klappt die Übersicht ein, wenn im Fenster nicht genug Platz ist.",
@@ -498,74 +496,11 @@
   },
   "update": {
     "error": "Die Update-Einstellungen konnten nicht gespeichert werden: {error}",
-    "status": {
-      "loading": "Aktualisierungsstatus wird gelesen…",
-      "disabled": "Keine Updateprüfung",
-      "idle": "Noch nicht nach Updates gesucht",
-      "checking": "Suche nach Updates…",
-      "upToDate": "Argus ist auf dem neuesten Stand",
-      "available": "Neue Version verfügbar: {version}",
-      "downloading": "{version} wird heruntergeladen",
-      "downloadingPercent": "Herunterladen von {version} · {percent} %",
-      "ready": "Argus {version} ist bereit",
-      "installing": "Installationsprogramm für {version} wird gestartet…",
-      "error": "Aktualisierung fehlgeschlagen"
-    },
     "current": "Aktuelle Version {version} · {build}",
-    "detail": {
-      "ready": "Für die Installation ist eine Administratorberechtigung erforderlich. Argus wird währenddessen beendet und danach neu gestartet.",
-      "portable": "Die portable Version wird nicht automatisch aktualisiert. Laden Sie die neue Version von der Release-Seite herunter.",
-      "downloaded": "{received} von {source} heruntergeladen.",
-      "downloadedOf": "{received} von {total} von {source} heruntergeladen.",
-      "checked": "Zuletzt überprüft: {time}.",
-      "checkedFrom": "Zuletzt überprüft: {time}, von {source}.",
-      "source": "Updates kommen von GitHub-Releases oder dem offiziellen Argus-Spiegel. Argus überprüft die Signatur des Installationsprogramms vor der Installation."
-    },
-    "restart": "Neu starten und aktualisieren",
-    "download": "Herunterladen",
-    "check": "Nach Updates suchen",
-    "auto": {
-      "title": "Automatisch nach Updates suchen",
-      "desc": "Überprüft einmal täglich. Neue Versionen werden im Hintergrund heruntergeladen und erst nach Bestätigung installiert."
-    },
     "whatsNew": {
       "title": "Neuerungen nach dem Update anzeigen",
       "desc": "Bei deaktivierter Option erscheint nur unten rechts ein Hinweis auf das abgeschlossene Update.",
       "view": "Änderungen dieser Version anzeigen"
-    },
-    "channel": {
-      "label": "Updatekanal",
-      "desc": "Beta bietet neue Funktionen früher, kann aber weniger stabil als der Kanal „Stabil“ sein. Nach dem Wechsel von „Beta“ zu „Stabil“ erfolgt ein Update erst, wenn eine stabile Version eine höhere Versionsnummer als die aktuelle Version hat.",
-      "stable": "Stabil",
-      "beta": "Beta"
-    },
-    "route": {
-      "label": "Downloadquelle",
-      "desc": "GitHub-Proxys werden von Dritten betrieben. Sie können die IP-Adresse dieses PCs und die heruntergeladenen Dateien sehen. Installationspakete müssen die Signatur- und Versionsprüfung bestehen.",
-      "auto": "Automatisch (GitHub, offizieller Spiegel, dann Proxys)",
-      "direct": "Nur GitHub",
-      "proxy": "Nur über GitHub-Proxy"
-    },
-    "proxy": {
-      "label": "GitHub-Proxy",
-      "fallback": "Wenn GitHub und der offizielle Spiegel nicht verfügbar sind, versucht Argus diesen Proxy und dann die anderen integrierten Proxys.",
-      "only": "Alle Update-Anfragen laufen über diesen Proxy.",
-      "custom": "Benutzerdefiniert…"
-    },
-    "custom": {
-      "title": "Benutzerdefinierter Proxy",
-      "desc": "Ein Präfix, das vor GitHub-URLs hinzugefügt wurde. Es muss https verwenden, z. B. https://example.com/.",
-      "label": "Benutzerdefinierte Proxy-URL",
-      "save": "Speichern"
-    },
-    "star": {
-      "title": "Stern-Erinnerung",
-      "desc": "Zeigt einmal täglich unten rechts im Fenster eine Karte mit der Bitte um einen Stern auf GitHub an."
-    },
-    "notify": {
-      "title": "Bei neuen Versionen benachrichtigen",
-      "desc": "Ist das Fenster im Infobereich ausgeblendet oder nicht im Vordergrund, meldet eine Windows-Benachrichtigung neue Versionen. Ein Klick darauf zeigt die Neuerungen. Ausgeschaltet zeigt nur das Fenster den Hinweis.",
-      "trayHidden": "Das Symbol im Infobereich ist ausgeblendet: Neue Versionen meldet das Fenster beim Öffnen."
     }
   },
   "about": {
@@ -576,38 +511,10 @@
     "whatsNew": "Neuerungen",
     "quit": "Argus beenden",
     "support": "Projekt und Support",
-    "links": {
-      "website": {
-        "title": "Argus-Website",
-        "download": "Download",
-        "guide": "Handbuch",
-        "changelog": "Änderungen"
-      },
-      "repository": {
-        "title": "GitHub-Repository",
-        "issues": "Probleme melden",
-        "discussions": "Diskussionen",
-        "releases": "Versionen"
-      }
-    },
     "onboarding": {
       "title": "Einführung",
       "desc": "Gehen Sie die wesentlichen Einstellungen und Tipps noch einmal durch.",
       "open": "Anleitung öffnen"
-    },
-    "community": {
-      "title": "Feedback und Community",
-      "desc": "Treten Sie der QQ-Gruppe {group} bei, um Probleme zu melden, Funktionen vorzuschlagen oder Erfahrungen auszutauschen (auf Chinesisch).",
-      "join": "QQ-Gruppe beitreten",
-      "copy": "Gruppennummer kopieren",
-      "number": "Gruppennummer"
-    },
-    "channel": {
-      "title": "Telegram-Kanal",
-      "desc": "Treten Sie dem Telegram-Kanal {channel} bei, um Neuigkeiten zu Versionen und zum Projekt zu erhalten.",
-      "join": "Kanal beitreten",
-      "copy": "Link kopieren",
-      "link": "Kanallink"
     },
     "license": {
       "title": "Lizenz",
@@ -658,7 +565,6 @@
     "desc": "Liest CPU-Temperatur, Takt und Spannung je Kern, Leistungsgrenzen und Lüfterdrehzahlen des Mainboards. Aktivieren Sie zuerst den privilegierten Dienst. Für die Installation, Aktualisierung oder den Start des PawnIO-Treibers ist eine Administratorfreigabe erforderlich. Beim Ausschalten beendet Argus die Erfassung der Kernelsensoren; der Treiber bleibt installiert.",
     "off": "Aus; Windows-Sensoren bleiben verfügbar.",
     "resume": "Die Installation von PawnIO ist unvollständig. Auch anderen Apps können Sensorwerte fehlen. Nach dem Neustart von Windows die Kernelsensoren erneut aktivieren.",
-    "driver": "PawnIO-Website",
     "preparing": "Der Treiber wird vorbereitet. Bestätigen Sie eine gegebenenfalls angezeigte Administratorfreigabe. Bei der ersten Installation müssen Dateien heruntergeladen werden.",
     "needService": "Installieren Sie zuerst den privilegierten Dienst und aktivieren Sie dann diese Option."
   },
@@ -698,42 +604,6 @@
     "restore": {
       "one": "{count} ignoriertes Programm wiederherstellen",
       "other": "{count} ignorierte Programme wiederherstellen"
-    }
-  },
-  "ai": {
-    "title": "KI-Clients zulassen",
-    "desc": "KI-Clients auf diesem Computer können über MCP Prozesse, Leistung, Verlauf, Dienste und Autostartelemente lesen. Sie können keine Prozesse beenden und keine Einstellungen ändern.",
-    "scope": "Befehlszeilen, Kontonamen, Netzwerkverbindungen und Adressen werden nicht weitergegeben; Benutzerordner in Pfaden erscheinen als Umgebungsvariablen.",
-    "guide": "Anleitung",
-    "error": "Die Einstellung konnte nicht gespeichert werden: {error}",
-    "state": {
-      "on": "Ein",
-      "off": "Aus",
-      "failed": "Fehlgeschlagen",
-      "checking": "Wird geprüft"
-    },
-    "status": {
-      "title": "Zugriffsstatus",
-      "off": "Aus; KI-Clients können keine Verbindung herstellen.",
-      "waiting": "Warten auf die Verbindung eines KI-Clients.",
-      "last": "Letzter Zugriff: {client}, {time}",
-      "unknownClient": "KI-Client",
-      "failed": "Die lokale Pipe konnte nicht erstellt werden (Fehler {code}). Zum erneuten Versuch die Einstellung aus- und wieder einschalten."
-    },
-    "client": {
-      "title": "Client einrichten",
-      "desc": "Diesen Befehl in den MCP-Einstellungen des KI-Clients hinzufügen (stdio). Argus muss laufen, während der Client Daten liest.",
-      "copyConfig": "Konfiguration kopieren",
-      "copyCommand": "Befehl kopieren",
-      "config": "MCP-Konfiguration",
-      "command": "Befehl"
-    },
-    "prompt": {
-      "title": "Einrichtung durch den KI-Client",
-      "desc": "Diese Anweisung kopieren und an einen KI-Client senden, der Befehle ausführen oder Dateien bearbeiten kann; der Client trägt Argus in seine eigene MCP-Konfiguration ein.",
-      "copy": "Anweisung kopieren",
-      "what": "Anweisung",
-      "text": "Fügen Sie Argus als lokalen MCP-Server (Name argus, Transport stdio, Befehl `{program}`, Argumente `{args}`) zur MCP-Konfiguration dieses KI-Clients hinzu und erklären Sie, wie sie neu geladen wird, damit die Änderung wirksam wird."
     }
   },
   "fonts": {

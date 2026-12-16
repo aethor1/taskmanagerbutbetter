@@ -51,7 +51,6 @@
   "tray": {
     "show": "Mostrar Argus",
     "quit": "Salir",
-    "update": "Actualizar a {version}…",
     "tooltip": "CPU {cpu} % Memoria {memory} %"
   },
   "startup": {
@@ -71,32 +70,6 @@
     "pickFailed": "No se pudo abrir el cuadro de diálogo para elegir un archivo o una carpeta.",
     "invalidInterval": "Este intervalo de actualización no es compatible",
     "autostartNotInstalled": "Esta ventana se ha abierto mediante la sustitución del Administrador de tareas y no se ha encontrado una instalación de Argus. No se puede activar aquí el inicio automático al iniciar sesión. Cierre Argus, ejecútelo directamente y vuelva a activar esta opción."
-  },
-  "updater": {
-    "devBuild": "Las compilaciones de desarrollo no buscan actualizaciones.",
-    "noPublicKey": "Esta versión no tiene configurada la clave pública de firma de actualizaciones, por lo que no se pueden verificar las actualizaciones.",
-    "proxyInvalid": "Dirección proxy no válida",
-    "proxyNotHttps": "La dirección del proxy debe comenzar con https://",
-    "proxyQuery": "La dirección del proxy no puede contener «?» ni «#».",
-    "addressInvalid": "Dirección de actualización no válida",
-    "signatureFailed": "La actualización falló en la verificación de firma y fue descartada",
-    "notFound": "No se encontró información de actualización",
-    "timeout": "Se agotó el tiempo de conexión",
-    "connectFailed": "No se pudo conectar",
-    "dnsFailed": "No se pudo resolver la dirección del servidor",
-    "httpStatus": "El servidor devolvió un error (HTTP {code})",
-    "interrupted": "Se interrumpió la transferencia",
-    "redirects": "Demasiadas redirecciones",
-    "requestFailed": "No se pudo completar la solicitud",
-    "sourceFailed": "{source}: {error}",
-    "downloadFailed": "No se pudo descargar la actualización: {error}",
-    "nothingReady": "No hay ninguna actualización lista para instalar.",
-    "installerFailed": "No se pudo iniciar el instalador: {error}",
-    "invalidVersion": "Número de versión no válido",
-    "noDataFolder": "No se pudo encontrar la carpeta para las actualizaciones descargadas",
-    "saveFailed": "No se pudo guardar la actualización descargada: {error}",
-    "keptChanged": "La actualización descargada fue modificada o eliminada; se descargará nuevamente.",
-    "cancelled": "Se rechazó el permiso del administrador; la actualización no se instaló."
   },
   "core": {
     "connections": {
@@ -264,9 +237,6 @@
   "sensorSetup": {
     "busy": "La configuración de los sensores del kernel está en curso. Espere a que finalice la operación actual.",
     "serviceRequired": "Instale o actualice e inicie el servicio privilegiado Argus en Permisos antes de habilitar los sensores del kernel.",
-    "download": "No se pudo descargar el instalador oficial de PawnIO. Compruebe la conexión de red o instale PawnIO desde su sitio oficial y vuelva a intentarlo.",
-    "packageInvalid": "El tamaño o la suma SHA-256 del instalador de PawnIO no coincide con el valor esperado. Se ha detenido la instalación.",
-    "signatureInvalid": "Windows no pudo verificar la firma del instalador de PawnIO. Se detuvo la instalación.",
     "foreignDriver": "El tipo de servicio PawnIO existente, la ubicación del controlador o la identidad de la versión fallaron en la validación. El servicio no fue modificado. La verificación fallida y los detalles del controlador se encuentran en el registro de diagnóstico; repare la instalación con el instalador oficial y vuelva a intentarlo.",
     "foreignDriverServiceType": "El servicio PawnIO existente no está configurado como controlador de núcleo, por lo que el servicio no fue modificado. Los detalles del controlador se encuentran en el registro de diagnóstico; compruebe qué programa instaló este servicio antes de eliminarlo e instalar el controlador oficial.",
     "foreignDriverPath": "La sintaxis de la ruta o el nombre de archivo del controlador del servicio PawnIO existente fallaron en la validación, por lo que el servicio no fue modificado. Los detalles del controlador se encuentran en el registro de diagnóstico; compruebe la configuración del servicio, repare la instalación con el instalador oficial y vuelva a intentarlo.",

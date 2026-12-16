@@ -11,25 +11,12 @@ use windows::Win32::Devices::Properties::{
 use windows::core::PCWSTR;
 
 use super::probe::{self, Inspection, PinnedImage};
-use super::{device, legacy};
 use crate::util::{Result, wide, win};
 
 #[derive(Debug)]
 pub(super) struct BoundPackage {
     pub(super) published_inf: String,
     pub(super) missing_sys: bool,
-}
-
-/// Only collected around an explicit install, never during sampling or a ready check.
-pub(super) fn snapshot() -> String {
-    let registration = legacy::registration();
-    let pnp = device::inspect();
-    let package = pnp
-        .as_ref()
-        .ok()
-        .and_then(device::State::single_node)
-        .map(inspect);
-    format!("uninstall={registration:?}, pnp={pnp:?}, package={package:?}")
 }
 
 fn published_inf(value: &[u16]) -> Option<String> {

@@ -29,10 +29,9 @@ pub trait GraphicsPort: Send + Sync {
     fn list_adapters(&self, refresh: bool) -> Vec<SelectedAdapter>;
 }
 
-/// Port for desktop shell integration, URL/folder opening, file dialogs, and
+/// Port for desktop shell integration, folder opening, file dialogs, and
 /// main-window/tray visual synchronization.
 pub trait ShellPort: Send + Sync {
-    fn open_url(&self, url: &str) -> Result<(), String>;
     fn open_folder(&self, dir: &Path) -> Result<(), String>;
     fn reveal_in_explorer(&self, path: &str) -> Result<(), String>;
     fn open_services_console(&self) -> Result<(), String>;
@@ -119,9 +118,6 @@ pub struct KernelSensorError {
     /// Other software registered the shared driver outside its official
     /// folders: asked first, the official setup may replace it.
     pub replaceable: bool,
-    /// The name the interface gives the guide's section that tells how to
-    /// resolve the error, where there is one.
-    pub help: Option<&'static str>,
 }
 
 impl From<String> for KernelSensorError {
@@ -130,7 +126,6 @@ impl From<String> for KernelSensorError {
             message,
             reboot_required: false,
             replaceable: false,
-            help: None,
         }
     }
 }

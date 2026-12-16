@@ -9,9 +9,7 @@
 use super::section_rail::{RailEntry, RailSection, SectionCard};
 use super::*;
 use crate::frontend::widgets::Tone;
-use crate::updater::UpdatePhase;
 
-mod ai;
 mod animation;
 mod cards;
 mod data;
@@ -29,14 +27,13 @@ mod update;
 pub(in crate::frontend) use animation::AdapterListing;
 pub(in crate::frontend) use cards::BODY_INDENT;
 
-pub(super) const SECTIONS: [&str; 10] = [
+pub(super) const SECTIONS: [&str; 9] = [
     "language",
     "startup",
     "hotkey",
     "privilege",
     "motion",
     "data",
-    "ai",
     "rules",
     "update",
     "transfer",
@@ -49,15 +46,14 @@ fn section_icon(section: &str) -> &'static str {
         "privilege" => "ShieldIcon",
         "motion" => "SparkleIcon",
         "data" => "HistoryIcon",
-        "ai" => "BotIcon",
         "rules" => "BoltIcon",
-        "update" => "UpdateIcon",
+        "update" => "InfoIcon",
         "transfer" => "ArchiveIcon",
         _ => "InfoIcon",
     }
 }
 
-/// A short local time for "last checked" (month-day hour:minute).
+/// A short local time (month-day hour:minute).
 pub(super) fn short_time(ms: i64) -> String {
     let Ok(value) = time::OffsetDateTime::from_unix_timestamp(ms.div_euclid(1000)) else {
         return label("format.missing");
@@ -74,8 +70,7 @@ pub(super) fn short_time(ms: i64) -> String {
 }
 
 impl Desktop {
-    /// Settings polls once on arrival; only the rule statistics and the
-    /// state of AI access follow.
+    /// Settings polls once on arrival; only the rule statistics follow.
     pub(in crate::frontend) fn poll_settings(
         &mut self,
         window: &mut Window,
@@ -112,25 +107,11 @@ impl Desktop {
                 window,
                 cx,
             );
-            self.request(
-                AppCommand::UpdateStatus,
-                Some(Answer::Updates),
-                RequestMeta::default(),
-                window,
-                cx,
-            );
             self.read_graphics_adapters(cx);
         }
         self.request(
             crate::app_command::AppCommand::RuleStats,
             Some(Answer::RuleStats),
-            crate::app_command::RequestMeta::default(),
-            window,
-            cx,
-        );
-        self.request(
-            crate::app_command::AppCommand::AiAccessStatus,
-            Some(Answer::AiAccess),
             crate::app_command::RequestMeta::default(),
             window,
             cx,
@@ -194,10 +175,6 @@ impl Desktop {
         if self.nav.located.is_some() || self.nav.focus_rule.is_some() {
             window.request_animation_frame();
         }
-        let pending_update = self.held.updates.get().is_some_and(|status| {
-            matches!(status.state, UpdatePhase::Ready | UpdatePhase::Available)
-                && status.version.is_some()
-        });
         let sections = SECTIONS
             .into_iter()
             .map(|section| RailSection {
@@ -205,7 +182,7 @@ impl Desktop {
                     key: section,
                     name: label(&format!("settings.sections.{section}")),
                     icon: section_icon(section),
-                    dot: (section == "update").then_some(pending_update),
+                    dot: None,
                 },
                 cards: self.settings_section_cards(section, window, cx),
                 overlays: Vec::new(),
@@ -511,7 +488,6 @@ impl Desktop {
                 );
             }
             "data" => self.data_cards(&mut cards, window, cx),
-            "ai" => self.ai_cards(&mut cards, window, cx),
             "rules" => self.rule_cards(&mut cards, window, cx),
             "update" => self.update_cards(&mut cards, window, cx),
             "transfer" => self.transfer_cards(&mut cards, cx),

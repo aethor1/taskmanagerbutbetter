@@ -6,7 +6,6 @@ use argus_core::details::ProcessDetails;
 use super::{HostShellPort, ServicePrivilegeRouter};
 use crate::AppState;
 use crate::native_runtime::Host;
-use crate::updater;
 
 pub fn desktop_shell() -> Option<crate::explorer::Identity> {
     app_commands::desktop_shell()
@@ -64,7 +63,7 @@ pub fn open_native_task_manager() -> Result<(), String> {
 
 pub fn manage_task_manager(
     action: argus_service::taskmgr::ManageTaskmgrAction,
-) -> Result<argus_service::taskmgr::Status, crate::help::Guided> {
+) -> Result<argus_service::taskmgr::Status, String> {
     argus_service::taskmgr::manage(action).map_err(|failure| {
         log::warn!(
             "task manager {} failed {}",
@@ -277,9 +276,12 @@ pub fn app_info(app: &Host) -> argus_app::commands::AppInfo {
         build_kind: argus_app::config::build_kind(env!("ARGUS_VERSION"), cfg!(debug_assertions)),
         windows: crate::diagnostics::windows_version().map(str::to_owned),
         elevated: state.elevated,
-        updated: std::env::args().any(|a| a == updater::UPDATED_ARG),
+        updated: std::env::args().any(|a| a == crate::packaging::UPDATED_ARG),
         task_manager: state.task_manager_start,
-        portable: !cfg!(debug_assertions) && updater::status(app).portable,
+        portable: !cfg!(debug_assertions) && {
+            static PORTABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            *PORTABLE.get_or_init(|| crate::packaging::is_portable(&app.config().identifier))
+        },
         kernel_sensors_supported: crate::platform::KERNEL_SENSORS_SUPPORTED,
     }
 }

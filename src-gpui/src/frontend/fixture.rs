@@ -241,10 +241,8 @@ fn answer(answer: Answer, given: &Value) -> Result<Entry, Refused> {
         Answer::Settings => answered(answer, given, AppReply::Settings),
         Answer::Info => info(given),
         Answer::Privilege => answered(answer, given, AppReply::PrivilegedServiceStatus),
-        Answer::Updates => answered(answer, given, AppReply::UpdateStatus),
         Answer::Taskmgr => answered(answer, given, AppReply::TaskManagerStatus),
         Answer::Administrator => answered(answer, given, AppReply::AdministratorStatus),
-        Answer::AiAccess => answered(answer, given, AppReply::AiAccessStatus),
         Answer::ProcessWatch => {
             answered::<Option<WatchView>>(answer, given, AppReply::WatchProcess)
         }
@@ -397,24 +395,6 @@ mod tests {
             refused("privilege", json!({"state": "running", "authorised": true})),
             Refused::Field("authorised".into())
         );
-        let offer = |release: Value| {
-            let mut entry = json!({"version": "9.9.9", "date": "2026-01-01", "notes": ""});
-            for (name, value) in release.as_object().unwrap() {
-                entry[name] = value.clone();
-            }
-            json!({"state": "available", "version": "9.9.9", "releases": [entry]})
-        };
-        assert_eq!(
-            refused("updates", offer(json!({"summary": "new"}))),
-            Refused::Field("releases[0].summary".into())
-        );
-        // A field that says nothing may be left out by the type as well.
-        told("updates", offer(json!({"translations": {}})));
-        let mut status = offer(json!({}));
-        status["notes"] = Value::Null;
-        told("updates", status.clone());
-        status["notes"] = json!("# Changes");
-        assert_eq!(refused("updates", status), Refused::Field("notes".into()));
         // A value the type has no place for, and a name nothing goes by.
         assert!(matches!(
             refused("privilege", json!({"state": "flying"})),

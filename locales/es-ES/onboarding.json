@@ -9,15 +9,6 @@
     "body": "Argus es un administrador de tareas moderno para Windows. Muestra procesos, rendimiento, servicios, aplicaciones de inicio y conexiones de red, y conserva el historial de uso de recursos. Los siguientes pasos permiten configurar las opciones principales. Todos pueden omitirse y modificarse después en Configuración.",
     "language": "Idioma de la interfaz"
   },
-  "portable": {
-    "title": "Esta es la versión portátil",
-    "update": "Sin actualizaciones integradas: cada versión nueva se sustituye manualmente",
-    "shortcuts": "Sin acceso directo en el menú Inicio ni entrada de desinstalación",
-    "service": "El servicio privilegiado y la sustitución del Administrador de tareas no se actualizan automáticamente",
-    "advice": "Para el uso diario se recomienda la versión instalada.",
-    "website": "Descargar desde el sitio web",
-    "github": "Descargar desde GitHub"
-  },
   "display": {
     "title": "Visualización y actualización",
     "body": "Elija la posición de navegación, las animaciones y la frecuencia de actualización.",
@@ -49,23 +40,6 @@
     "taskbarHint": "Muestra de forma permanente lecturas como la CPU y la memoria en la barra de tareas.",
     "desktopHint": "Muestra lecturas en una pequeña ventana del escritorio.",
     "more": "Las lecturas, los estilos y los umbrales se eligen en la página Componentes."
-  },
-  "update": {
-    "title": "Mantener actualizado",
-    "body": "Argus obtiene las nuevas versiones de GitHub Releases. Los instaladores deben superar la verificación de firma y requieren confirmación antes de instalarse.",
-    "check": "Buscar actualizaciones automáticamente",
-    "checkHint": "Un minuto después de iniciar y, luego, una vez al día.",
-    "notifyHint": "Notificación de Windows con Argus en segundo plano.",
-    "channel": "Canal de actualizaciones",
-    "stable": "Estable",
-    "beta": "Beta",
-    "betaHint": "Beta también recibe prelanzamientos: nuevas funciones antes, pero posiblemente menos estables.",
-    "route": "Origen de descarga",
-    "routeAuto": "Automático",
-    "routeDirect": "GitHub solamente",
-    "routeProxy": "Solo mediante proxy de GitHub",
-    "proxyNotice": "Los proxies de GitHub son operados por terceros y pueden conocer la dirección IP de este equipo y los archivos que descarga. Los instaladores deben superar la comprobación de firma y de versión.",
-    "unavailable": "Esta versión no se puede actualizar sola."
   },
   "privilege": {
     "title": "Servicio privilegiado (opcional)",
@@ -112,7 +86,6 @@
     "pick": "Arrastre el botón de la mira, arriba a la derecha, hasta cualquier ventana para encontrar su proceso",
     "drop": "Arrastre un archivo o una carpeta a la ventana para encontrar los procesos que lo utilizan",
     "history": "Historial conserva el uso de recursos y los procesos más activos en cada momento; Observar proceso, en el menú contextual de un proceso, registra de forma continua las lecturas de ese programa",
-    "ai": "Al activar Configuración → Acceso de IA, los clientes de IA de este equipo pueden consultar, solo en lectura, procesos, rendimiento e historial mediante MCP",
     "reopen": "Puede volver a abrir esta guía desde la página Acerca de."
   },
   "administrator": "Permitir que Argus se ejecute automáticamente como administrador para gestionar procesos y aplicaciones de inicio de otros usuarios. Está desactivado de forma predeterminada; Windows solicita autorización al activarlo por primera vez."

@@ -168,11 +168,6 @@ impl Desktop {
                 self.set_settings_section("rules", window, cx);
                 return;
             }
-            "proxy" => {
-                self.overlay.proxy_draft = Some(text(&args, "updateProxy").to_owned());
-                self.set_settings_section("update", window, cx);
-                return;
-            }
             "sensors" => {
                 self.set_sensors(boolean(&args, "enabled"), window, cx);
                 return;
@@ -350,7 +345,6 @@ impl Desktop {
             "columns" => (label("processes.columns.choose"), String::new(), None),
             "visibility" => (label("processes.visibility.edit"), String::new(), None),
             "note" => (label("common.marks.note"), name.clone(), None),
-            "update" => (String::new(), String::new(), None),
             "license" => (
                 "GNU Affero General Public License".into(),
                 include_str!("../../../LICENSE").into(),
@@ -668,7 +662,7 @@ impl Desktop {
             | ModalKind::WhatsNew => self.close_overlay(window, cx),
             ModalKind::HistoryRange => self.history_picker_apply(window, cx),
             ModalKind::Fonts => self.apply_font_pick(window, cx),
-            ModalKind::FileLock | ModalKind::Update | ModalKind::Inspector => {}
+            ModalKind::FileLock | ModalKind::Inspector => {}
             _ => self.act(FrontendAction::Confirm, window, cx),
         }
     }
@@ -804,10 +798,6 @@ impl Desktop {
                 window,
                 cx,
             ),
-            ModalKind::Update => {
-                self.update_primary(window, cx);
-                return;
-            }
             ModalKind::Note => self.set_mark(
                 text(args, "key"),
                 "note",

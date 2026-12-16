@@ -1,10 +1,9 @@
-//! Native onboarding, release notes and the update dialog.
+//! Native onboarding and the release notes of this version.
 mod onboarding;
 mod update_reader;
 
 use super::*;
-use crate::updater::{ReleaseEntry, UpdatePhase, UpdateStatus};
-use widgets::{Handler, ToastKind};
+use widgets::ToastKind;
 
 /// Figures that keep their width (`tnum`).
 fn tabular() -> FontFeatures {
@@ -32,7 +31,7 @@ const FOLD_UNMEASURED_MS: u64 = 360;
 const CARD_HOVER_MS: u64 = 320;
 const ITEM_HOVER_MS: u64 = 220;
 const ROW_HOVER_MS: u64 = 200;
-/// The update dialog's parts come in one after another (`Desktop::rise`):
+/// The release notes dialog's parts come in one after another (`Desktop::rise`):
 /// each `RISE_STEP` seconds after the one before (the first `RISE_STEPS`
 /// only), over `RISE_LENGTH` seconds, from `RISE_DISTANCE` px below.
 const RISE_STEP: f32 = 0.06;
@@ -40,7 +39,7 @@ const RISE_STEPS: usize = 8;
 const RISE_LENGTH: f32 = 0.56;
 const RISE_DISTANCE: f32 = 16.;
 /// How long the notice that the saved settings could not be read stays
-/// (ms), as long as the portable copy's: it asks for a restart.
+/// (ms): it asks for a restart.
 const UNREAD_NOTICE_MS: u64 = 30_000;
 
 pub(super) fn configuration() -> &'static Value {
@@ -112,43 +111,10 @@ fn between(releases: Vec<Release>, from: Option<&str>, to: &str) -> Vec<Release>
     list
 }
 
-/// The releases the update status carries, in the reader's language.
-fn offered_releases(status: &UpdateStatus) -> Vec<Release> {
-    let locale = argus_core::i18n::locale().tag();
-    status
-        .releases
-        .iter()
-        .flatten()
-        .map(|release| Release {
-            version: release.version.clone(),
-            date: release.date.clone(),
-            notes: notes_in(locale, release).to_owned(),
-        })
-        .collect()
-}
-
-fn notes_in<'a>(locale: &str, release: &'a ReleaseEntry) -> &'a str {
-    let translated = |locale: &str| {
-        release
-            .translations
-            .get(locale)
-            .map(String::as_str)
-            .filter(|notes| !notes.trim().is_empty())
-    };
-    translated(locale)
-        .or_else(|| {
-            (!matches!(locale, "zh-CN" | "zh-TW"))
-                .then(|| translated("en-US"))
-                .flatten()
-        })
-        .unwrap_or(&release.notes)
-}
-
 impl Desktop {
     /// Started by the task manager replacement (Ctrl+Shift+Esc): the system
     /// may be struggling, so this run shows nothing that can wait. What it
-    /// holds back (the welcome, the star card, the portable copy's notice)
-    /// comes at a later start of its own.
+    /// holds back (the welcome) comes at a later start of its own.
     pub(in crate::frontend) fn holds_back(&self) -> bool {
         self.held.info.task_manager
     }
@@ -250,7 +216,6 @@ impl Desktop {
     fn show_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if f64::from(self.held.settings.onboarding) < number(configuration(), "onboardingVersion") {
             self.open_dialog("onboarding", json!({"step":0}), window, cx);
-            self.skip_star_this_run();
             return;
         }
         if self.held.info.updated && self.held.settings.seen_version != env!("CARGO_PKG_VERSION") {
@@ -315,16 +280,12 @@ impl Desktop {
         );
     }
 
-    /// Says once per version that an update waits, with a way to its dialog:
-    /// in the window while it is in use, otherwise in a Windows notification
-    /// (`update_notice`). After an update, offers to update an older
-    /// privileged service.
-    pub(in crate::frontend) fn announce_update(
+    /// After an update, offers to update an older privileged service.
+    pub(in crate::frontend) fn announce_service_update(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        use argus_view_logic::update_notice::{self, Notice, Offer, Shown};
         let onboarding = self
             .overlay
             .modal
@@ -365,84 +326,8 @@ impl Desktop {
                     window,
                     cx,
                 );
-                return;
             }
         }
-        let Some(status) = self.held.updates.get() else {
-            return;
-        };
-        let state = status.state;
-        let version = status.version.clone().unwrap_or_default();
-        let announced = self.prefs.get::<Option<String>>("update.announced", None);
-        let dismissed = self.prefs.get::<String>("updateDismissed", String::new());
-        let offer = Offer {
-            state: state.as_str(),
-            version: &version,
-            announced: announced.as_deref(),
-            dismissed: &dismissed,
-        };
-        let shown = Shown {
-            visible,
-            active: visible && window.is_window_active(),
-        };
-        // The Windows notification comes from the tray icon: with the icon
-        // hidden, the window says it once shown.
-        let notify = self.held.settings.update_notify && self.held.settings.tray_visible;
-        let Some(notice) = update_notice::notice(offer, shown, notify) else {
-            return;
-        };
-        self.prefs.set("update.announced", &version);
-        // The open dialog says it already.
-        if self
-            .overlay
-            .modal
-            .as_ref()
-            .is_some_and(|m| m.kind == dialogs::ModalKind::Update)
-        {
-            return;
-        }
-        match notice {
-            Notice::System => self.notify_update(state, &version),
-            Notice::Window => {
-                self.show_update_notice(state, &version);
-                cx.notify();
-            }
-        }
-    }
-
-    /// The Windows notification that an update waits, from the tray icon; a
-    /// click on it opens the update dialog (`shell::notify_update`).
-    fn notify_update(&self, state: UpdatePhase, version: &str) {
-        let (title, body) = if state == UpdatePhase::Available {
-            ("updates.availableToast", "updates.notification.available")
-        } else {
-            ("updates.readyToast", "updates.notification.ready")
-        };
-        crate::shell::notify_update(
-            &argus_core::i18n::format(title, &[("version", &version)]),
-            &label(body),
-        );
-    }
-
-    /// The notice in the window that the update `version` waits, with the
-    /// way to its dialog: to be downloaded when `state` is available (a
-    /// portable copy), otherwise ready to install.
-    pub(in crate::frontend) fn show_update_notice(&mut self, state: UpdatePhase, version: &str) {
-        let open: Handler =
-            Rc::new(|this, window, cx| this.open_dialog("update", json!({}), window, cx));
-        self.toast_with(
-            ToastKind::Info,
-            argus_core::i18n::format(
-                if state == UpdatePhase::Available {
-                    "updates.availableToast"
-                } else {
-                    "updates.readyToast"
-                },
-                &[("version", &version)],
-            ),
-            10000,
-            vec![(label("updates.view"), open)],
-        );
     }
 
     /// Places `parts` where the catalog text names them (`{name}`): a
@@ -464,44 +349,5 @@ impl Desktop {
                 .collect(),
         )
         .into_any_element()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::notes_in;
-    use crate::updater::ReleaseEntry;
-
-    /// A release whose notes are `source`, with `translations` by locale.
-    fn release(translations: &[(&str, &str)]) -> ReleaseEntry {
-        ReleaseEntry {
-            version: String::new(),
-            date: String::new(),
-            notes: "source".into(),
-            translations: translations
-                .iter()
-                .map(|(locale, notes)| ((*locale).to_owned(), (*notes).to_owned()))
-                .collect(),
-        }
-    }
-
-    #[test]
-    fn missing_and_blank_release_translations_follow_the_same_fallback() {
-        let translated = release(&[
-            ("en-US", "english"),
-            ("fr-FR", " \n"),
-            ("ja-JP", "japanese"),
-        ]);
-        assert_eq!(notes_in("ja-JP", &translated), "japanese");
-        for locale in ["fr-FR", "de-DE", "ru-RU", "es-ES", "ko-KR"] {
-            assert_eq!(notes_in(locale, &translated), "english");
-        }
-        assert_eq!(notes_in("zh-CN", &translated), "source");
-        assert_eq!(notes_in("zh-TW", &translated), "source");
-        assert_eq!(
-            notes_in("zh-TW", &release(&[("zh-TW", "traditional")])),
-            "traditional"
-        );
-        assert_eq!(notes_in("fr-FR", &release(&[("en-US", "")])), "source");
     }
 }

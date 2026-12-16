@@ -9,15 +9,6 @@
     "body": "Argus, Windows için modern bir görev yöneticisidir. İşlemleri, performansı, hizmetleri, başlangıç uygulamalarını ve ağ bağlantılarını gösterir; kaynak kullanımının geçmişini de tutar. Sonraki birkaç adımda temel ayarlar yapılır. Her adım atlanabilir ve her şey daha sonra Ayarlar'dan değiştirilebilir.",
     "language": "Görüntüleme dili"
   },
-  "portable": {
-    "title": "Bu, taşınabilir sürüm",
-    "update": "Uygulama içi güncelleme yok: yeni sürümler elle indirilip değiştirilir",
-    "shortcuts": "Başlat menüsü kısayolu veya kaldırma girdisi yok",
-    "service": "Ayrıcalıklı hizmet ve Görev Yöneticisi değiştirmesi otomatik olarak güncellenmez",
-    "advice": "Günlük kullanım için yüklü sürüm önerilir.",
-    "website": "Web sitesinden indir",
-    "github": "GitHub'dan indir"
-  },
   "display": {
     "title": "Görünüm ve yenileme",
     "body": "Gezinme konumunu, animasyonları ve yenileme hızını seçin.",
@@ -49,23 +40,6 @@
     "taskbarHint": "CPU, bellek ve diğer değerleri görev çubuğunda tutar.",
     "desktopHint": "Değerleri masaüstündeki küçük bir pencerede gösterir.",
     "more": "Değerleri, stilleri ve eşikleri Bileşenler sayfasında seçin."
-  },
-  "update": {
-    "title": "Güncel kalın",
-    "body": "Argus yeni sürümleri GitHub Releases'ten alır. Yükleyiciler imza denetiminden geçmek zorundadır ve onay olmadan hiçbir şey yüklenmez.",
-    "check": "Güncellemeleri otomatik denetle",
-    "checkHint": "Başlangıçtan yaklaşık bir dakika sonra, ardından günde bir kez.",
-    "notifyHint": "Argus gizli veya etkin değilken Windows bildirimlerini kullanır.",
-    "channel": "Güncelleme kanalı",
-    "stable": "Kararlı",
-    "beta": "Beta",
-    "betaHint": "Beta, ön sürümleri de alır: yeni özellikler daha erken gelir ancak daha az kararlı olabilir.",
-    "route": "İndirme kaynağı",
-    "routeAuto": "Otomatik",
-    "routeDirect": "Yalnızca GitHub",
-    "routeProxy": "Yalnızca GitHub proxy'si",
-    "proxyNotice": "GitHub proxy'leri üçüncü taraflarca işletilir ve bu bilgisayarın IP adresini ve indirdiği dosyaları görebilir. Yükleyiciler imza ve sürüm denetimlerinden geçmek zorundadır.",
-    "unavailable": "Bu sürüm kendini güncelleyemez."
   },
   "privilege": {
     "title": "Ayrıcalıklı hizmet (isteğe bağlı)",
@@ -112,7 +86,6 @@
     "pick": "İşlemini bulmak için sağ üstteki artı imleci düğmesini herhangi bir pencerenin üzerine sürükleyin",
     "drop": "Bir dosyayı veya klasörü kullanan işlemleri bulmak için onu pencereye bırakın",
     "history": "Geçmiş sayfası, kaynak kullanımını ve her andaki en yoğun işlemleri kaydeder; bir işlemin bağlam menüsündeki İşlemi izle, o programın değerlerini kaydetmeye devam eder",
-    "ai": "Bu bilgisayardaki yapay zekâ istemcilerinin MCP üzerinden işlemleri, performansı ve geçmişi okumasına izin vermek için Ayarlar → Yapay zekâ erişimi'ni açın",
     "reopen": "Bu rehber, Hakkında sayfasından istediğiniz zaman yeniden açılabilir."
   },
   "administrator": "Diğer kullanıcıların işlemlerini ve başlangıç öğelerini yönetmek için Argus'un otomatik olarak yönetici olarak çalışmasına izin verin. Varsayılan olarak kapalı; ilk etkinleştirildiğinde Windows yetki ister."

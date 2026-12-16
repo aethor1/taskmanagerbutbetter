@@ -173,25 +173,6 @@ pub(in crate::frontend) struct ToolbarFit {
     pub learned: HashMap<String, [Pixels; 4]>,
 }
 
-/// A card that eases between rest, hover and press with live transforms
-/// (`shift::live`): the page replays its paint while the parts move.
-#[derive(Clone, Default)]
-pub(in crate::frontend) struct Lift {
-    /// How far into its hover and its press (0 to 1) the card is drawn.
-    pub hover: Rc<Cell<f32>>,
-    pub press: Rc<Cell<f32>>,
-    /// Where they are heading: hovered, held down.
-    pub hovered: bool,
-    pub pressed: bool,
-    /// The card (raised by hover, let down by a press), its hover face, the
-    /// line along its top edge and its arrow (muted, and in its colour).
-    pub card: LiveTransform,
-    pub face: LiveTransform,
-    pub line: LiveTransform,
-    pub arrow: LiveTransform,
-    pub lit: LiveTransform,
-}
-
 /// The sliding selection of one segmented control.
 #[derive(Clone)]
 pub(in crate::frontend) struct Slide {
@@ -1253,27 +1234,6 @@ impl Desktop {
         self.select_with(
             id, name, options, selected, false, false, superseded, None, pick, cx,
         )
-    }
-
-    /// Any other control of a setting that another one overrides for now,
-    /// as `select_superseded` draws a drop-down: faded while `superseded`,
-    /// at full strength under the pointer, and still taking a choice.
-    pub(in crate::frontend) fn superseded(
-        &self,
-        id: impl Into<SharedString>,
-        control: AnyElement,
-        superseded: bool,
-    ) -> AnyElement {
-        if !superseded {
-            return control;
-        }
-        let id: SharedString = id.into();
-        div()
-            .id(SharedString::from(format!("{id}-superseded")))
-            .opacity(SUPERSEDED_OPACITY)
-            .hover(|s| s.opacity(1.))
-            .child(control)
-            .into_any_element()
     }
 
     /// `select_superseded` for options that may change while the list is
