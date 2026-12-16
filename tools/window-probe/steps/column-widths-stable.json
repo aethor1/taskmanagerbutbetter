@@ -1,5 +1,5 @@
 {
-  "about": "在进程树中折叠、展开分支和搜索，检查各列宽度保持不变：之后各步的名称列宽度用 expectSame 与折叠时相同，不写死数值（宽度随 Windows 的字体而变，windows-2022 比 Windows 11 宽 8 px）。",
+  "about": "Collapses and expands branches and searches in the process tree, and checks that the column widths stay unchanged: the Name column width in later steps is compared with the collapsed state using expectSame instead of a hard-coded value (the width varies with the Windows fonts; windows-2022 is 8 px wider than Windows 11).",
   "window": [1600, 1000],
   "steps": [
     { "note": "A tree whose deepest branch has the longest names: the automatic widths measure it folded or not." },

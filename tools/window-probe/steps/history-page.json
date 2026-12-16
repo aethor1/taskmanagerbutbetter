@@ -1,5 +1,5 @@
 {
-  "about": "历史页的主要交互：悬停与固定时刻、选取区间、回到最新、添加第二条轨道、滚轮与键盘的缩放和平移、拖动后保持暂停、从最右列打开行菜单，并截取按名称排序的分组和浅色主题，最后单击“磁盘”表头核对进程表按该列降序排序（检查 `columns` 的 `sort`）。",
+  "about": "The main interactions of the History page: hovering and pinning a moment, selecting a range, returning to the latest, adding a second lane, zooming and panning with the wheel and keyboard, staying paused after a drag, opening the row menu from the rightmost column, and captures the groups sorted by name and the light theme; finally clicks the \"Disk\" header and checks that the process table is sorted by that column in descending order (check `sort` of `columns`).",
   "window": [1280, 900],
   "steps": [
     { "control": { "page": "history", "pointerOutside": true }, "inspect": "layout", "label": "default", "capture": "default",

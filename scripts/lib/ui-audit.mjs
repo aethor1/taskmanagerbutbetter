@@ -316,7 +316,7 @@ export function loadAllowlist(path = "tools/window-probe/audit-allow.json", opti
 }
 
 /** Whether a single allowlist entry matches `finding` for `language`. */
-export function matchesAllowEntry(finding, entry, language = "zh-CN") {
+export function matchesAllowEntry(finding, entry, language = "en-US") {
   if (entry.kind !== finding.kind) return false;
   if (entry.language !== undefined && entry.language !== language) return false;
   if (entry.key !== undefined && (finding.key ?? null) !== entry.key) return false;
@@ -345,7 +345,7 @@ const entryAppliesToRun = (entry, language, audit) =>
  * allowlist entries under `stepFile` for staleness (`*` entries are checked only by
  * `ui-steps.mjs` across a full suite run).
  */
-export function applyAllowlist(findings, allowlist = {}, { stepFile = "", language = "zh-CN", audit = "on" } = {}) {
+export function applyAllowlist(findings, allowlist = {}, { stepFile = "", language = "en-US", audit = "on" } = {}) {
   const fileEntries = allowlist[stepFile] ?? [];
   const starEntries = allowlist["*"] ?? [];
   const matchedFile = new Set();
@@ -388,7 +388,7 @@ export function applyAllowlist(findings, allowlist = {}, { stepFile = "", langua
  * Checks `*` entries in `audit-allow.json` after a full `ui-steps.mjs` run (no step names
  * given). `reports` are the per-file `findings.json` objects (and optional `logLines`).
  */
-export function staleGlobalAllowEntries(allowlist = {}, reports = [], { language = "zh-CN" } = {}) {
+export function staleGlobalAllowEntries(allowlist = {}, reports = [], { language = "en-US" } = {}) {
   const starEntries = allowlist["*"] ?? [];
   if (!starEntries.length || !reports.length) return [];
   const anyAuditOn = reports.some((report) => report.audit === "on");

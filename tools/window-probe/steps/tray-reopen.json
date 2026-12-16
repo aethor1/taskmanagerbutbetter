@@ -1,5 +1,5 @@
 {
-  "about": "在隐藏的主窗口上检查卡片直接切换到快捷面板、再次单击关闭及重新打开、关闭后 150 ms 内再次右键单击仍能打开，指针停留时悬停卡片先等待再打开、停留不足即离开时不打开，并覆盖关闭窗口动画的情况。`inspectLayout.tray` 同时记录浮窗的原生可见状态与采样状态，确认面板打开时保持前台采样节拍，关闭后恢复后台节拍。",
+  "about": "On the hidden main window, checks that the card switches directly to the quick panel, that clicking again closes and reopens it, that a right-click within 150 ms after closing can still open it, that the hover card waits before opening while the pointer rests and does not open if the pointer leaves too early, and covers the case of the window close animation. `inspectLayout.tray` records both the native visibility and the sampling state of the flyout, confirming that the foreground sampling cadence is kept while the panel is open and the background cadence returns after it closes.",
   "window": [1100, 760],
   "steps": [
     {"control":{"page":"components","windowMotion":"off","pointerOutside":true},"wait":700,"inspect":"layout","label":"motion-off","expect":{"animations.window":false}},

@@ -1,5 +1,5 @@
 {
-  "about": "检查设备列表的排序：用 `sample` 改写磁盘的盘符后在“按盘符”与“按磁盘编号”间切换，拖动网络适配器到顶部时磁盘顺序不变，拖动磁盘打乱顺序后改为“自定义”，并核对菜单的勾选与“恢复默认顺序”，录制行的让位与滑动。`inspectLayout.performance` 的 `diskOrder` 为磁盘排序方式，`arranged` 为拖动保存的顺序。",
+  "about": "Checks the order of the device list: after rewriting the disk drive letters with `sample`, switches between \"By drive letter\" and \"By disk number\"; dragging a network adapter to the top leaves the disk order unchanged; dragging disks out of order switches to \"Custom\"; checks the checkmarks of the menu and \"Restore default order\", and records the rows making way and sliding. `diskOrder` of `inspectLayout.performance` is the disk order mode and `arranged` is the order saved by dragging.",
   "window": [1240, 860],
   "steps": [
     { "note": "Performance page: the devices in the collector's order, disks by number." },
@@ -29,10 +29,10 @@
 
     { "note": "The menu's disk order shows the custom order checked." },
     { "control": { "pointer": { "at": "device-disk:0", "event": "context" } }, "inspect": "menu", "label": "menu",
-      "expect": { "state.items": ["隐藏“磁盘 0 (F:)”", "", "显示的设备", "磁盘排序", "", "恢复默认显示", "恢复默认顺序"],
+      "expect": { "state.items": ["Hide Disk 0 (F:)", "", "Shown devices", "Disk order", "", "Restore default view", "Restore default order"],
         "state.disabled": [false, false, false, false, false, true, false] } },
     { "control": { "keys": ["down", "down", "right", "down", "down"] }, "inspect": "menu", "label": "submenu",
-      "expect": { "state.focus.in": "submenu", "state.focus.item.label": "自定义（拖动调整）", "state.focus.item.checked": true },
+      "expect": { "state.focus.in": "submenu", "state.focus.item.label": "Custom (drag to arrange)", "state.focus.item.checked": true },
       "capture": "submenu" },
     { "control": { "keys": ["escape", "escape"] } },
 

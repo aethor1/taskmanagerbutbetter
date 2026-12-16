@@ -1,5 +1,5 @@
 {
-  "about": "检查状态栏的刷新控件：单击刷新状态打开频率菜单，再次单击收起，1 秒后再单击重新打开；单击右端按钮暂停、继续刷新。暂停按钮以窗口内坐标单击（1400×900 窗口、100% 缩放），用截图核对按钮位置在两种状态下相同。最后在最小窗口（640×480）、150% 界面缩放下依次截取展开的侧边导航、折叠的侧边导航和顶部导航：页面一栏放不下带名称的标记时，状态栏只保留图标，刷新控件在这时仍能打开频率菜单；文字审计核对没有被裁切的标记与读数。",
+  "about": "Checks the refresh control of the status bar: clicking the refresh state opens the rate menu, clicking again closes it, and clicking after 1 second reopens it; the button on the right end pauses and resumes refreshing. The pause button is clicked by window coordinates (1400×900 window, 100% scaling), and screenshots check that the button position is the same in both states. Finally, in the minimum window (640×480) at 150% interface scaling, captures the expanded side navigation, the collapsed side navigation and the top navigation in turn: when the page column cannot fit the markers with names, the status bar keeps only icons and the refresh control can still open the rate menu; the text audit checks that no marker or reading is clipped.",
   "window": [1400, 900],
   "steps": [
     {"control":{"page":"processes","details":false,"motion":"off"},"capture":"running"},

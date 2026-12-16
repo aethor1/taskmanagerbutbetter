@@ -1,5 +1,5 @@
 // Which checks a set of changed files calls for (scripts/verify.mjs): the
-// "验证范围与频率" table of AGENTS.md as rules from paths to commands. Pure,
+// "Verification scope and frequency" section of AGENTS.md as rules from paths to commands. Pure,
 // so that the plan for given files can be tested.
 import { CRATES } from "./module-cycles.mjs";
 

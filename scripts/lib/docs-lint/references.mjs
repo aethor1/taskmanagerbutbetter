@@ -1,5 +1,5 @@
 // References to docs/ from the files of the repository, which `pnpm docs:lint`
-// always checks in full: paths such as docs/guide/settings.md#更新 in any text
+// always checks in full: paths such as docs/guide/settings.md#kernel-sensors in any text
 // (AGENTS.md, the changelog, comments in scripts and workflows), the files'
 // addresses on GitHub (https://github.com/Ray-lea/Argus/blob/main/docs/…), and
 // relative links of Markdown files that lead into docs/ (../docs/x.md#y).

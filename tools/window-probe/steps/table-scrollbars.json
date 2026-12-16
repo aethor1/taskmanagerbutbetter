@@ -1,5 +1,5 @@
 {
-  "about": "窄窗口下对照服务、启动和连接表的横条与末列。用 Shift+滚轮和横向滚轮滚到最右，在服务和启动页用 inspect columns 的 scroll.maxX、scroll.x 核对溢出与偏移。连接页用 inspect layout 核对列表行数，scrollTrace 记录横条偏移，滚到右下角检查末行与两条滚动条互不遮挡。放宽窗口核对横条消失。",
+  "about": "Compares the horizontal bar and last column of the Services, Startup and Connections tables in a narrow window. Scrolls to the far right with Shift+wheel and the horizontal wheel, and on the Services and Startup pages checks overflow and offset with scroll.maxX and scroll.x of inspect columns. On the Connections page, inspect layout checks the number of list rows, scrollTrace records the horizontal bar offset, and scrolling to the bottom right checks that the last row and the two scrollbars do not cover each other. Widening the window checks that the horizontal bar disappears.",
   "window": [640, 580],
   "steps": [
     {"control":{"page":"services","motion":"off","uiMotion":"off","pointerOutside":true},"inspect":"columns","label":"services","expect":{"state.page":"services"},"expectNot":{"state.scroll.maxX":0},"capture":"services"},

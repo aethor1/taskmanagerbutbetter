@@ -38,7 +38,7 @@ mkdirSync(config, { recursive: true });
 writeFileSync(
   resolve(config, "settings.json"),
   JSON.stringify({
-    language: "zh-CN",
+    language: "en-US",
     theme: "dark",
     onboarding: 1,
     // A hidden phase presses the close button, as leaving for the tray does.

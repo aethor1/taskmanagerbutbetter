@@ -52,7 +52,7 @@ When an enabled replacement is cleared externally, the card shows "Replacement r
 
 Kaspersky's `HEUR:Trojan.Multi.Ifeodeb.a` may flag and remove the `taskmgr.exe:Debugger` entry written by this feature. Kaspersky defines [Ifeodeb](https://threats.kaspersky.com/en/threat/Trojan.Multi.Ifeodeb/) as a detection for non-standard debugger configurations on Windows system executables.
 
-When submitting a false-positive report, follow the [official false-positive procedure](https://support.kaspersky.com/kaspersky-for-windows/21.27/troubleshooting/other/1870) and include the detected object, detection name, product and database versions, Argus version, and steps to enable. If the logged object is a registry entry, note that it implements user-enabled Task Manager replacement. While investigating, you can keep the Windows Task Manager entry point and open Argus with its global shortcut.
+When submitting a false-positive report, follow the [official false-positive procedure](https://support.kaspersky.com/kaspersky-for-windows/21.27/troubleshooting/other/1870) and include the detected object, detection name, product and database versions, Argus version, and steps to enable. If the logged object is a registry entry, it implements the user-enabled Task Manager replacement. While investigating, you can keep the Windows Task Manager entry point and open Argus with its global shortcut.
 
 Installing the privileged service or running the replacement self-test may also trigger `PDM:Trojan.Win32.Generic` (including `.nblk` variants) behavioral detections: the maintenance helper is terminated, and related files or shortcuts may be removed. If Task Manager replacement has not yet been written, the native Windows entry point remains active.
 

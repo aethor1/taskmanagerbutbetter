@@ -38,7 +38,7 @@ With top navigation, the page bar sits to the right of the tabs. With side navig
 | Connections | View switcher (**Apps**, **List**, icons only) and **Hide system processes** |
 | History | **Live** or **Back to latest** |
 
-**More actions** is always at the far right of every page and contains **Run new task…** (Ctrl+N), **Find processes using a file…**, **Open Windows Services** on the Services page, and **Keyboard shortcuts**.
+**More actions** is always at the far right of every page and contains **Run new task** (Ctrl+N), **Find processes using a file**, **Open Windows Services** on the Services page, and **Keyboard shortcuts**.
 
 Empty space between the tabs (or page title) and the controls can also be dragged to move the window or double-clicked to maximize it. In top navigation, if the controls still do not fit after the tabs collapse to icons, the page controls move onto a separate row below, while keeping button tooltips on hover.
 
@@ -118,11 +118,11 @@ The History page displays system readings recorded every 5 seconds while Argus r
 
 ## Run New Task
 
-**Run new task…** is located in the **More actions** menu at the far right of the page bar on any page, or can be opened with Ctrl+N. Enter an app name, file, or folder path, optionally with startup arguments, or click **Browse…** to select a file.
+**Run new task** is located in the **More actions** menu at the far right of the page bar on any page, or can be opened with Ctrl+N. Enter an app name, file, or folder path, optionally with startup arguments, or click **Browse** to select a file.
 
-The **Run as** dropdown provides five identities: **Current user (standard)**, **Current user (administrator)**, **Other user…**, **SYSTEM**, and **TrustedInstaller**. Even when Argus itself is running as administrator, choosing the default standard identity launches the new task with standard permissions.
+The **Run as** dropdown provides five identities: **Current user (standard)**, **Current user (administrator)**, **Other user**, **SYSTEM**, and **TrustedInstaller**. Even when Argus itself is running as administrator, choosing the default standard identity launches the new task with standard permissions.
 
-Selecting **Other user…** expands **User name**, **Password**, and **Run as administrator** fields, plus a button on the right to pick from currently signed-in sessions. When **Run as administrator** is unchecked, standard permissions are sufficient to launch a program on the current desktop with the target account's credentials.
+Selecting **Other user** expands **User name**, **Password**, and **Run as administrator** fields, plus a button on the right to pick from currently signed-in sessions. When **Run as administrator** is unchecked, standard permissions are sufficient to launch a program on the current desktop with the target account's credentials.
 
 Checking **Enable all privileges** enables all system privileges held by the target token; checking it while using the standard identity automatically switches to **Current user (administrator)**. When **SYSTEM**, **TrustedInstaller**, or **Enable all privileges** is selected, clicking **Run** displays a red **High-privilege warning** confirmation overlay before launching. If authorization is canceled or launch fails, your input is preserved so you can edit and retry.
 
@@ -141,11 +141,11 @@ Choosing **End task** or **End process tree** on that instance does not terminat
 
 Before restarting, Argus checks permissions and prepares a replacement process. If the old Explorer hangs during shutdown cleanup or error reporting, Argus terminates the verified old instance after a timeout and restores the desktop once it exits; if Windows has already restored the desktop, Argus uses the existing instance. Completion is reported only after both the desktop and taskbar are responsive.
 
-If Windows Explorer has already exited, open **Run new task…** and enter `explorer.exe` to start it again.
+If Windows Explorer has already exited, open **Run new task** and enter `explorer.exe` to start it again.
 
 ## File Locks
 
-Choose **Find processes using a file…** from the **More actions** menu, or drag and drop a file or folder directly onto the Argus window to inspect file locks. While the dialog is open, you can drag additional files or folders into it to update the target. An elevated Argus window also accepts files dragged from a standard-permission file manager.
+Choose **Find processes using a file** from the **More actions** menu, or drag and drop a file or folder directly onto the Argus window to inspect file locks. While the dialog is open, you can drag additional files or folders into it to update the target. An elevated Argus window also accepts files dragged from a standard-permission file manager.
 
 ### Query Sources
 
@@ -172,7 +172,7 @@ When the locking process is the current desktop's Windows Explorer, the action b
 The Processes, Services, Startup, and Connections pages can export their current list to a CSV file:
 
 1. Click **More actions** (…) in the top-right corner.
-2. Select **Export current page as CSV…**.
+2. Select **Export current page as CSV**.
 3. Choose a save location and optionally edit the filename.
 
 The exported file preserves the active filter, sort order, column order, display units, and group expand states at the moment of export, including rows outside the scrolled viewport. If the filter yields no rows, the file contains only the header row.

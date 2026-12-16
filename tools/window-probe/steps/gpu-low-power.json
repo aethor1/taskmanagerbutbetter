@@ -1,5 +1,5 @@
 {
-  "about": "用 `sample` 模拟显卡休眠与唤醒，核对电源状态、最高核心频率和驱动读数，覆盖浅色主题与最小窗口加 20 px 字号。用相同的引擎与时钟数据切换图形核心瓦数和 Windows TDP 百分比，核对功耗来源行与相邻规格的位置。",
+  "about": "Simulates GPU sleep and wake-up with `sample` and checks the power state, maximum core frequency and driver readings, covering the light theme and the minimum window with a 20 px font. Switches the graphics core wattage and the Windows TDP percentage with the same engine and clock data, and checks the position of the power source row and adjacent specs.",
   "window": [1600, 1054],
   "steps": [
     {"note":"A GPU that has powered down: the readings its driver gives are absent, and the specs name the power state with the reason in a hint. The highest core clock, a capability the collector keeps, stays in the specs. In use again, the row leaves and the readings return."},

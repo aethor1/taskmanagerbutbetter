@@ -20,7 +20,7 @@ const identifier = `dev.argus.taskmanager.test.${label}`;
 const [config] = testDirectories(identifier);
 mkdirSync(config, { recursive: true });
 writeFileSync(join(config, "settings.json"), JSON.stringify({
-  language: "zh-CN", theme: "dark", onboarding: 1,
+  language: "en-US", theme: "dark", onboarding: 1,
   seenVersion: JSON.parse(readFileSync("resources/app.json")).version,
   history: false, hotkeyEnabled: false, kernelSensors: false,
   updateCheck: false, closeToTray: false,

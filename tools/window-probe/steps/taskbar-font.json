@@ -1,5 +1,5 @@
 {
-  "about": "检查任务栏监控的字体：组件页任务栏分组的字体卡片（默认、自选、未安装、不适用的符号字体），替身任务栏上按所选字体绘制的读数，以及以 `role: taskbar` 打开的字体对话框（说明文字、默认项的名称、以所选字体绘制的任务栏预览、应用与取消）。“Contoso Sans”是不存在的字体名；Georgia、Courier New 与 Wingdings 随 Windows 安装。依赖测试控制 `taskbarMonitor`、`reveal`、`dialog` 与检查字段 `monitors.taskbarFont`。",
+  "about": "Checks the font of the taskbar monitor: the font card of the taskbar section on the Components page (default, custom, not installed and inapplicable symbol fonts), the readings drawn with the selected font on the stand-in taskbar, and the font dialog opened with `role: taskbar` (description text, name of the default item, a taskbar preview drawn with the selected font, Apply and Cancel). \"Contoso Sans\" is a font name that does not exist; Georgia, Courier New and Wingdings are installed with Windows. Depends on the test controls `taskbarMonitor`, `reveal` and `dialog` and the check field `monitors.taskbarFont`.",
   "window": [1100, 900],
   "steps": [
     {"note":"the default family on the card and on the stand-in taskbar"},

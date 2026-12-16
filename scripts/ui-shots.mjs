@@ -1,6 +1,6 @@
 // An isolated, non-activated test window driven by a steps file: captures,
 // recordings, contact sheets and checked inspections. Usage and step kinds:
-// docs/development/gpui/verification.md#截图与录制.
+// docs/development/gpui/verification.md#screenshots-and-recordings.
 //
 //   node scripts/ui-shots.mjs <label> <steps.json> [--live | --fixture PATH]
 //     [--release | --executable PATH] [--probe PATH] [--width W --height H (logical)]
@@ -49,7 +49,7 @@ if (aboutOf(plan)) console.log(aboutOf(plan));
 const size = option("--width") ? [option("--width"), option("--height", option("--width"))] : (plan.window ?? null);
 
 const live = flag("--live") || needs.live;
-const language = option("--language", "zh-CN");
+const language = option("--language", "en-US");
 const stepFileName = basename(stepsFile, ".json");
 const allowlist = loadAllowlist();
 const auditEnabled = !flag("--no-audit") && needs.audit;
@@ -318,7 +318,7 @@ try {
   }
   failures.push(...staleLines);
 
-  // `inspections` and `captures` first: what a reader looks up by name (docs/development/gpui/verification.md#输出与结果).
+  // `inspections` and `captures` first: what a reader looks up by name (docs/development/gpui/verification.md#output-and-results).
   const record = {
     identifier,
     live,

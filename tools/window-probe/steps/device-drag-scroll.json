@@ -1,5 +1,5 @@
 {
-  "about": "检查性能页设备列表的拖动在滚动与失去按键时的行为（#419）：窗口调矮使列表可滚动，按住 CPU 行拖动时用滚轮向下滚动，抬起的行应留在指针下、顺序随之改变；随后不按键移动指针，拖动应被取消、各行回到原顺序且不保存；再次拖动并在滚动后松开，新顺序保存为自定义顺序。截图核对抬起的行与指针的位置。",
+  "about": "Checks how dragging in the device list of the Performance page behaves with scrolling and when the button is lost (#419): the window is made short so the list scrolls, scrolling down with the wheel while dragging the CPU row, the lifted row should stay under the pointer and the order changes with it; then moving the pointer without a button, the drag should be cancelled, the rows return to the original order and nothing is saved; dragging again and releasing after scrolling saves the new order as the custom order. The screenshots check the lifted row against the pointer position.",
   "window": [1100, 470],
   "steps": [
     { "note": "Performance page in a short window: the device list scrolls." },

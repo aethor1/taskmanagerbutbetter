@@ -1,5 +1,5 @@
 {
-  "about": "用 processColumns 固定列宽，query 清空窄窗口中的进程列表，通过 keys 发送导航键。inspect layout 核对行数与选择。仅调整窗口高度，截图对照横条是否仍贴底，再用 Shift+滚轮移动表头，用 inspect columns 的 scroll.maxX 与 scroll.x 核对溢出和滚动。清空搜索核对原有进程。",
+  "about": "Fixes the column widths with processColumns, clears the process list in a narrow window with query, and sends navigation keys through keys. inspect layout checks the row count and selection. Only the window height is changed and the screenshot checks whether the horizontal bar still sticks to the bottom; then Shift+wheel moves the header, and scroll.maxX and scroll.x of inspect columns check the overflow and scrolling. Clearing the search checks the original processes.",
   "window": [1000,680],
   "steps": [
     {"control":{"sample":{"set":{"/processes":[{"pid":10,"name":"Alpha.exe","createTime":10},{"pid":20,"name":"Beta.exe","createTime":20},{"pid":30,"name":"Gamma.exe","createTime":30},{"pid":40,"name":"Delta.exe","createTime":40},{"pid":50,"name":"Epsilon.exe","createTime":50},{"pid":60,"name":"Zeta.exe","createTime":60}],"/system/processCount":6}}},"wait":400},

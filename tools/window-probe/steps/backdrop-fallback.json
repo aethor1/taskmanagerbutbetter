@@ -1,5 +1,5 @@
 {
-  "about": "以 Windows 11 21H2 的背景能力判定（`ARGUS_TEST_BACKDROP_BUILD=22000`，仅开发构建）核对设置页与性能页在深浅主题下的实色回退：`inspectLayout` 的 `systemBackdrop` 为假，`backgroundAlpha` 为 1。",
+  "about": "Checks the solid-color fallback of the Settings and Performance pages in the light and dark themes with the backdrop capabilities of Windows 11 21H2 (`ARGUS_TEST_BACKDROP_BUILD=22000`, development builds only): `systemBackdrop` of `inspectLayout` is false and `backgroundAlpha` is 1.",
   "window": [1240, 900],
   "run": { "env": { "ARGUS_TEST_BACKDROP_BUILD": "22000" } },
   "steps": [

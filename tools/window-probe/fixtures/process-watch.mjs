@@ -79,7 +79,7 @@ const sent=action=>Object.fromEntries(Object.entries(action).map(([k,v])=>[`watc
 const steps=[
  {control:{page:'processes',view:'list',selectRow:0,pointerOutside:true},wait:700,capture:'details-watch-button'},
  {control:{hoverAnchor:'details-watch'},wait:400,capture:'details-watch-hover'},
- {control:{rowMenu:0},wait:400,inspect:'menu',label:'row-menu-watch',expect:{'state.open':true,'state.items.9':'观察进程','state.disabled.9':false},capture:'row-menu'},
+ {control:{rowMenu:0},wait:400,inspect:'menu',label:'row-menu-watch',expect:{'state.open':true,'state.items.9':'Watch process','state.disabled.9':false},capture:'row-menu'},
  {control:{keys:['escape']},wait:300},
  {control:{clickAnchor:'details-watch'},wait:250,inspect:'layout',label:'start-action',expect:sent(start)},
  {control:answer(start,view,1),wait:900,inspect:'layout',label:'watch-history',expect:{page:'history','history.page':'watch','history.range':'Last(300000)','watch.runs':2,'watch.pid':pid,'watch.lanes.0.reading':'memory','watch.lanes.0.overlay':'commit'},capture:'first-launch'},
@@ -88,7 +88,7 @@ const steps=[
  {control:{formValues:{historyReadingSearch:'CPU'}},wait:400},
  {control:{keys:['enter']},wait:500,inspect:'layout',label:'switch-to-cpu',expect:{'watch.lanes.0.reading':'cpu'},capture:'cpu'},
  {control:{clickAnchor:'history-add-lane'},wait:500,inspect:'layout',label:'add-lane-chooser',expect:{'history.chooser.open':true}},
- {control:{formValues:{historyReadingSearch:'句柄'}},wait:400},
+ {control:{formValues:{historyReadingSearch:'Handles'}},wait:400},
  {control:{keys:['enter']},wait:700,inspect:'layout',label:'second-lane-added',expect:{'watch.lanes.length':2,'watch.lanes.1.reading':'handles'},capture:'two-lanes'},
  {control:{clickAnchor:'seg:history-page:0'},wait:700,inspect:'layout',label:'switch-to-system',expect:{page:'history','history.page':'system','history.lanes.0.reading':'cpu','history.lanes.0.overlay':'cpuTemp'},capture:'system-subpage'},
  {control:{clickAnchor:'seg:history-page:1'},wait:700,inspect:'layout',label:'switch-to-watch',expect:{page:'history','history.page':'watch','watch.lanes.length':2},capture:'back-to-watch'},

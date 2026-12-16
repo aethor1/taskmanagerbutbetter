@@ -31,7 +31,7 @@ const softwareRendering = process.argv.includes("--software-rendering");
 assert(!(interactions && (live || retained || chartScroll || chartGap || snapshots)), "interaction comparisons require a dedicated fixed replay");
 const previewFlag = process.argv.indexOf("--readme");
 const preview = previewFlag < 0 ? null : process.argv[previewFlag + 1];
-if (previewFlag >= 0) assert(["zh-CN", "en-US"].includes(preview) && !(live || retained || chartScroll || chartGap || snapshots || interactions));
+if (previewFlag >= 0) assert(["en-US"].includes(preview) && !(live || retained || chartScroll || chartGap || snapshots || interactions));
 assert(!(chartGap && (live || retained || chartScroll || snapshots)), "chart gap checks use a dedicated fixture replay");
 assert(!(chartScroll && (live || retained || snapshots)), "chart scroll checks use a fixed CPU spike");
 assert(!(live && retained), "retained comparisons require a fixed fixture");
@@ -46,7 +46,7 @@ mkdirSync(config, { recursive: true });
 writeFileSync(
   resolve(config, "settings.json"),
   JSON.stringify({
-    language: preview ?? "zh-CN",
+    language: preview ?? "en-US",
     theme: "dark",
     closeToTray: false,
     hardwareAcceleration: !softwareRendering,
@@ -914,7 +914,7 @@ try {
       await sleep(1200);
       await capture(name);
     }
-    send({ page: "processes", language: "zh-CN", theme: "light", navPosition: "top" });
+    send({ page: "processes", language: "en-US", theme: "light", navPosition: "top" });
     resize(metadata.window.minWidth, metadata.window.minHeight);
     await sleep(800);
     await capture("narrow");

@@ -258,6 +258,7 @@ Formatting constraints:
 - Never use italics, and never use inline code for emphasis.
 - Write full UI path hierarchies inside a single bold span.
 - Strip trailing colons and ellipses from UI labels when referencing them (for example, "Run new task..." becomes **Run new task**). Omit words like "button" or "menu" unless needed for clarity.
+
 ## Code Blocks and Commands
 
 Always tag fenced code blocks with a language: `powershell` or `bat` for Windows commands, `bash` for Bash-only commands, `text` for output or plain text, and the file format (`json`, `jsonc`, `toml`, etc.) for configs.

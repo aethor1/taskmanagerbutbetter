@@ -1,5 +1,5 @@
 {
-  "about": "检查关于页在 150% 界面缩放、大字号及窗口尺寸变化后的滚动范围与底部可达性，`inspectLayout` 的 `aboutScroll` 字段记录滚动位置和边界。滚轮设为“一次滚动一个屏幕”时一格翻一页（可见高度的 87.5%），不应直接到底，反向一格回到顶部。",
+  "about": "Checks the scroll range and bottom reachability of the About page after 150% interface scaling, a large font size and window size changes; the `aboutScroll` field of `inspectLayout` records the scroll position and bounds. With the mouse wheel set to scroll one screen at a time, one notch pages by 87.5% of the visible height and must not jump to the end; one notch back returns to the top.",
   "window": [1240, 800],
   "steps": [
     {"note":"A 150% interface scale reduces the content viewport without changing desktop settings."},

@@ -1,5 +1,5 @@
 {
-  "about": "检查功能关闭时收起其从属设置：设置页的 AI 访问（状态、指令、客户端配置）、历史记录（记录内容；保留上限、较早记录的精度与保存位置在关闭记录后仍作用于已有记录，照常显示）与硬件加速（渲染 GPU），组件页的托盘图标（样式、悬停卡片、右键单击）、桌面监控与任务栏监控（开关以外的全部卡片，标签样式独有的两张卡片随样式收起）。收起的卡片见 `inspectLayout.sections.folded`；以 `data` 切换设置，录制展开与收起的动画并拼成图，核对高度、淡入与位移的过渡；开启任务栏监控时，托盘分组的刷新间隔说明在视野上方展开，页面保持任务栏监控分组的位置（`inspectLayout.sections.atTop`）；搜索时收起的卡片照常列出。",
+  "about": "Checks that dependent settings fold away when a feature is off: on the Settings page AI access (status, instructions, client configuration), history (what is recorded; the retention limit, the precision of older records and the storage location still apply to existing records after recording is turned off and are shown as usual) and hardware acceleration (Rendering GPU), and on the Components page the tray icon (style, hover card, right click), the desktop monitor and the taskbar monitor (all cards except the switch; the two cards specific to the label style fold with the style). The folded cards are listed in `inspectLayout.sections.folded`; switches settings with `data`, records the expand and collapse animations and stitches them into an image, and checks the transitions of height, fade and displacement; when the taskbar monitor is turned on, the refresh interval note of the tray section expands above the viewport and the page keeps the position of the taskbar monitor section (`inspectLayout.sections.atTop`); folded cards are still listed while searching.",
   "window": [1100, 760],
   "steps": [
     {"control": {"page": "settings", "settingsSection": "data", "pointerOutside": true}, "wait": 500},
@@ -12,7 +12,7 @@
     {"control": {"pointerOutside": true, "data": {"settings": {"history": true, "hardwareAcceleration": false}}}, "wait": 900},
     {"sheet": {"name": "history-unfold-sheet", "from": "history-unfold", "region": [300, 100, 1030, 840], "columns": 4, "every": 5, "scale": 1, "limit": 12}},
     {"note": "A search lists a folded card too."},
-    {"control": {"formValues": {"settingsSearch": "渲染 GPU"}, "pointerOutside": true}, "wait": 300, "inspect": "layout", "label": "search-folded",
+    {"control": {"formValues": {"settingsSearch": "Rendering GPU"}, "pointerOutside": true}, "wait": 300, "inspect": "layout", "label": "search-folded",
       "expect": {"sections.search.settings.cards": 1, "sections.folded.settings": []}, "capture": "search-folded-dark"},
     {"control": {"formValues": {"settingsSearch": ""}, "pointerOutside": true}, "wait": 300},
     {"note": "Components: both monitors are off by default, so only their switches show."},

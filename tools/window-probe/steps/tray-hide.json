@@ -1,9 +1,9 @@
 {
-  "about": "检查组件页的“显示托盘图标”开关：关闭时先弹出隐藏托盘图标的对话框（`inspectLayout.dialog`），列出隐藏期间不可用的功能与仍可打开窗口的方式，Esc 取消后开关不变，Enter 确认后发出 `set_tray` 且 `visible` 为 false（`inspectLayout.skippedRequest`）；全局快捷键停用时对话框改为琥珀色警告。再以 `data` 给出隐藏后的设置，截取托盘分组收起依赖图标的设置、仅能再次启动时的警告，以及“更新”分组中新版本通知的说明。使用模拟快照，不创建真实托盘图标。",
+  "about": "Checks the \"Show tray icon\" switch of the Components page: turning it off first opens the dialog for hiding the tray icon (`inspectLayout.dialog`), which lists the features unavailable while it is hidden and the ways the window can still be opened; after Esc cancels, the switch is unchanged, and after Enter confirms, `set_tray` is sent with `visible` false (`inspectLayout.skippedRequest`); when the global shortcut is disabled the dialog changes to an amber warning. Then gives the settings after hiding with `data` and captures the tray section with the settings that depend on the icon folded away, the warning that the app can only be launched again, and the note on new version notifications in the \"Updates\" section. Uses the mock snapshot and creates no real tray icon.",
   "window": [1100, 760],
   "steps": [
     {"control":{"page":"components","pointerOutside":true},"capture":"tray-shown-dark"},
-    {"control":{"clickAnchor":"trayVisible"},"inspect":"layout","label":"hide-asked","expect":{"dialog.kind":"hideTray","dialog.title":"隐藏托盘图标？","skippedRequest":null},"capture":"hide-dialog-dark"},
+    {"control":{"clickAnchor":"trayVisible"},"inspect":"layout","label":"hide-asked","expect":{"dialog.kind":"hideTray","dialog.title":"Hide the tray icon?","skippedRequest":null},"capture":"hide-dialog-dark"},
     {"control":{"keys":["escape"]},"inspect":"layout","label":"hide-cancelled","expect":{"dialog":null,"skippedRequest":null}},
     {"control":{"clickAnchor":"trayVisible"}},
     {"control":{"keys":["enter"]},"inspect":"layout","label":"hide-confirmed","expect":{"dialog":null,"skippedRequest.command":"set_tray","skippedRequest.args.visible":false}},

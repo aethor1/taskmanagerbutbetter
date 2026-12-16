@@ -527,4 +527,3 @@ Argus inspects the program and `DelegateExecute` handler for the default verb of
 Accordingly, the call runs inside a helper process `argus.exe --argus-reveal` that Argus does not wait on and that exits after at most 60 seconds. If the call fails with any error other than `E_ABORT` or cancellation, the helper falls back to Explorer. The path is passed as hex-encoded UTF-8 to avoid command-line quoting and environment variable expansion.
 
 Because calling this API from an elevated process launches the file manager elevated as well, an administrator Argus launches the helper with standard permissions via the desktop shell (see [Launching Programs with Standard Permissions](#launching-programs-with-standard-permissions)), falling back to Explorer if that launch fails.
-

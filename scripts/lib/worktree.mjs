@@ -2,7 +2,6 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
-import { t } from "./console-language.mjs";
 
 // Where Cargo keeps compiled crates and their freshness records: `build`
 // alone in the layout of current Cargo (one folder per package and hash, with
@@ -31,9 +30,9 @@ export function seedPackages(lock) {
 }
 
 export function profilePath(root, profile) {
-  assert(profile && profile.split(/[\\/]/).every((p) => /^[\w-]+$/.test(p)), t("预复制配置名称无效。", "Invalid seed profile."));
+  assert(profile && profile.split(/[\\/]/).every((p) => /^[\w-]+$/.test(p)), "Invalid seed profile.");
   const path = resolve(root, "target", profile);
-  assert(existsSync(path) && lstatSync(path).isDirectory(), t(`主工作区缺少 target/${profile}。`, `--seed ${profile}: no target/${profile}`));
+  assert(existsSync(path) && lstatSync(path).isDirectory(), `--seed ${profile}: no target/${profile}`);
   return path;
 }
 

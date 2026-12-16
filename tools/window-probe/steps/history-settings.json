@@ -1,5 +1,5 @@
 {
-  "about": "核对历史记录的内容、保留上限、保存位置、移动面板和无法写入保存位置时的提示。模拟启动时读不出设置文件，检查历史与快捷键的暂停提示，并用 skippedRequest 核对历史开关、快捷键录入和自动更新开关。",
+  "about": "Checks the content of the history, the retention limit, the storage location, moving the panel and the message when the storage location cannot be written. The simulated startup cannot read the settings file; checks the paused notices for history and shortcuts, and uses skippedRequest to check the history switch, shortcut entry and automatic update switch.",
   "window": [1280, 900],
   "steps": [
     { "control": { "page": "settings", "settingsSection": "data", "pointerOutside": true,

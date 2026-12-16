@@ -45,9 +45,9 @@ export function checkTarget({ file, fragment }, root = REPO_ROOT) {
 }
 
 /** The message for a problem of `checkTarget`, by the console language. */
-export function describe(problem, t) {
+export function describe(problem) {
   const target = problem.fragment === null || problem.problem !== "anchor" ? problem.path : `${problem.path}#${problem.fragment}`;
-  if (problem.problem === "missing") return t(`目标不存在：${target}`, `no such file: ${target}`);
-  if (problem.problem === "case") return t(`目标的大小写与文件名不一致（GitHub 区分大小写）：${target}`, `the case differs from the file's name (GitHub is case-sensitive): ${target}`);
-  return t(`锚点不存在：${target}`, `no such anchor: ${target}`);
+  if (problem.problem === "missing") return `no such file: ${target}`;
+  if (problem.problem === "case") return `the case differs from the file's name (GitHub is case-sensitive): ${target}`;
+  return `no such anchor: ${target}`;
 }

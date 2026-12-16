@@ -1,9 +1,9 @@
-// Capture the user guide's screenshots (docs/images/guide/) in both themes and
-// both documentation languages (zh-CN and en-US) from the quick build and one
-// frozen sample desktop, the README's. The window is 1280 x 800 at the
+// Capture the user guide's screenshots (docs/images/guide/) in both themes
+// in English (en-US) from the quick build and one frozen sample desktop, the
+// README's. The window is 1280 x 800 at the
 // display's scale; the steps are in scripts/lib/guide-shots.mjs.
 //
-//   node scripts/guide-shots.mjs [--language zh-CN|en-US] [--no-build]
+//   node scripts/guide-shots.mjs [--language en-US] [--no-build]
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,10 +17,7 @@ const langIndex = argv.indexOf("--language");
 const requestedLanguage = langIndex !== -1 ? argv[langIndex + 1] : null;
 const languages = requestedLanguage
   ? [{ code: requestedLanguage, suffix: requestedLanguage === "en-US" ? "-en" : "" }]
-  : [
-      { code: "zh-CN", suffix: "" },
-      { code: "en-US", suffix: "-en" },
-    ];
+  : [{ code: "en-US", suffix: "-en" }];
 
 function run(program, args) {
   const result = spawnSync(program, args, { stdio: "inherit", windowsHide: true });

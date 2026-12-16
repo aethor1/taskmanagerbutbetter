@@ -1,5 +1,5 @@
 {
-  "about": "以 `ARGUS_GPUI_TEST_FAIL_RENDERER=hardware`（仅开发构建的测试实例）让窗口在任何硬件显卡上都无法创建渲染器，如同设备刚创建即被移除（issue 266），核对窗口仍能打开：同一显卡重试一次后排除该显卡，改用下一块显卡，最终落到软件渲染设备；随后打开的快捷面板直接使用替代设备。`inspectLayout.graphics` 应为未请求软件渲染、请求“自动”、实际使用软件渲染设备。诊断日志依次记录失败阶段、重试、排除与替代设备。",
+  "about": "Makes the window unable to create a renderer on any hardware GPU with `ARGUS_GPUI_TEST_FAIL_RENDERER=hardware` (a test instance of development builds only), as if the device were removed right after it was created (issue 266), and checks that the window still opens: after one retry on the same GPU that GPU is excluded, the next GPU is used, and it finally falls back to the software rendering device; the quick panel opened afterwards uses the replacement device directly. `inspectLayout.graphics` should show software rendering not requested, \"Automatic\" requested and the software rendering device actually used. The diagnostic log records the failure stage, the retry, the exclusion and the replacement device in turn.",
   "window": [1240, 900],
   "run": { "env": { "ARGUS_GPUI_TEST_FAIL_RENDERER": "hardware" } },
   "steps": [

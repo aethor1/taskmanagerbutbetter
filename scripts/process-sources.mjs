@@ -80,12 +80,12 @@ function writeReport() {
   const f = value => Number.isFinite(value) ? value.toFixed(3) : "—";
   const pct = value => Number.isFinite(value) ? value.toFixed(1) + "%" : "—";
   const table = results.map(row=>`<tr><td>${escaped(row.mode)}</td><td>${row.wall_ms?.n ?? 0}</td><td>${f(row.wall_ms?.p50)}</td><td>${f(row.wall_ms?.p95)}</td><td>${f(row.wall_ms?.p99)}</td><td>${f(row.wall_ms?.max)}</td><td>${f(row.process_cpu_ms?.mean)}</td><td>${pct(row.coverage_pct.cpu?.mean)}</td><td>${pct(row.coverage_pct.private_ws?.mean)}</td></tr>`).join("");
-  writeFileSync(resolve(output, "report.html"), `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>进程采集来源对照</title>
+  writeFileSync(resolve(output, "report.html"), `<!doctype html><html lang="en"><meta charset="utf-8"><title>Process collection source comparison</title>
 <style>body{font:15px system-ui;max-width:1100px;margin:40px auto;padding:0 24px;color:#202124}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #ddd;text-align:right;padding:10px}th:first-child,td:first-child{text-align:left}pre{white-space:pre-wrap;background:#f5f6f8;padding:18px;border-radius:8px}p{line-height:1.7}</style>
-<h1>进程采集来源对照</h1><p>普通权限，发行构建；每 ${interval} 毫秒采样。顺序为 full → basic → hybrid → hybrid → basic → full，每段排除 3 次预热。basic 仅枚举身份，其耗时用于比较名单枚举成本。hybrid 读取 CPU 时间、私有工作集、工作集、提交、通用 I/O 和句柄数；仅磁盘字节、周期计数、线程数及暂停状态仍需其他来源。</p>
-<table><thead><tr><th>来源</th><th>样本</th><th>P50 ms</th><th>P95 ms</th><th>P99 ms</th><th>最大 ms</th><th>自身 CPU ms/周期</th><th>CPU 时间覆盖</th><th>私有工作集覆盖</th></tr></thead><tbody>${table}</tbody></table>
-<p>数值校验采用完整快照在前后夹取。CPU 校验针对累计内核与用户时间；内存动态值可能在区间内变化，计数越界与相对差异分别记录。采集程序自身从数值校验中排除。进程 CPU 时间按完整采样周期累计，包含输出与测量开销。</p>
-<h2>数值校验汇总</h2><pre>${escaped(JSON.stringify(validation,null,2))}</pre><h2>环境与完整数据</h2><pre>${escaped(JSON.stringify(report,null,2))}</pre></html>`);
+<h1>Process collection source comparison</h1><p>Standard privileges, release build; sampled every ${interval} ms. The order is full → basic → hybrid → hybrid → basic → full, and each segment drops 3 warm-up samples. Basic only enumerates identities, so its time is used to compare the cost of enumerating the roster. Hybrid reads CPU time, private working set, working set, commit, generic I/O and handle count; only disk bytes, cycle counts, thread count and suspended state still need other sources.</p>
+<table><thead><tr><th>Source</th><th>Samples</th><th>P50 ms</th><th>P95 ms</th><th>P99 ms</th><th>Max ms</th><th>Own CPU ms/cycle</th><th>CPU time coverage</th><th>Private working set coverage</th></tr></thead><tbody>${table}</tbody></table>
+<p>Value validation brackets each reading between two full snapshots. The CPU check covers cumulative kernel and user time; dynamic memory values can change within the interval, so out-of-range counts and relative differences are recorded separately. The collector itself is excluded from validation. Process CPU time accumulates over the full sampling cycle and includes output and measurement overhead.</p>
+<h2>Validation summary</h2><pre>${escaped(JSON.stringify(validation,null,2))}</pre><h2>Environment and full data</h2><pre>${escaped(JSON.stringify(report,null,2))}</pre></html>`);
 }
 
 if (previous) {

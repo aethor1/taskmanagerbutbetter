@@ -25,15 +25,14 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { t } from "./lib/console-language.mjs";
 import { formatRows, manifestVersion, mergePlan, packageFiles, parseDiffStat, sortRows, totals, UPSTREAM_BRANCH, VENDORED } from "./lib/vendor-patches.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const ref = `refs/heads/${UPSTREAM_BRANCH}`;
 
 class Usage extends Error {}
-const fail = (zh, en) => {
-  throw new Usage(t(zh, en));
+const fail = (en) => {
+  throw new Usage(en);
 };
 
 function git(args, { input, env, buffer = false } = {}) {
@@ -60,7 +59,7 @@ function parse(argv, valued, flags) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (valued.includes(arg)) {
-      if (i + 1 >= argv.length) fail(`${arg} 缺少取值`, `${arg} needs a value`);
+      if (i + 1 >= argv.length) `${arg} needs a value`;
       options[arg.slice(2)] = argv[++i];
     } else if (flags.includes(arg)) options[arg.slice(2)] = true;
     else rest.push(arg);
@@ -87,7 +86,7 @@ function vendoredVersions(rev) {
     const path = `vendor/${spec.name}/Cargo.toml`;
     const manifest = rev ? tryGit(["show", `${rev}:${path}`]) : existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : null;
     const version = manifest && manifestVersion(manifest);
-    if (!version) fail(`${rev ?? "工作区"} 的 ${path} 中没有版本号`, `${path} has no version in ${rev ?? "the working tree"}`);
+    if (!version) `${path} has no version in ${rev ?? "the working tree"}`;
     versions[spec.name] = version;
   }
   return versions;
@@ -98,19 +97,13 @@ const same = (a, b) => VENDORED.every((spec) => a[spec.name] === b[spec.name]);
 const branchTip = () => tryGit(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])?.trim() ?? null;
 const requireBranch = () =>
   branchTip() ??
-  fail(
-    `没有本地分支 ${UPSTREAM_BRANCH}：先运行 node scripts/vendor-patches.mjs init`,
-    `there is no local branch ${UPSTREAM_BRANCH}: run node scripts/vendor-patches.mjs init first`,
-  );
+  `there is no local branch ${UPSTREAM_BRANCH}: run node scripts/vendor-patches.mjs init first`;
 
 /** The commit of `vendor-upstream` (first parents from its tip) holding `versions`. */
 function upstreamCommit(versions) {
   requireBranch();
   for (const commit of git(["rev-list", "--first-parent", ref]).split(/\s+/).filter(Boolean)) if (same(vendoredVersions(commit), versions)) return commit;
-  return fail(
-    `${UPSTREAM_BRANCH} 中没有 ${describe(versions)}：用 import 加入该版本`,
-    `${UPSTREAM_BRANCH} has no commit with ${describe(versions)}: add it with import`,
-  );
+  return `${UPSTREAM_BRANCH} has no commit with ${describe(versions)}: add it with import`;
 }
 
 /** The published package `<name>-<version>.crate` in Cargo's registry cache, or null. */
@@ -133,9 +126,9 @@ function fetchCrates(version) {
     writeFileSync(join(project, "Cargo.toml"), `[package]\nname = "vendor-fetch"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n[dependencies]\n${dependencies}\n\n[workspace]\n`);
     mkdirSync(join(project, "src"));
     writeFileSync(join(project, "src", "lib.rs"), "");
-    console.log(t(`从 crates.io 获取 ${version} 版的包…`, `fetching the ${version} packages from crates.io…`));
+    console.log(`fetching the ${version} packages from crates.io…`);
     const result = spawnSync("cargo", ["fetch"], { cwd: project, stdio: "inherit" });
-    if (result.status !== 0) fail("cargo fetch 失败", "cargo fetch failed");
+    if (result.status !== 0) "cargo fetch failed";
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -150,7 +143,7 @@ function commitUpstream(version, parent) {
   const sums = [];
   try {
     for (const spec of VENDORED) {
-      const path = cachedCrate(spec.name, version) ?? fail(`找不到 ${spec.name} ${version} 的包`, `no package for ${spec.name} ${version}`);
+      const path = cachedCrate(spec.name, version) ?? `no package for ${spec.name} ${version}`;
       const crate = readFileSync(path);
       sums.push(`${spec.name} ${version}: sha256 ${createHash("sha256").update(crate).digest("hex")}`);
       const files = packageFiles(crate, spec, version);
@@ -160,7 +153,7 @@ function commitUpstream(version, parent) {
         const blob = git(["hash-object", "-w", "--stdin", "--path", target], { input: file.data }).trim();
         lines.push(`100644 ${blob}\t${target}`);
       }
-      console.log(`${spec.name} ${version}: ${t(`${files.length} 个文件`, `${files.length} files`)}`);
+      console.log(`${spec.name} ${version}: ${`${files.length} files`}`);
     }
     git(["update-index", "--add", "--index-info"], { input: `${lines.join("\n")}\n`, env });
     const tree = git(["write-tree"], { env }).trim();
@@ -192,22 +185,19 @@ function blobs(commit) {
 
 function init(argv) {
   const { options, rest } = parse(argv, [], ["--force"]);
-  if (rest.length) fail("用法：init [--force]", "usage: init [--force]");
+  if (rest.length) "usage: init [--force]";
   const versions = vendoredVersions();
   const version = versions[VENDORED[0].name];
   if (!VENDORED.every((spec) => versions[spec.name] === version))
-    fail(`各包的版本不一致（${describe(versions)}），init 只建立同一版本`, `the packages are at different versions (${describe(versions)}); init takes one version for all`);
+    `the packages are at different versions (${describe(versions)}); init takes one version for all`;
   const tip = branchTip();
   if (tip && !options.force) {
     const held = vendoredVersions(tip);
     if (same(held, versions)) {
-      console.log(t(`${UPSTREAM_BRANCH} 已是 ${describe(held)}`, `${UPSTREAM_BRANCH} already holds ${describe(held)}`));
+      console.log(`${UPSTREAM_BRANCH} already holds ${describe(held)}`);
       return;
     }
-    fail(
-      `${UPSTREAM_BRANCH} 已存在（${describe(held)}）：用 import 加入新版本，或用 --force 重建`,
-      `${UPSTREAM_BRANCH} exists (${describe(held)}): add a version with import, or rebuild it with --force`,
-    );
+    `${UPSTREAM_BRANCH} exists (${describe(held)}): add a version with import, or rebuild it with --force`;
   }
   const commit = commitUpstream(version, null);
   git(["update-ref", "-m", "vendor-patches: init", ref, commit, ...(tip ? [] : [""])]);
@@ -219,7 +209,7 @@ function importVersion(version) {
   const tip = requireBranch();
   const held = vendoredVersions(tip);
   if (VENDORED.every((spec) => held[spec.name] === version)) {
-    console.log(t(`${UPSTREAM_BRANCH} 已是 ${describe(held)}`, `${UPSTREAM_BRANCH} already holds ${describe(held)}`));
+    console.log(`${UPSTREAM_BRANCH} already holds ${describe(held)}`);
     return tip;
   }
   const commit = commitUpstream(version, tip);
@@ -238,7 +228,7 @@ function comparison(options) {
 function stat(argv) {
   const { options, rest } = parse(argv, ["--rev", "--upstream", "--limit"], ["--json"]);
   const unknown = rest.find((arg) => arg.startsWith("-"));
-  if (unknown) fail(`未知选项 ${unknown}`, `unknown option ${unknown}`);
+  if (unknown) `unknown option ${unknown}`;
   const paths = vendorPaths(rest);
   const { upstream, revs } = comparison(options);
   // Without renames, so that a file moved out of an upstream file counts as local lines.
@@ -250,13 +240,13 @@ function stat(argv) {
     return;
   }
   const limit = options.limit ? Number(options.limit) : rows.length;
-  if (!(limit >= 0)) fail("--limit 须为数字", "--limit takes a number");
-  console.log(t(`相对 ${describe(vendoredVersions(upstream))}（${upstream.slice(0, 10)}）：`, `against ${describe(vendoredVersions(upstream))} (${upstream.slice(0, 10)}):`));
+  if (!(limit >= 0)) "--limit takes a number";
+  console.log(`against ${describe(vendoredVersions(upstream))} (${upstream.slice(0, 10)}):`);
   for (const line of formatRows(rows.slice(0, limit))) console.log(line);
-  if (limit < rows.length) console.log(t(`… 另有 ${rows.length - limit} 个文件`, `… ${rows.length - limit} more files`));
+  if (limit < rows.length) console.log(`… ${rows.length - limit} more files`);
   console.log("");
   for (const [name, sum] of sums) {
-    console.log(t(`${name || "合计"}：${sum.files} 个文件，+${sum.added} −${sum.removed}`, `${name || "total"}: ${sum.files} files, +${sum.added} -${sum.removed}`));
+    console.log(`${name || "total"}: ${sum.files} files, +${sum.added} -${sum.removed}`);
   }
 }
 
@@ -271,12 +261,12 @@ function diff(argv) {
 
 function upgrade(argv) {
   const [version, ...extra] = argv;
-  if (!version || extra.length || version.startsWith("-")) fail("用法：upgrade <版本>", "usage: upgrade <version>");
+  if (!version || extra.length || version.startsWith("-")) "usage: upgrade <version>";
   const dirty = git(["status", "--porcelain", "--untracked-files=all", "--", "vendor/"]).trim();
-  if (dirty) fail(`vendor/ 有未提交的改动，先提交或另存：\n${dirty}`, `vendor/ has uncommitted changes; commit or set them aside first:\n${dirty}`);
+  if (dirty) `vendor/ has uncommitted changes; commit or set them aside first:\n${dirty}`;
   const current = vendoredVersions();
-  if (!same(current, vendoredVersions("HEAD"))) fail("工作区的 vendor/ 与 HEAD 不一致", "vendor/ in the working tree differs from HEAD");
-  if (VENDORED.every((spec) => current[spec.name] === version)) fail(`vendor/ 已是 ${version}`, `vendor/ is at ${version} already`);
+  if (!same(current, vendoredVersions("HEAD"))) "vendor/ in the working tree differs from HEAD";
+  if (VENDORED.every((spec) => current[spec.name] === version)) `vendor/ is at ${version} already`;
   const base = upstreamCommit(current);
   const theirs = importVersion(version);
   const [baseBlobs, theirBlobs] = [blobs(base), blobs(theirs)];
@@ -317,27 +307,24 @@ function upgrade(argv) {
   // and git diff compare them as well.
   const added = taken.filter((step) => !step.deleted && !baseBlobs.has(step.path)).map((step) => step.path);
   if (added.length) git(["add", "--intent-to-add", "--", ...added]);
-  console.log(t(`${describe(current)} → ${version}，基准 ${base.slice(0, 10)}，上游 ${theirs.slice(0, 10)}`, `${describe(current)} → ${version}, base ${base.slice(0, 10)}, upstream ${theirs.slice(0, 10)}`));
-  console.log(t(`取上游文件（无本地补丁）：${taken.length}`, `taken from upstream (no local patch): ${taken.length}`));
-  console.log(t(`自动合并：${merged.length}`, `merged cleanly: ${merged.length}`));
+  console.log(`${describe(current)} → ${version}, base ${base.slice(0, 10)}, upstream ${theirs.slice(0, 10)}`);
+  console.log(`taken from upstream (no local patch): ${taken.length}`);
+  console.log(`merged cleanly: ${merged.length}`);
   for (const step of merged) console.log(`  ${step.path}`);
-  console.log(t(`有冲突：${conflicted.length}`, `with conflicts: ${conflicted.length}`));
+  console.log(`with conflicts: ${conflicted.length}`);
   for (const step of conflicted) console.log(`  ${step.path}  (${step.conflicts})`);
-  console.log(t(`需要决定：${decisions.length}`, `needing a decision: ${decisions.length}`));
+  console.log(`needing a decision: ${decisions.length}`);
   for (const step of decisions) console.log(`  ${step.path}  ${step.reason}`);
   console.log(
-    t(
-      "解决冲突标记后，按 vendor/AGENTS.md 更新 ARGUS-PATCHES.md 并验证；stat 与 diff 此后相对新版本比较。",
-      "Resolve the conflict markers, then update ARGUS-PATCHES.md and verify as vendor/AGENTS.md says; stat and diff now compare against the new version.",
-    ),
+    "Resolve the conflict markers, then update ARGUS-PATCHES.md and verify as vendor/AGENTS.md says; stat and diff now compare against the new version.",
   );
   if (conflicted.length || decisions.length) process.exitCode = 1;
 }
 
 const [command = "stat", ...argv] = process.argv.slice(2);
-const commands = { init, stat, diff, upgrade, import: (args) => (args.length === 1 && !args[0].startsWith("-") ? importVersion(args[0]) : fail("用法：import <版本>", "usage: import <version>")) };
+const commands = { init, stat, diff, upgrade, import: (args) => (args.length === 1 && !args[0].startsWith("-") ? importVersion(args[0]) : "usage: import <version>") };
 try {
-  if (!Object.hasOwn(commands, command)) fail(`未知命令 ${command}（init、stat、diff、import、upgrade）`, `unknown command ${command} (init, stat, diff, import, upgrade)`);
+  if (!Object.hasOwn(commands, command)) `unknown command ${command} (init, stat, diff, import, upgrade)`;
   commands[command](argv);
 } catch (error) {
   if (!(error instanceof Usage)) throw error;
