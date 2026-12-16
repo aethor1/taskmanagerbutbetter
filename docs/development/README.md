@@ -92,22 +92,7 @@ The dev script coalesces all edits made during the hold into a single rebuild so
 
 ### Prompt Language
 
-The dev script selects its prompt language in this order:
-
-1. `ARGUS_LOCALE`, if set.
-2. Otherwise the Windows display language, with user settings taking precedence over the system default.
-
-Chinese locales display Simplified Chinese; all other locales display English. For example, to use Chinese prompts on an English Windows installation, run the corresponding command in PowerShell or cmd first:
-
-```powershell tab="PowerShell"
-$env:ARGUS_LOCALE = "zh-CN"
-```
-
-```bat tab="cmd"
-set ARGUS_LOCALE=zh-CN
-```
-
-This variable does not change the application UI language, which comes from settings or falls back to the Windows display language. Generated files—such as third-party notices, README cards, and demos—are also unaffected. Batch scripts restore the original console code page upon exit.
+The dev scripts and the app are English-only; there is no language setting or override.
 
 ### Clearing Development Data
 

@@ -68,7 +68,7 @@ The table below lists the modules in the collection layer and their responsibili
 
 `diagnostics/startup.rs` provides startup tracing: the `argus_startup` log target is enabled only when the host is launched with `--startup-trace` (see [Startup Arguments](../development/gpui/verification.md#startup-arguments)) or when running the [startup diagnostics](../development/README.md#startup-diagnostics) tool. Each phase or device query logs only the start, end, and duration of its first invocation, with native calls also recording their return code. Phase names and query IDs are fixed; caller data is never logged.
 
-`i18n.rs` embeds `locales/*/native.json` at compile time and exposes the `tr!` macro to look up text for the current locale. The process-wide locale defaults to the `ARGUS_LOCALE` value passed by the parent process, or falls back to the Windows display language before the host applies the user setting.
+`i18n.rs` embeds `locales/en-US/native.json` at compile time and exposes the `tr!` macro to look up text. Argus is English-only.
 
 `os_message.rs` queries Windows system messages by error code, preferring the UI language; the Windows display language is the fallback if the UI language pack is not installed.
 

@@ -21,7 +21,7 @@
     {"control":{"uiScale":150},"wait":800,"capture":"dialog-smallest-dark"},
     {"control":{"wheel":{"x":150,"y":90,"lines":-600}},"wait":600,"capture":"dialog-smallest-end"},
     {"control":{"keys":["escape"]},"inspect":"layout","label":"closed","expect":{"dialog":null}},
-    {"control":{"language":"ja-JP","uiScale":100,"preference":{"fontFamily":null}},"probe":"size 1240 800","wait":900},
+    {"control":{"uiScale":100,"preference":{"fontFamily":null}},"probe":"size 1240 800","wait":900},
     {"control":{"dialog":"fonts","args":{"role":"interface"}},"wait":1200,"capture":"dialog-japanese"},
     {"control":{"keys":["escape"]},"inspect":"layout","label":"japanese-closed","expect":{"dialog":null}}
   ]

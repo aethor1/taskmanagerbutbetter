@@ -46,7 +46,6 @@ writeFileSync(
     minimizedInterval: backgroundInterval,
     trayInterval: backgroundInterval,
     hotkeyEnabled: false,
-    updateCheck: false,
     hardwareAcceleration: !softwareRendering,
   }),
 );

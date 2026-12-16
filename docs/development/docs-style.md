@@ -193,11 +193,11 @@ Use command tabs when the same operation differs by environment (such as PowerSh
 
 ````markdown
 ```powershell tab="PowerShell"
-$env:ARGUS_LOCALE = "zh-CN"
+$env:RUST_BACKTRACE = "1"
 ```
 
 ```bat tab="cmd"
-set ARGUS_LOCALE=zh-CN
+set RUST_BACKTRACE=1
 ```
 ````
 

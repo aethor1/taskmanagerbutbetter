@@ -21,7 +21,7 @@ Project overview: [README](../README.md).
 - [History](guide/history.md): recorded data, chart controls, storage location, and watching processes
 - [Background mode, tray, and shortcuts](guide/resident-mode.md): system tray, hover card, desktop monitor, and taskbar monitor
 - [Settings](guide/settings.md): layout and general behavior of the Settings page
-  - [Language and appearance](guide/settings/appearance.md): display language, regional format, theme, navigation bar, UI scaling, and Processes page display
+  - [Appearance](guide/settings/appearance.md): regional format, theme, navigation bar, UI scaling, and Processes page display
   - [Startup and background](guide/settings/startup.md): launch at sign-in, default page, system tray, and Components entry
   - [Keyboard shortcuts](guide/settings/shortcuts.md): changing and disabling global shortcuts, key combination rules, and conflict notices
   - [Permissions](guide/settings/permissions.md): running as administrator, program folder permissions, and the privileged service
