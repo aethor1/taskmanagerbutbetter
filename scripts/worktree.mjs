@@ -17,7 +17,6 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { scheduleSweep } from "./lib/build-cache.mjs";
-import { t } from "./lib/console-language.mjs";
 import { profilePath, seedProfile } from "./lib/worktree.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -51,7 +50,7 @@ if (command === "add") {
   git(["worktree", "add", ...(branch ? ["-b", branch] : ["--detach"]), path, ref], { stdio: ["ignore", "ignore", "pipe"] });
   for (const profile of seeds) {
     const copied = seedProfile(root, path, profile);
-    console.log(t(`已向 target/${profile} 预复制 ${copied} 项。`, `Seeded target/${profile} with ${copied} entries.`));
+    console.log(`Seeded target/${profile} with ${copied} entries.`);
   }
   console.log(`${path}\n  ${branch ? `branch ${branch}` : "detached"} at ${git(["-C", path, "log", "-1", "--format=%h %s"]).trim()}`);
   console.log("  build there with `node scripts/build.mjs [--quick]` or `cargo build -p argus --bin argus`; the development script does not watch it.");

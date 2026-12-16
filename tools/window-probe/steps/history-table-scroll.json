@@ -1,5 +1,5 @@
 {
-  "about": "历史页窄窗口中用 Shift+滚轮和横向滚轮将进程表滚到最右，分别截图核对此刻和区间的末列、表头与数据对齐、纵条位置。用 seg:history-table-mode:1 切换区间，inspect layout 检查 history.mode、tableScrollY 与 tableScrollMax，scrollTrace 记录横条的 offsetX 和 maxX。纵向滚到底后核对末行，放宽窗口核对横条消失。",
+  "about": "In a narrow History window, scrolls the process table to the far right with Shift+wheel and the horizontal wheel, and checks with screenshots the last column, header and data alignment and vertical bar position for the moment and the range. Switches the range with seg:history-table-mode:1, inspect layout checks history.mode, tableScrollY and tableScrollMax, and scrollTrace records offsetX and maxX of the horizontal bar. After scrolling vertically to the bottom, checks the last row, and widens the window to check that the horizontal bar disappears.",
   "window": [720, 840],
   "steps": [
     {"control":{"preference":{"history.split":0.34,"history.columns.moment":["cpu","mem","disk","net","gpu","power","threads","handles"],"history.columns.range":["cpu","cpuMax","mem","disk","net","gpu","power","seen","threads","handles"]},"motion":"off","uiMotion":"off","pointerOutside":true}},

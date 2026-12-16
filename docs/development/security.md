@@ -4,7 +4,7 @@ This page describes toolchain and dependency version management and vulnerabilit
 
 ## Toolchains and Dependencies
 
-`Cargo.toml`, `.node-version`, and `package.json` declare toolchain versions, while `Cargo.lock` and `pnpm-lock.yaml` pin dependencies. `pnpm check:security` checks for dependency vulnerabilities.
+`Cargo.toml`, `.node-version`, and `package.json` declare toolchain versions, while `Cargo.lock` and `pnpm-lock.yaml` pin dependencies.
 
 After upgrading dependencies, complete the following steps in order:
 
@@ -53,6 +53,5 @@ The lockfile also triggers unmaintained advisories for `rustls-pemfile`, `zbus_n
 For each release, verify against the latest advisory database and actual target dependency tree with the following commands, where `<package>` is the dependency to inspect:
 
 ```powershell
-pnpm check:security
 cargo tree --target x86_64-pc-windows-msvc -i <package>
 ```

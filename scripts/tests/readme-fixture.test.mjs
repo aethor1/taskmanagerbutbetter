@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { previewFixture } from "../lib/readme-fixture.mjs";
 
-test("both README previews replay all five measured series through the final readout", () => {
+test("the README preview replays all five measured series through the final readout", () => {
   const trace = JSON.parse(readFileSync("tools/window-probe/fixtures/readme-trace.json", "utf8"));
-  for (const language of ["zh-CN", "en-US"]) {
+  for (const language of ["en-US"]) {
     const fixture = previewFixture(language);
     const frames = [...fixture.snapshots, fixture.snapshot];
     assert.equal(frames.length, trace.length);

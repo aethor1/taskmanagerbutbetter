@@ -2,7 +2,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { t } from "./console-language.mjs";
 
 export const root = resolve(import.meta.dirname, "../..");
 export const budgets = { debug: 40, check: 48, quick: 12, release: 16 };
@@ -21,7 +20,7 @@ export function options(argv, env = process.env) {
   const profiles = (profile ? [profile] : Object.keys(budgets)).map((name) => {
     const key = `ARGUS_CACHE_${name.toUpperCase()}_GIB`;
     const gib = Number(env[key] ?? budgets[name]);
-    if (!Number.isSafeInteger(gib) || gib < 1 || gib > 8192) throw new Error(t(`${key} 须为 1 到 8192 的整数。`, `${key} must be an integer from 1 to 8192.`));
+    if (!Number.isSafeInteger(gib) || gib < 1 || gib > 8192) throw new Error(`${key} must be an integer from 1 to 8192.`);
     return { name, bytes: gib * 1024 ** 3 };
   });
   return { apply, profiles };

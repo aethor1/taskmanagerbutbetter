@@ -74,8 +74,8 @@ test("deduplication collapses same window + kind + text + key + rounded ink and 
         findings: [
           {
             kind: "truncated",
-            text: "界面语言与区域格式",
-            shown: "界面语言…",
+            text: "Interface language and region format",
+            shown: "Interface language…",
             key: "settings.language",
             bounds: [20, 40, 80, 18],
             ink,
@@ -173,7 +173,7 @@ test("allowlist matching checks every selector field and downgrades matched erro
     ),
     true,
   );
-  assert.equal(matchesAllowEntry(truncatedDe, { kind: "truncated", key: "settings.refresh", language: "de-DE", reason: "r" }, "zh-CN"), false);
+  assert.equal(matchesAllowEntry(truncatedDe, { kind: "truncated", key: "settings.refresh", language: "de-DE", reason: "r" }, "en-US"), false);
   assert.equal(matchesAllowEntry(truncatedDe, { kind: "truncated", key: "other", reason: "r" }, "de-DE"), false);
   assert.equal(matchesAllowEntry(truncatedDe, { kind: "truncated", text: "Other", reason: "r" }, "de-DE"), false);
   assert.equal(matchesAllowEntry(truncatedDe, { kind: "truncated", window: "Monitor", reason: "r" }, "de-DE"), false);
@@ -203,12 +203,12 @@ test("staleness: file-level entries fail when unmatched in applicable language; 
   });
 
   const findings = [
-    { kind: "truncated", severity: "error", captures: ["open"], window: "Argus", text: "列标题", key: "menu.header" },
+    { kind: "truncated", severity: "error", captures: ["open"], window: "Argus", text: "Column title", key: "menu.header" },
     { kind: "truncated", severity: "note", captures: ["open"], window: "Argus", text: "long-process.exe", key: null },
     ...scanLogs("2026-12-11T08:00:00.000Z ERROR DirectX renderer fallback"),
   ];
 
-  const report = applyAllowlist(findings, allowlist, { stepFile: "header-menu", language: "zh-CN", audit: "on" });
+  const report = applyAllowlist(findings, allowlist, { stepFile: "header-menu", language: "en-US", audit: "on" });
   assert.equal(report.errors.length, 0);
   assert.equal(report.allowed.length, 2);
   assert.equal(report.notes.length, 1);
@@ -219,13 +219,13 @@ test("staleness: file-level entries fail when unmatched in applicable language; 
   assert.match(formatStaleAllowFailure(report.stale[0]), /stale clipped entry/);
 
   // When text audit did not run (`off` or `unsupported`), text allowlist entries are not falsely marked stale.
-  const auditOffReport = applyAllowlist([], allowlist, { stepFile: "header-menu", language: "zh-CN", audit: "unsupported" });
+  const auditOffReport = applyAllowlist([], allowlist, { stepFile: "header-menu", language: "en-US", audit: "unsupported" });
   assert.deepEqual(auditOffReport.stale, []);
 
   // Across a full suite run, `*` entries that never matched in any file (for this language) are stale.
   const serialized = serializeFindingsReport(report);
-  const otherFileReport = serializeFindingsReport(applyAllowlist([], allowlist, { stepFile: "about-links", language: "zh-CN", audit: "on" }));
-  const globalStale = staleGlobalAllowEntries(allowlist, [serialized, otherFileReport], { language: "zh-CN" });
+  const otherFileReport = serializeFindingsReport(applyAllowlist([], allowlist, { stepFile: "about-links", language: "en-US", audit: "on" }));
+  const globalStale = staleGlobalAllowEntries(allowlist, [serialized, otherFileReport], { language: "en-US" });
   assert.equal(globalStale.length, 1);
   assert.equal(globalStale[0].scope, "*");
   assert.equal(globalStale[0].pattern, "Never happens");
@@ -412,13 +412,13 @@ test("cropping pads by 24px, upscales nearest-neighbour, and draws 1px ink (#FF0
               size: [200, 160],
               texts: 10,
               findings: [
-                { kind: "clipped", text: "设置项名称过长", shown: null, key: "settings.item", bounds: [40, 50, 20, 10], ink: [40, 50, 30, 10], clip: [40, 50, 20, 10], edges: ["right"] },
+                { kind: "clipped", text: "Setting name too long", shown: null, key: "settings.item", bounds: [40, 50, 20, 10], ink: [40, 50, 30, 10], clip: [40, 50, 20, 10], edges: ["right"] },
                 { kind: "truncated", text: "data.exe", shown: "da…", key: null, bounds: [10, 10, 20, 10], ink: [10, 10, 20, 10], clip: null, edges: ["right"] },
               ],
             },
             {
               main: false,
-              title: "桌面监控",
+              title: "Desktop monitor",
               scale: 1,
               size: [180, 120],
               texts: 5,
@@ -430,7 +430,7 @@ test("cropping pads by 24px, upscales nearest-neighbour, and draws 1px ink (#FF0
         },
       },
     ]);
-    const report = applyAllowlist(collected, {}, { stepFile: "sample", language: "zh-CN", audit: "on" });
+    const report = applyAllowlist(collected, {}, { stepFile: "sample", language: "en-US", audit: "on" });
     writeFindingCrops(report, dir);
     const serialized = serializeFindingsReport(report);
     assert.equal(serialized.errors[0].crop, "findings/1-main-shot-clipped.png");
@@ -439,7 +439,7 @@ test("cropping pads by 24px, upscales nearest-neighbour, and draws 1px ink (#FF0
     const decodedCrop = pixels(join(dir, serialized.errors[0].crop));
     assert.equal(decodedCrop.width, 78 * 4);
     assert.deepEqual(findingsSummary(report), { errors: 2, allowed: 0, notes: 1, stale: 0, audit: "on", file: "findings.json" });
-    assert.match(formatFindingFailure(serialized.errors[0]), /finding clipped \(main-shot\) \[settings\.item\]: "设置项名称过长"/);
+    assert.match(formatFindingFailure(serialized.errors[0]), /finding clipped \(main-shot\) \[settings\.item\]: "Setting name too long"/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

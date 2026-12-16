@@ -1,5 +1,5 @@
 {
-  "about": "在组件页连续单击三个读数选项（间隔 60 ms），核对每次单击都生效、选项以外的画面不变，并录制单击前后的帧；随后用 `sample` 加入第二块显卡，分别勾选一块磁盘、一个网卡与非默认显卡的读数，核对保存的读数顺序与设备键。选项的测试锚点为 `<卡片>-<行>-<读数>`，如 `desktopMetrics-disk-0-diskTemperature`。单击“样式”中的曲线卡片并核对保存的样式，捕获样式卡片四张一排（深浅主题）与窄窗口中两两一排的画面；样式卡片的测试锚点为 `taskbarStyle-<样式>`，经 `reveal` 滚入视口。最后以 150% 内容缩放捕获读数选项，供核对“功耗”等文字的底部笔画。",
+  "about": "Clicks three reading options on the Components page in succession (60 ms apart), checks that every click takes effect and the screen outside the options does not change, and records the frames before and after the clicks; then adds a second GPU with `sample`, ticks the readings of a disk, a network adapter and the non-default GPU respectively, and checks the saved reading order and device keys. The test anchor of an option is `<card>-<row>-<reading>`, such as `desktopMetrics-disk-0-diskTemperature`. Clicks the graph card under \"Style\" and checks the saved style, and captures the style cards four in a row (light and dark themes) and two by two in a narrow window; the test anchor of a style card is `taskbarStyle-<style>`, scrolled into the viewport with `reveal`. Finally captures the reading options at 150% content scaling to check the bottom strokes of text such as \"Power\".",
   "window": [1100, 900],
   "steps": [
     {"note":"the desktop monitor's readings on the components page"},
@@ -39,7 +39,7 @@
       "monitors.desktop.rows.7.metric":"network",
       "monitors.desktop.rows.8.metric":"network@nic:Intel(R) Wi-Fi 6E AX211 160MHz|WLAN"
     }},
-    {"captureWindow":{"name":"desktop-devices","class":"Zed::Window","title":"桌面监控"}},
+    {"captureWindow":{"name":"desktop-devices","class":"Zed::Window","title":"Desktop monitor"}},
     {"control":{"theme":"light"},"wait":900,"capture":"metrics-light"},
     {"note":"the taskbar monitor's styles: a card each with its look, a click chooses one; four in a row, or two by two with less room"},
     {"note":"its settings fold away while it is off"},

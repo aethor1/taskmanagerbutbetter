@@ -1,27 +1,27 @@
 {
-  "about": "用键盘操作进程页 CPU 列的表头菜单：打开菜单，核对各项（排序、隐藏与宽度，然后是“选择列…”“自动宽度”“全宽”和“恢复默认列”，菜单不再按分类列出各列），移到“选择列…”并按 Enter 打开对话框，逐步核对菜单的焦点与开合。随后在 CPU 表头上右击并从菜单隐藏该列，在同一位置再次右击时菜单对应此处现在的列；窄窗口横向滚动后，滚出视口的 PID 列不再留有表头位置（`inspect columns` 的 `bounds` 为 `null`），在它原来的位置右击时菜单同样对应此处现在的列。",
+  "about": "Operates the header menu of the CPU column on the Processes page with the keyboard: opens the menu and checks the items (sorting, hiding and width, then \"Select columns…\", \"Automatic widths\", \"Full width\" and \"Restore default columns\"; the menu no longer lists the columns by category), moves to \"Select columns…\" and presses Enter to open the dialog, checking the menu focus and opening and closing step by step. Then right-clicks the CPU header and hides the column from the menu; right-clicking at the same position again gives a menu for the column that is there now. After horizontal scrolling in a narrow window, the PID column scrolled out of the viewport no longer leaves a header position (`bounds` of `inspect columns` is `null`), and right-clicking at its former position likewise gives a menu for the column that is there now.",
   "steps": [
     { "note": "Process page, sorted by name: the header menu of the CPU column." },
     { "control": { "page": "processes", "sort": "name", "pointerOutside": true } },
     { "control": { "headerMenu": "cpu" }, "inspect": "menu", "label": "opened",
-      "expect": { "state.open": true, "state.keyboard": true, "state.focus.item.label": "升序排序", "state.items.4": "", "state.items.5": "选择列…", "state.items.8": "恢复默认列" },
+      "expect": { "state.open": true, "state.keyboard": true, "state.focus.item.label": "Sort ascending", "state.items.4": "", "state.items.5": "Select columns…", "state.items.8": "Restore default columns" },
       "capture": "menu-opened" },
     { "note": "Down past the disabled width item to the column dialog, which Enter opens." },
     { "control": { "keys": ["down", "down", "down"] }, "inspect": "menu", "label": "choose",
-      "expect": { "state.focus.item.label": "选择列…" } },
+      "expect": { "state.focus.item.label": "Select columns…" } },
     { "control": { "keys": ["enter"] }, "inspect": "menu", "label": "dialog",
       "expect": { "state.open": false }, "capture": "menu-dialog" },
     { "control": { "keys": ["escape"] } },
 
     { "note": "Hide CPU from the menu a right press on its header opens: a right press at the same place then has the menu of the column there now, not CPU's." },
     { "control": { "pointer": { "at": "header:cpu", "event": "context" } }, "inspect": "menu", "label": "pointer-opened",
-      "expect": { "state.open": true, "state.items.2": "隐藏“CPU”列" } },
+      "expect": { "state.open": true, "state.items.2": "Hide CPU column" } },
     { "control": { "keys": ["down", "down"] }, "inspect": "menu", "label": "hide-focused",
-      "expect": { "state.focus.item.label": "隐藏“CPU”列" } },
+      "expect": { "state.focus.item.label": "Hide CPU column" } },
     { "control": { "keys": ["enter"] }, "inspect": "columns", "label": "cpu-hidden",
       "expect": { "state.popup": false, "state.visible.2.key": "mem" } },
     { "control": { "pointer": { "event": "context" } }, "inspect": "menu", "label": "after-hide",
-      "expect": { "state.open": true, "state.items.2": "隐藏“内存”列" }, "expectNot": { "state.items.2": "隐藏“CPU”列" },
+      "expect": { "state.open": true, "state.items.2": "Hide Memory column" }, "expectNot": { "state.items.2": "Hide CPU column" },
       "capture": "menu-after-hide" },
     { "control": { "keys": ["escape"] } },
 
@@ -33,7 +33,7 @@
     { "control": { "wheel": { "x": 500, "y": 400, "linesX": -60 } }, "wait": 600, "inspect": "columns", "label": "sideways",
       "expect": { "state.visible.1.key": "pid", "state.visible.1.bounds": null }, "expectNot": { "state.scroll.x": 0 } },
     { "control": { "pointer": { "event": "context" } }, "inspect": "menu", "label": "sideways-menu",
-      "expect": { "state.open": true }, "expectNot": { "state.items.2": "隐藏“PID”列" }, "capture": "menu-sideways" },
+      "expect": { "state.open": true }, "expectNot": { "state.items.2": "Hide PID column" }, "capture": "menu-sideways" },
     { "control": { "keys": ["escape"] } }
   ]
 }

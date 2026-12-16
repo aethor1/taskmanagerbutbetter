@@ -52,7 +52,7 @@ after(() => {
 });
 
 function installation(mode) {
-  const directory = join(root, `installed ${mode} 测试`);
+  const directory = join(root, `installed ${mode} тест`);
   mkdirSync(directory);
   copyFileSync(fixture, join(directory, "uninstall.exe"));
   writeFileSync(join(directory, "argus.exe"), "marker, not an executable");

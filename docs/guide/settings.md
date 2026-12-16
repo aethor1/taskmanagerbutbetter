@@ -16,4 +16,3 @@ If the settings file remains locked at startup, Argus leaves the existing file u
 ## Kernel Sensors
 
 The **Kernel sensors** toggle under **Permissions** is off by default and available on x64 systems only. When enabled manually, Argus uses the PawnIO driver, which you install manually, to read internal processor, motherboard, and select integrated GPU sensors. For prerequisites, installing PawnIO, troubleshooting, and disabling, see [Kernel sensors](settings/kernel-sensors.md).
-

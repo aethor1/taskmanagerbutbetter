@@ -67,7 +67,7 @@ Unrecorded gaps appear with diagonal hatching and a label explaining the cause: 
 
 ### Time Ranges
 
-Click the time-range button left of the navigator bar to open the dropdown: **5 minutes** (default), **3 hours**, **1 day**, **3 days**, and **Custom…**. Click to switch, or use ↑ ↓, Enter, and Esc; the active range is marked on the left in the accent color.
+Click the time-range button left of the navigator bar to open the dropdown: **5 minutes** (default), **3 hours**, **1 day**, **3 days**, and **Custom**. Click to switch, or use ↑ ↓, Enter, and Esc; the active range is marked on the left in the accent color.
 
 The navigator bar previews the current lane's curve across the full range, with a selection box marking the portion shown in the main chart. While live-tracking the full range, the box fills the navigator and new records stream in from the right. When zoomed in while tracking live, the main chart keeps the zoomed duration; resetting to the full range shows everything again.
 
@@ -77,7 +77,7 @@ At 5 minutes, each point is a single sample. Longer ranges aggregate into 1-seco
 
 #### Custom Range
 
-**Custom…** opens the **Custom time range** dialog. Preset ranges (5 minutes through 30 days, All, Today, Yesterday) appear on the left and apply immediately on click; in narrow windows they move above the calendar.
+**Custom** opens the **Custom time range** dialog. Preset ranges (5 minutes through 30 days, All, Today, Yesterday) appear on the left and apply immediately on click; in narrow windows they move above the calendar.
 
 The calendar displays one month at a time, with a thin bar under each day showing how much of that day has recorded data. Click one day to select it, then click a later day to select the full span between them; double-click a day to view that day immediately.
 

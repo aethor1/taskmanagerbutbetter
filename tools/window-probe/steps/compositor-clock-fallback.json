@@ -1,5 +1,5 @@
 {
-  "about": "以 `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1`（仅开发构建的测试实例）模拟合成器时钟持续等待超时（issue 269），核对帧时钟在两次超时后切换至 `DwmFlush`（`gpu-frame-clock` 输出 `compositor-timeout`），且设置、服务、历史和关于页的滚轮平滑滑动均能按帧推进并停在目标位置。读取 `scrollTrace` 的 `scroll` 事件、`inspect columns` 的 `state.scroll.y`、`inspectLayout.sections.settings` 与 `aboutScroll.offset`。",
+  "about": "Simulates the compositor clock waiting until it times out continuously with `ARGUS_GPUI_TEST_STALL_COMPOSITOR_CLOCK=1` (a test instance of development builds only; issue 269), and checks that the frame clock switches to `DwmFlush` after two timeouts (`gpu-frame-clock` outputs `compositor-timeout`) and that the smooth wheel scrolling of the Settings, Services, History and About pages advances frame by frame and stops at the target. Reads the `scroll` events of `scrollTrace`, `state.scroll.y` of `inspect columns`, `inspectLayout.sections.settings` and `aboutScroll.offset`.",
   "window": [1120, 740],
   "run": {
     "env": {

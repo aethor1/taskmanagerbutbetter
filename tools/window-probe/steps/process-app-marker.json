@@ -1,5 +1,5 @@
 {
-  "about": "核对进程页的应用标示（模拟快照）：拥有任务栏窗口的进程在图标下方带蓝色短线，应用组展开后只有拥有窗口的成员带短线，窗口行、后台进程与 Windows 进程不带，被 Windows 挂起的应用包短线较浅；可选的类型列显示应用、后台进程或 Windows 进程并带同色圆点，按类型排序时依次为应用、后台进程与 Windows 进程；进程树视图同样标示；悬停图标显示任务栏窗口数（深浅主题）。",
+  "about": "Checks the app marker on the Processes page (mock snapshot): a process that owns a taskbar window has a short blue line under its icon, in an expanded app group only the members that own windows have the line, window rows, background processes and Windows processes do not, and the line is lighter for a packaged app suspended by Windows; the optional Type column shows App, Background process or Windows process with a dot of the same color, and sorting by type gives apps, background processes and Windows processes in that order; the process tree view marks them in the same way; hovering the icon shows the number of taskbar windows (light and dark themes).",
   "window": [1180, 760],
   "steps": [
     {"control":{"page":"processes","view":"apps","details":"closed","motion":"off","uiMotion":"off","preference":{"processSort":{"key":"cpu","desc":true},"processColumns":{"selected":["name","type","pid","cpu","mem"],"order":["name","type","pid","cpu","mem"],"autoWidth":true}},"sample":{"set":{"/processes":[
@@ -11,12 +11,12 @@
       {"pid":4001,"createTime":400,"name":"Settings.exe","description":"Settings","path":"C:/Program Files/WindowsApps/Contoso.Settings/Settings.exe","cpu":0,"workingSet":31457280,"privateWs":15728640,"frozen":true,"listedApp":true},
       {"pid":5001,"createTime":500,"name":"svchost.exe","description":"Service Host","path":"C:/Windows/System32/svchost.exe","cpu":1.5,"workingSet":15728640,"privateWs":8388608,"windowsCore":true}
     ],"/windows":[
-      {"pid":2001,"handle":197654,"title":"Contoso 产品文档 - Contoso Browser"},
-      {"pid":1001,"handle":65832,"title":"下载 - 文件管理器"},
-      {"pid":1001,"handle":131410,"title":"文档 - 文件管理器"}
+      {"pid":2001,"handle":197654,"title":"Contoso Product Docs - Contoso Browser"},
+      {"pid":1001,"handle":65832,"title":"Downloads - File Manager"},
+      {"pid":1001,"handle":131410,"title":"Documents - File Manager"}
     ]}},"pointerOutside":true},"wait":500,"inspect":"layout","label":"cpu-sort","expect":{"processTree.titles":["Files","Contoso Browser","Background Daemon","Service Host","Settings"]}},
     {"note":"Unfolded, only the process that owns the window carries the mark; the window row has none, and no type."},
-    {"control":{"foldRow":1},"wait":300,"inspect":"layout","label":"browser-open","expect":{"processTree.titles.2":"Contoso 产品文档 - Contoso Browser","processTree.titles.3":"Browser.exe"},"capture":"apps-cpu-dark"},
+    {"control":{"foldRow":1},"wait":300,"inspect":"layout","label":"browser-open","expect":{"processTree.titles.2":"Contoso Product Docs - Contoso Browser","processTree.titles.3":"Browser.exe"},"capture":"apps-cpu-dark"},
     {"crop":{"from":"apps-cpu-dark","name":"mark-window-dark","region":[46,350,32,32],"scale":8}},
     {"crop":{"from":"apps-cpu-dark","name":"mark-suspended-dark","region":[46,646,32,32],"scale":8}},
     {"note":"The mark's hint counts the app's taskbar windows."},

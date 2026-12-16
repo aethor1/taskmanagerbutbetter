@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { t } from "./lib/console-language.mjs";
 import {
   clientPixelsForDpi,
   isNativeTaskManagerRunning,
@@ -118,31 +117,27 @@ async function runThisMachine(options) {
 
   const machine = readInteractionSystem();
   if (!machine.elevated) {
-    console.error(t("错误：本机测量需要管理员权限（脚本不会自行提权）。请以管理员身份打开终端后重试。",
-      "Error: a local run needs administrator rights (the script does not elevate itself). Open an elevated terminal and retry."));
+    console.error("Error: a local run needs administrator rights (the script does not elevate itself). Open an elevated terminal and retry.");
     process.exit(1);
   }
   if (machine.sessionId <= 0) {
-    console.error(t("错误：必须在交互式桌面会话中运行本机测量。", "Error: run local measurements in an interactive desktop session."));
+    console.error("Error: run local measurements in an interactive desktop session.");
     process.exit(1);
   }
   const clientPixels = clientPixelsForDpi(machine.dpi);
   if (machine.desktopPixels[0] < clientPixels[0] + 40 || machine.desktopPixels[1] < clientPixels[1] + 60) {
-    console.error(t(`错误：当前桌面分辨率 ${machine.desktopPixels.join("x")}（DPI ${machine.dpi}）不足以容纳 1240x800 DIP（${clientPixels.join("x")} px）客户区。`,
-      `Error: the desktop (${machine.desktopPixels.join("x")}, DPI ${machine.dpi}) cannot hold a 1240x800 DIP (${clientPixels.join("x")} px) client area.`));
+    console.error(`Error: the desktop (${machine.desktopPixels.join("x")}, DPI ${machine.dpi}) cannot hold a 1240x800 DIP (${clientPixels.join("x")} px) client area.`);
     process.exit(1);
   }
   if (isNativeTaskManagerRunning()) {
-    console.error(t("错误：检测到系统任务管理器（Taskmgr.exe）正在运行，请先关闭它再开始测量。",
-      "Error: Windows Task Manager (Taskmgr.exe) is running. Close it before measuring."));
+    console.error("Error: Windows Task Manager (Taskmgr.exe) is running. Close it before measuring.");
     process.exit(1);
   }
   const idleBefore = cpus();
   await sleep(5000);
   const preRunCpuBusyPercent = cpuBusyPercent(idleBefore, cpus());
   if (preRunCpuBusyPercent > BUSY_LIMIT_PERCENT && !options.allowBusy) {
-    console.error(t(`错误：开始前 5 秒整机 CPU 占用 ${preRunCpuBusyPercent}%，超过 ${BUSY_LIMIT_PERCENT}%。请暂停编译、录制等后台负载后重试（确需在此负载下测量时加 --allow-busy）。`,
-      `Error: the machine was ${preRunCpuBusyPercent}% busy over the last 5 seconds, above ${BUSY_LIMIT_PERCENT}%. Pause builds, recordings and other background load, then retry (add --allow-busy to measure under this load).`));
+    console.error(`Error: the machine was ${preRunCpuBusyPercent}% busy over the last 5 seconds, above ${BUSY_LIMIT_PERCENT}%. Pause builds, recordings and other background load, then retry (add --allow-busy to measure under this load).`);
     process.exit(1);
   }
 
@@ -152,7 +147,7 @@ async function runThisMachine(options) {
   let controller = null;
   const onSignal = async signal => {
     interrupted = true;
-    console.error(t(`\n收到 ${signal}，正在终止测量并清理环境...`, `\nReceived ${signal}; stopping the measurement and cleaning up...`));
+    console.error(`\nReceived ${signal}; stopping the measurement and cleaning up...`);
     if (controller) {
       await controller.cleanup();
     }
@@ -161,13 +156,10 @@ async function runThisMachine(options) {
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
 
-  console.log(t(`即将接管桌面约 ${estMinutes} 分钟进行交互耗时对照测量（标签：${label}，共 ${totalTrials} 组试验）。`,
-    `Taking over the desktop for about ${estMinutes} minutes of paired interaction timing (label: ${label}, ${totalTrials} trials).`));
-  console.log(t(`当前显示：${machine.desktopPixels.join("×")} @ ${machine.refreshHz} Hz，DPI ${machine.dpi}（客户区 1240×800 DIP = ${clientPixels.join("×")} px）；开始前整机 CPU 占用 ${preRunCpuBusyPercent}%。`,
-    `Display: ${machine.desktopPixels.join("×")} @ ${machine.refreshHz} Hz, DPI ${machine.dpi} (client 1240×800 DIP = ${clientPixels.join("×")} px); machine ${preRunCpuBusyPercent}% busy before the run.`));
-  console.log(t("期间请勿操作鼠标和键盘；需要中止时切回本终端按 Ctrl+C，脚本会自动清理。",
-    "Do not touch the mouse or keyboard meanwhile; to stop, switch back to this terminal and press Ctrl+C, and the script cleans up."));
-  process.stdout.write(t("倒计时 10 秒后开始：", "Starting in 10 seconds: "));
+  console.log(`Taking over the desktop for about ${estMinutes} minutes of paired interaction timing (label: ${label}, ${totalTrials} trials).`);
+  console.log(`Display: ${machine.desktopPixels.join("×")} @ ${machine.refreshHz} Hz, DPI ${machine.dpi} (client 1240×800 DIP = ${clientPixels.join("×")} px); machine ${preRunCpuBusyPercent}% busy before the run.`);
+  console.log("Do not touch the mouse or keyboard meanwhile; to stop, switch back to this terminal and press Ctrl+C, and the script cleans up.");
+  process.stdout.write("Starting in 10 seconds: ");
   for (let sec = 10; sec >= 1; sec--) {
     if (interrupted) process.exit(130);
     process.stdout.write(`${sec}${sec === 1 ? "\n" : "... "}`);

@@ -85,7 +85,7 @@ When both are set, whichever limit is reached first applies; excess records are 
 
 History is stored by default in `%LOCALAPPDATA%\dev.argus.taskmanager\history`, and the Settings page shows the active path. **Open** opens that folder in File Explorer.
 
-Click **Change…** to pick an empty folder or an existing folder containing the `.argus-history` marker. If the chosen folder already contains other files, Argus uses an `Argus History` subfolder inside it; if that subfolder already contains files without the marker, choose another location.
+Click **Change** to pick an empty folder or an existing folder containing the `.argus-history` marker. If the chosen folder already contains other files, Argus uses an `Argus History` subfolder inside it; if that subfolder already contains files without the marker, choose another location.
 
 When changing the location, you can choose whether to move existing records and process observations along with it; otherwise recording starts afresh in the new location. Moving follows these rules:
 

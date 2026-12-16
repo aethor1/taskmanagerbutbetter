@@ -1,5 +1,5 @@
 {
-  "about": "检查界面字体与等宽字体：设置页的两张卡片（默认、自选、未安装、不适用的符号字体）、自选字体下进程表与工具栏的列宽，以及选择对话框的列表、搜索、键盘选择（焦点留在搜索框）、双击应用、预览与小窗口布局；最小窗口（640×480）放大到 150% 时列表与预览上下排列，滚到底可见预览与页脚，页脚不压住标题。“Contoso Sans”是不存在的字体名；Georgia、Courier New 与 Wingdings 随 Windows 安装。",
+  "about": "Checks the interface font and the monospace font: the two cards on the Settings page (default, custom, not installed and inapplicable symbol fonts), the column widths of the process table and toolbar with a custom font, and the picker dialog's list, search, keyboard selection (focus stays in the search box), double-click to apply, preview and small-window layout; at the minimum window size (640×480) scaled to 150% the list and preview stack vertically, the preview and footer are visible when scrolled to the bottom, and the footer does not cover the title. \"Contoso Sans\" is a font name that does not exist; Georgia, Courier New and Wingdings are installed with Windows.",
   "steps": [
     {"control":{"page":"settings","settingsSection":"language","theme":"light"},"probe":"size 1240 800","wait":700,"capture":"cards-default"},
     {"crop":{"from":"cards-default","name":"cards-default-button","region":[1040,612,300,50],"scale":4}},

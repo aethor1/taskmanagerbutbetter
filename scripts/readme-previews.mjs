@@ -1,4 +1,4 @@
-// Capture both READMEs from the current release build and one frozen workload.
+// Capture the README from the current release build and one frozen workload.
 import { spawnSync } from "node:child_process";
 import { copyFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,12 +13,12 @@ run(process.execPath, ["scripts/build.mjs"]);
 run("cargo", ["build", "--locked", "--release", "-p", "argus-window-probe", "--features", "capture"]);
 const batch = Date.now();
 const captures = [];
-for (const language of ["zh-CN", "en-US"]) {
+for (const language of ["en-US"]) {
   const label = `readme-${language.toLowerCase()}-${batch}`;
   const output = resolve("target/native-validation", label);
   run(process.execPath, ["scripts/ui-smoke.mjs", label, "--readme", language]);
   for (const theme of ["light", "dark"]) {
-    const suffix = language === "en-US" ? "en-" : "";
+    const suffix = "en-";
     captures.push([resolve(output, `${theme}.png`), `docs/images/screenshot-${suffix}${theme}.png`]);
   }
 }

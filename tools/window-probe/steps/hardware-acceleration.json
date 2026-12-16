@@ -1,5 +1,5 @@
 {
-  "about": "在设置页核对“硬件加速”开关与“渲染 GPU”下拉列表：验证运行中切换软件渲染设备与指定显卡、关闭硬件加速期间收起“渲染 GPU”（`inspectLayout.sections.folded`）、保留所选显卡并在重开后恢复、多显卡及不可用显卡的选项展示，并截取设置页、性能页、进程页与托盘快捷面板；两段录制覆盖切换前后的每一帧，用于确认切换期间没有空白画面。`inspectLayout.graphics` 的 `softwareRequested` 与 `requestedAdapter` 为设置所请求的渲染方式与适配器，`software` 与 `adapter` 为窗口实际使用的适配器。步骤需在装有 GPU 的机器上运行。",
+  "about": "Checks the \"Hardware acceleration\" switch and the \"Rendering GPU\" dropdown on the Settings page: switching between the software rendering device and a specific GPU while running, folding \"Rendering GPU\" while hardware acceleration is off (`inspectLayout.sections.folded`), keeping the selected GPU and restoring it after turning acceleration back on, the options shown for multiple GPUs and unavailable GPUs; and captures the Settings page, the Performance page, the Processes page and the tray quick panel. Two recordings cover every frame before and after the switch to confirm there is no blank frame during it. `softwareRequested` and `requestedAdapter` of `inspectLayout.graphics` are the rendering mode and adapter requested by the settings, and `software` and `adapter` are the adapter the window actually uses. The steps must run on a machine with a GPU.",
   "window": [1240, 900],
   "steps": [
     { "note": "Run on a machine with a graphics card: without one the first device is already the software one." },

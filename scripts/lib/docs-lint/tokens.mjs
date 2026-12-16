@@ -1,6 +1,6 @@
 // Helpers over the micromark tokens markdownlint passes to custom rules
 // (params.parsers.micromark.tokens): walking the tree, the visible text of a
-// part with where each piece starts, counting characters and sentences as
+// part with where each piece starts, counting words and sentences as
 // docs/development/docs-style.md does, and where a rule applies.
 import { REPO_ROOT, matchesAny, repoPath } from "./paths.mjs";
 
@@ -95,18 +95,24 @@ export function rangeOf(params, line, column, size) {
   return column >= 1 && available >= 1 ? [column, Math.max(1, Math.min(size, available))] : undefined;
 }
 
-/** Characters as the style counts them: code points, white space left out. */
-export const length = (text) => [...text.replace(/\s+/gu, "")].length;
+/** Length as the style counts it: words, that is, runs of characters between white space. */
+export const length = (text) => text.split(/\s+/u).filter(Boolean).length;
+
+// Abbreviations whose full stop does not end a sentence.
+const ABBREVIATIONS = /\b(?:e\.g|i\.e|etc|vs|cf|approx|incl)\.$/u;
 
 /**
- * Sentences of `text`, each { text, start }: a sentence ends at 。！？ and
- * the closing quotes or brackets right after it.
+ * Sentences of `text`, each { text, start }: a sentence ends at . ! or ? (and
+ * the closing quotes or brackets right after it) followed by white space or
+ * the end of the text. A full stop inside a number, a file name or an
+ * abbreviation such as "e.g." does not end one.
  */
 export function sentences(text) {
   const list = [];
   let start = 0;
-  for (const match of text.matchAll(/[。！？]+[”’）」』】》]*/gu)) {
+  for (const match of text.matchAll(/[.!?]+["'”’)\]]*(?=\s|$)/gu)) {
     const end = match.index + match[0].length;
+    if (match[0][0] === "." && ABBREVIATIONS.test(text.slice(start, match.index + 1)) && end < text.length) continue;
     list.push({ text: text.slice(start, end), start });
     start = end;
   }

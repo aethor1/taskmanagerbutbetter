@@ -1,5 +1,5 @@
 {
-  "about": "检查“运行新任务”的多身份下拉框、其他用户凭据展开面板、启用全部特权及高危权限红色警告弹窗：核对五项运行身份菜单（当前用户普通权限、当前用户管理员、其他用户、SYSTEM、TrustedInstaller）；选择其他用户时展开用户名、已登录会话快捷选择、密码显隐与以管理员身份运行，核对提交请求且密码不落入记录；勾选启用全部特权时由普通权限自动切换为管理员并弹出类 sudo 三准则红色高危警告层，取消返回原表单、确认后提交 SYSTEM 与 TrustedInstaller 请求，并核对深浅主题与错误提示（窗口较矮、表单需要滚动时，启动失败后表单滚动到末尾的错误提示）。",
+  "about": "Checks the multi-identity dropdown of \"Run new task\", the expanded panel for other-user credentials, enabling all privileges and the red high-risk privilege warning dialog: checks the five run-as identities (current user standard, current user administrator, other user, SYSTEM, TrustedInstaller); selecting other user expands the user name, quick selection of signed-in sessions, password show/hide and run as administrator, and checks that the submitted request does not put the password in the log; ticking enable all privileges switches automatically from standard to administrator and opens a sudo-like red high-risk warning layer with three criteria, cancel returns to the original form and confirm submits the SYSTEM and TrustedInstaller requests; also checks the light and dark themes and the error message (when the window is short and the form needs scrolling, the form scrolls to the error message at the end after a launch failure).",
   "window": [1180, 820],
   "steps": [
     {
@@ -152,8 +152,8 @@
       "label": "danger-modal-from-all-privileges",
       "expect": {
         "dialog.kind": "taskDanger",
-        "dialog.title": "高危权限警告",
-        "dialog.identitySummary": "当前用户（管理员） · 启用全部特权"
+        "dialog.title": "High-privilege warning",
+        "dialog.identitySummary": "Current user (administrator) · All privileges"
       },
       "capture": "run-task-danger-dark"
     },
@@ -184,7 +184,7 @@
       "label": "danger-modal-trusted-installer-light",
       "expect": {
         "dialog.kind": "taskDanger",
-        "dialog.identitySummary": "TrustedInstaller · 启用全部特权"
+        "dialog.identitySummary": "TrustedInstaller · All privileges"
       },
       "capture": "run-task-danger-light"
     },
@@ -212,7 +212,7 @@
       "label": "task-started-closed",
       "expect": {
         "dialog": null,
-        "toasts.0": "已提交新任务。"
+        "toasts.0": "New task submitted."
       }
     }
   ]

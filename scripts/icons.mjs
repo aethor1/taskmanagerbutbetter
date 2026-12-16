@@ -10,7 +10,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { t } from "./lib/console-language.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const icons = join(root, "resources", "icons");
@@ -27,7 +26,7 @@ const edge = [
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
 ].find(existsSync);
-if (!edge) throw new Error(t("找不到 Microsoft Edge", "Microsoft Edge not found"));
+if (!edge) throw new Error("Microsoft Edge not found");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const temp = mkdtempSync(join(tmpdir(), "argus-icons-"));
@@ -53,7 +52,7 @@ async function rasterize(sizes) {
       target = list.find((entry) => entry.type === "page");
     } catch {}
   }
-  if (!target) throw new Error(t("Edge 没有启动调试端口", "Edge did not open its debugging port"));
+  if (!target) throw new Error("Edge did not open its debugging port");
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener("open", r, { once: true }));
   let id = 0;

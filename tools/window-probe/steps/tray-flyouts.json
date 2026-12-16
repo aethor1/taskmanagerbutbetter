@@ -1,5 +1,5 @@
 {
-  "about": "捕获组件页、悬停卡片与快捷面板（含新版本入口）的深浅主题画面，以及设置页指向组件页的卡片。改用 `--live` 可核对面板中的实时曲线。真实托盘的悬停与右键单击由 Shell 发起，测试实例不创建托盘图标。",
+  "about": "Captures the Components page, the hover card and the quick panel in the light and dark themes, and the card on the Settings page that points to the Components page. Use `--live` to check the live graphs in the panel. Hover and right-click on the real tray are initiated by the Shell, and the test instance does not create a tray icon.",
   "window": [1100, 760],
   "steps": [
     {"control":{"page":"components"},"capture":"components-dark"},

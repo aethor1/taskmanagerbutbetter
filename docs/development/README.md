@@ -131,7 +131,6 @@ The following commands generate images used in the root `README.md`:
 | Command | Generated output |
 | --- | --- |
 | `node scripts/readme-previews.mjs` | Light and dark Processes page screenshots for the README from the current release build |
-| `node scripts/readme-features.mjs` | Light and dark animated feature demos for the README, pulling UI strings from `locales/` |
 
 Feature demos are saved to `docs/images/features/`.
 
@@ -178,7 +177,6 @@ cargo run -p argus-core --example cpu_identity --release                        
 cargo run -p argus-core --example process_watch --release                       # Live process observation test using a self-spawned helper process
 cargo run -p argus-service --example sensor_bridge --release                    # Sensor snapshot serialization latency, bridge overhead with kernel sensors off, and GPU vendor library readings
 ```
-
 
 The subsections below detail arguments and outputs for selected examples.
 
@@ -267,46 +265,3 @@ Specify `--stage collector|gpu-windows|nvml --output <new-log-file>` when runnin
 - `nvml`: Initialize only the NVIDIA SDK and run its existing queries.
 
 The tool creates no UI, does not contact the privileged service, and does not enable network ETW. Stage entries flush synchronously to disk; it refuses to overwrite an existing output file and skips collection if required arguments are missing. For isolated UI-side graphics checks, see `--fixture` and `--startup-trace` in [Startup arguments](gpui/verification.md#startup-arguments).
-
-## Analyzing Crash Dumps
-
-When a user reports a BSOD or GSOD, ask for the dump file from `C:\Windows\Minidump` and analyze it with `triage-dump.mjs`. The script requires no debugger and only reads the dump file:
-
-```powershell
-node scripts/triage-dump.mjs <dump-file>
-```
-
-> [!CAUTION]
-> Output contains driver and process names from the reporter's machine and is for triage only. Never paste it verbatim into public issues or commits, and never commit dump files or triage output to the repository.
-
-### Output Contents
-
-The output includes:
-
-- Stop code and parameters
-- System time and uptime
-- Image name of the faulting thread's process
-- Processor context and trap frame location
-- Addresses on the faulting thread's stack pointing into loaded drivers, formatted as `module+offset` from inner to outer, with consecutive addresses in the same module collapsed onto one line
-
-Stack values can contain stale data, so read the overall driver chain rather than treating every entry as an active call frame. Without symbols, only module names and offsets are available, not function names.
-
-### Subcommands
-
-Additional subcommands support deeper inspection:
-
-| Subcommand | Purpose |
-| --- | --- |
-| `drivers [regex]` | List loaded drivers and their address ranges |
-| `stamps [regex]` | Print driver link timestamps and checksums to identify driver versions |
-| `trap` | Read the trap frame and exception record for stop code 0x139 |
-| `mem <address> [length]` | Read memory saved in the dump |
-| `blocks`, `find`, `scan`, `tail` | Inspect the raw dump layout |
-
-### Storage Controller Drivers
-
-Storage-related crashes also require the reporter's storage controller driver info. Ask the reporter to run this in a standard-privilege PowerShell window:
-
-```powershell
-Get-PnpDevice -PresentOnly | ? { $_.Class -in 'DiskDrive','SCSIAdapter','HDC' -or $_.Service -match 'nvme|stor|vmd' } | ft Class, FriendlyName, Service
-```

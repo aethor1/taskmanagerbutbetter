@@ -7,13 +7,13 @@ import { changelogEntries, outline, strayHeadings, untranslatedLines, withTransl
 
 test("changelog entries split at their headings", () => {
   const changelog = [
-    "# 更新日志",
+    "# Changelog",
     "",
     "Intro with a [link](https://example.org).",
     "",
     "## [0.2.0](https://github.com/o/r/compare/v0.1.0...v0.2.0) - 2026-10-20",
     "",
-    "### 修复",
+    "### Fixes",
     "",
     "- Fixed",
     "",
@@ -30,7 +30,7 @@ test("changelog entries split at their headings", () => {
       ["0.1.0", "2026-10-16"],
     ],
   );
-  assert.equal(entries[0].notes, "### 修复\n\n- Fixed");
+  assert.equal(entries[0].notes, "### Fixes\n\n- Fixed");
   assert.equal(entries[1].notes, "First.");
   assert.deepEqual(strayHeadings(changelog), []);
 });
@@ -41,11 +41,11 @@ test("a reworded entry heading is no entry and is reported", () => {
   const link = "## [0.2.0](https://github.com/o/r/compare/v0.1.0...v0.2.0)";
   const changelog = (heading: string) =>
     [
-      "# 更新日志",
+      "# Changelog",
       "",
       heading,
       "",
-      "### 修复",
+      "### Fixes",
       "",
       "- Fixed",
       "",
@@ -63,7 +63,7 @@ test("a reworded entry heading is no entry and is reported", () => {
     assert.deepEqual(strayHeadings(changelog(heading)), [], heading);
   }
   for (const heading of [
-    `${link} - 2026-10-20（预览）`,
+    `${link} - 2026-10-20 (preview)`,
     `${link} - 2026/10/20`,
     `${link} – 2026-10-20`,
     `${link} - 2026-10-20${nbsp}`,
@@ -78,31 +78,31 @@ test("a reworded entry heading is no entry and is reported", () => {
 });
 
 test("a second-level heading inside an entry is reported", () => {
-  const changelog = "## 0.2.0 - 2026-10-20\r\n\r\n## 亮点\r\n\r\n- One\r\n\r\n### 修复\r\n\r\n##\r\n";
+  const changelog = "## 0.2.0 - 2026-10-20\r\n\r\n## Highlights\r\n\r\n- One\r\n\r\n### Fixes\r\n\r\n##\r\n";
   // Part of the entry, but no different from a reworded entry heading, so
   // release.mjs asks for `###`.
-  assert.equal(changelogEntries(changelog)[0].notes, "## 亮点\n\n- One\n\n### 修复\n\n##");
+  assert.equal(changelogEntries(changelog)[0].notes, "## Highlights\n\n- One\n\n### Fixes\n\n##");
   assert.deepEqual(strayHeadings(changelog), [
-    { line: 3, text: "## 亮点" },
+    { line: 3, text: "## Highlights" },
     { line: 9, text: "##" },
   ]);
-  assert.deepEqual(strayHeadings("# 更新日志\n### 修复\n##亮点\n    ## code"), []);
+  assert.deepEqual(strayHeadings("# Changelog\n### Fixes\n##Highlights\n    ## code"), []);
 });
 
 test("an entry takes the translation of the same version", () => {
   const zh = changelogEntries(
     [
-      "# 更新日志",
+      "# Changelog",
       "",
       "## [1.1.0](x) - 2026-10-21",
       "",
-      "### 修复",
+      "### Fixes",
       "",
-      "- 一处修复",
+      "- One fix",
       "",
       "## 1.0.0 - 2026-10-01",
       "",
-      "首个版本。",
+      "First release.",
     ].join("\n"),
   );
   const en = changelogEntries(
@@ -115,22 +115,22 @@ test("an entry takes the translation of the same version", () => {
 });
 
 test("a translation keeps the sections and items of its source", () => {
-  const source = "引言。\n\n### 新功能\n\n- **甲**：一\n- 乙\n  续行\n\n### 修复\n\n* 丙";
+  const source = "Introduction.\n\n### Features\n\n- **A**: one\n- B\n  continued\n\n### Fixes\n\n* C";
   const merged = "Intro.\n\n### Features\n\n- **A**: one, and B\n\n### Fixes\n\n* C";
   assert.deepEqual(outline(source), [0, 2, 1]);
   assert.deepEqual(outline(merged), [0, 1, 1]);
-  assert.deepEqual(outline("- 无小节的条目"), [1]);
+  assert.deepEqual(outline("- An entry without sections"), [1]);
 });
 
 test("untranslated lines are what is left of the Simplified Chinese source", () => {
-  const draft = "### Fixes\n\n- 修复进程列表的显示问题。";
-  assert.deepEqual(untranslatedLines("en-US", draft), ["- 修复进程列表的显示问题。"]);
-  assert.deepEqual(untranslatedLines("de-DE", "- Behoben（Ｘ）"), ["- Behoben（Ｘ）"]);
+  const draft = "### Fixes\n\n- \u4fee\u590d\u8fdb\u7a0b\u5217\u8868\u7684\u663e\u793a\u95ee\u9898\u3002";
+  assert.deepEqual(untranslatedLines("en-US", draft), ["- \u4fee\u590d\u8fdb\u7a0b\u5217\u8868\u7684\u663e\u793a\u95ee\u9898\u3002"]);
+  assert.deepEqual(untranslatedLines("de-DE", "- Behoben\uff08\uff38\uff09"), ["- Behoben\uff08\uff38\uff09"]);
   // Chinese anchors of the documentation pages the entries link to.
-  assert.deepEqual(untranslatedLines("fr-FR", "- [Guide](docs/guide/README.md#历史)"), []);
+  assert.deepEqual(untranslatedLines("fr-FR", "- [Guide](docs/guide/README.md#\u5386\u53f2)"), []);
   // Han characters are the language itself in Traditional Chinese and Japanese.
-  assert.deepEqual(untranslatedLines("zh-TW", "- 修正處理程序清單的顯示問題。"), []);
-  assert.deepEqual(untranslatedLines("ja-JP", "- プロセス一覧の表示を修正しました。"), []);
-  assert.deepEqual(untranslatedLines("zh-TW", draft), ["- 修复进程列表的显示问题。"]);
-  assert.deepEqual(untranslatedLines("ja-JP", "- 版本变更示例。"), ["- 版本变更示例。"]);
+  assert.deepEqual(untranslatedLines("zh-TW", "- \u4fee\u6b63\u8655\u7406\u7a0b\u5e8f\u6e05\u55ae\u7684\u986f\u793a\u554f\u984c\u3002"), []);
+  assert.deepEqual(untranslatedLines("ja-JP", "- \u30d7\u30ed\u30bb\u30b9\u4e00\u89a7\u306e\u8868\u793a\u3092\u4fee\u6b63\u3057\u307e\u3057\u305f\u3002"), []);
+  assert.deepEqual(untranslatedLines("zh-TW", draft), ["- \u4fee\u590d\u8fdb\u7a0b\u5217\u8868\u7684\u663e\u793a\u95ee\u9898\u3002"]);
+  assert.deepEqual(untranslatedLines("ja-JP", "- \u7248\u672c\u53d8\u66f4\u793a\u4f8b\u3002"), ["- \u7248\u672c\u53d8\u66f4\u793a\u4f8b\u3002"]);
 });

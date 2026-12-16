@@ -1,5 +1,5 @@
 {
-  "about": "在最小窗口（640×480 逻辑像素）中把界面放大到 150%（布局空间 427×320），用 `rowMenu` 打开带已知路径的单进程菜单。用 `state.menuScroll` 检查滚动范围与视口，用 `menuWheel` 滚动到底，再用 `menuClick` 确认鼠标可打开末尾的“复制”子菜单。此步骤只使用模拟进程，不启动外部程序。",
+  "about": "In the minimum window (640×480 logical pixels) scales the interface to 150% (layout space 427×320) and opens a single-process menu with a known path with `rowMenu`. Checks the scroll range and viewport with `state.menuScroll`, scrolls to the bottom with `menuWheel`, and confirms with `menuClick` that the mouse can open the \"Copy\" submenu at the end. This step uses only mock processes and starts no external program.",
   "window": [640, 480],
   "steps": [
     {
@@ -33,8 +33,8 @@
       "label": "overflow-menu",
       "expect": {
         "state.open": true,
-        "state.items.13": "打开文件位置",
-        "state.items.14": "复制",
+        "state.items.13": "Open file location",
+        "state.items.14": "Copy",
         "state.menuScroll.withinViewport": true
       },
       "expectNot": { "state.menuScroll.maxY": 0 },

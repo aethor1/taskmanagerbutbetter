@@ -1,5 +1,5 @@
 {
-  "about": "检查新版本通知、更新说明的滚动与关闭、测量期间关闭后的页面操作，以及运行新任务表单。用 150% 系统缩放与 101%、112% 软件缩放的合成比例，核对更新日志和快捷键说明的正文滚动位置 dialog.scrollY。",
+  "about": "Checks the new version notification, scrolling and closing of the release notes, page operations after closing during measurement, and the Run new task form. Uses the combined ratios of 150% system scaling with 101% and 112% software scaling to check the body scroll position dialog.scrollY of the changelog and the shortcut help.",
   "window": [1240, 900],
   "steps": [
     {"control":{"dialog":"whatsnew"},"inspect":"layout","label":"notes-visible","expect":{"dialog.kind":"whatsnew","dialog.ready":true,"dialog.centered":true}},

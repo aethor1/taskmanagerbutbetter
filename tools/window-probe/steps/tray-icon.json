@@ -1,5 +1,5 @@
 {
-  "about": "检查组件页托盘图标下拉框：缺省显示应用图标，键盘选择走势、数字与奔跑时发出对应的设置命令（`inspectLayout.skippedRequest`），并捕获深浅主题及 125% 界面缩放下的展开画面。使用模拟快照，不创建真实托盘图标。",
+  "about": "Checks the tray icon dropdown of the Components page: the app icon is shown by default, selecting trend, number and runner with the keyboard sends the matching settings command (`inspectLayout.skippedRequest`), and captures the expanded screen in the light and dark themes and at 125% interface scaling. Uses the mock snapshot and creates no real tray icon.",
   "window": [1100, 760],
   "steps": [
     {"control":{"page":"components"},"capture":"tray-icon-dark"},

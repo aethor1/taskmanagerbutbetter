@@ -1,5 +1,5 @@
 {
-  "about": "检查页面栏三点按钮左侧的“拾取窗口定位进程”准星按钮：在顶部与侧边导航及不同页面均位于“更多操作”左侧；悬停显示说明提示，按下点亮准星图标，按 Esc 取消；未拖动直接单击弹出按住拖动提示；在其他页面且开启搜索、隐藏系统进程与折叠时完成拾取后，自动切换到进程页、清除筛选、展开分组或父进程并定位目标进程；PID 已退出或创建时间不符时给出退出提示而不误选；随后在进程页连续拾取位于列表下方与上方的进程时，选中行每次都滚入可见范围（`processTree.selectedInView`），拾取后按 End、Home 移动选中行同样如此。",
+  "about": "Checks the crosshair button \"Find window's process\" to the left of the three-dot button on the page bar: it sits to the left of \"More actions\" in the top and side navigation and on different pages; hovering shows a tooltip, pressing lights the crosshair icon and Esc cancels; clicking without dragging shows the hint to press and drag; when the pick completes on another page with search, hide system processes and collapsing enabled, it switches to the Processes page automatically, clears the filters, expands the group or parent process and locates the target process; when the PID has exited or the creation time does not match, an exit notice is shown without selecting the wrong row; then, when picking processes below and above the list in succession on the Processes page, the selected row scrolls into view each time (`processTree.selectedInView`), and moving the selected row with End and Home after picking likewise does so.",
   "window": [1100, 720],
   "steps": [
     {
@@ -36,7 +36,7 @@
       "label": "clicked-without-drag",
       "expect": {
         "pageBar.pickingWindow": false,
-        "toasts": ["按住并拖动准星到目标窗口，松开后定位所属进程。"]
+        "toasts": ["Press and drag the crosshair onto a target window, then release to locate its process."]
       },
       "capture": "picker-click-notice"
     },
@@ -94,7 +94,7 @@
         "page": "processes",
         "processTree.searching": false,
         "visibility.enabled": false,
-        "selectedRow": "服务和控制器应用"
+        "selectedRow": "Services and Controller app"
       },
       "capture": "picked-tree-light"
     },
@@ -105,8 +105,8 @@
       "inspect": "layout",
       "label": "reused-pid-rejected",
       "expect": {
-        "selectedRow": "服务和控制器应用",
-        "toasts": ["PID 12602 已经退出。"]
+        "selectedRow": "Services and Controller app",
+        "toasts": ["PID 12602 has already exited."]
       }
     },
     {

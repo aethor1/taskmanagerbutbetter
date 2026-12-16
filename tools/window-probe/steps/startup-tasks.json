@@ -1,5 +1,5 @@
 {
-  "about": "检查启动页的计划任务展示、位置列筛选（不区分用户）及权限提示：加载含注册表、启动文件夹、应用包与当前用户／所有用户／SYSTEM／其他用户计划任务的模拟列表；单击位置列表头筛选按钮核对五项菜单（全部、注册表、启动文件夹、应用包、计划任务），依次筛选计划任务与注册表且不按用户拆分；核对计划任务删除确认框文案，以及修改 SYSTEM 计划任务被拒时的管理员权限提示。随后用 `hold` 挂起同名注册表项的删除、计划任务的更改，各在 `data` 换掉启动项列表（只留另一类的同名条目）后以 `resolve` 给出拒绝访问，核对通知仍按发出请求时的条目类别说明原因；最后把 `info.elevated` 设为真，核对计划任务的更改与删除被拒时不再建议以管理员身份运行（`toasts` 为当前显示的通知文字）。",
+  "about": "Checks the scheduled task display on the Startup page, the Location column filter (not split by user) and the permission notices: loads a mock list containing registry, Startup folder, app package and scheduled tasks of the current user / all users / SYSTEM / other users; clicks the filter button of the Location header and checks the five-item menu (All, Registry, Startup folder, App package, Scheduled task), filters scheduled tasks and registry in turn without splitting by user; checks the wording of the scheduled task delete confirmation and the administrator permission notice when modifying a SYSTEM scheduled task is refused. Then suspends, with `hold`, the deletion of a registry entry of the same name and the change of a scheduled task; after each replaces the startup item list with `data` (leaving only the same-named entry of the other kind) it gives access denied with `resolve`, and checks that the notification still gives the reason by the kind of entry at the time the request was sent; finally sets `info.elevated` to true and checks that refused changes and deletions of scheduled tasks no longer suggest running as administrator (`toasts` is the notification text currently shown).",
   "window": [1180, 740],
   "steps": [
     {
@@ -142,7 +142,7 @@
       "label": "location-filter-menu",
       "expect": {
         "state.open": true,
-        "state.items": ["全部", "注册表", "启动文件夹", "应用包", "计划任务"],
+        "state.items": ["All", "Registry", "Startup folder", "App package", "Scheduled task"],
         "state.checked": [true, false, false, false, false]
       },
       "capture": "startup-filter-menu"
@@ -189,7 +189,7 @@
       },
       "inspect": "layout",
       "label": "delete-task-dialog",
-      "expect": { "dialog.title": "删除启动项 MountNasShare？" },
+      "expect": { "dialog.title": "Delete startup app MountNasShare?" },
       "capture": "startup-delete-task-dialog"
     },
     {
@@ -216,7 +216,7 @@
       "label": "toggle-system-denied",
       "expect": {
         "toasts": [
-          "没有权限更改计划任务 Contoso System Updater。可以管理员身份运行 Argus 后重试。"
+          "Access denied: scheduled task Contoso System Updater could not be changed. Run Argus as administrator and try again."
         ]
       },
       "capture": "startup-system-denied"
@@ -278,7 +278,7 @@
       "label": "run-entry-denied-after-relist",
       "expect": {
         "toasts": [
-          "没有权限删除启动项 Contoso Updater。“所有用户”的项需要以管理员身份运行 Argus；其他项可能受文件或注册表权限保护。"
+          "Access denied: startup app Contoso Updater could not be deleted. Items for all users need Argus running as administrator; other items may be protected by file or registry permissions."
         ]
       }
     },
@@ -314,7 +314,7 @@
       },
       "inspect": "layout",
       "label": "task-denied-after-relist",
-      "expect": { "toasts.1": "没有权限更改计划任务 Contoso Updater。可以管理员身份运行 Argus 后重试。" }
+      "expect": { "toasts.1": "Access denied: scheduled task Contoso Updater could not be changed. Run Argus as administrator and try again." }
     },
     {
       "control": {
@@ -332,7 +332,7 @@
       },
       "inspect": "layout",
       "label": "task-denied-elevated",
-      "expect": { "toasts.2": "没有权限更改计划任务 Contoso System Updater，以管理员身份运行时同样被拒绝。" }
+      "expect": { "toasts.2": "Access denied: scheduled task Contoso System Updater could not be changed, even with Argus running as administrator." }
     },
     {
       "control": {
@@ -345,7 +345,7 @@
       },
       "inspect": "layout",
       "label": "task-delete-denied-elevated",
-      "expect": { "toasts.3": "没有权限删除计划任务 Contoso System Updater，以管理员身份运行时同样被拒绝。" },
+      "expect": { "toasts.3": "Access denied: scheduled task Contoso System Updater could not be deleted, even with Argus running as administrator." },
       "capture": "startup-task-denied-elevated"
     }
   ]

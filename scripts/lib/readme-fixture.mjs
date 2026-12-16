@@ -12,38 +12,12 @@ for (const series of [p => p.cpu, p => p.memoryPercent, p => p.readKiB + p.write
   assert(values.every(Number.isFinite) && new Set(values).size > 1, "missing variation in a README chart");
 }
 
-const english = {
-  "Windows 会话管理器": "Windows Session Manager", "客户端服务器运行时进程": "Client Server Runtime Process",
-  "Windows 启动应用程序": "Windows Start-Up Application", "服务和控制器应用": "Services and Controller app",
-  "Windows 服务主进程": "Host Process for Windows Services", "桌面窗口管理器": "Desktop Window Manager",
-  "Windows 资源管理器": "Windows Explorer", "搜索": "Search", "计算器": "Calculator",
-  "控制台窗口主进程": "Console Window Host", "画图": "Paint",
-};
-
-const englishServices = {
-  Dnscache: "Caches DNS names and registers the full computer name for this computer.",
-  Dhcp: "Registers and updates IP addresses and DNS records for this computer.",
-  EventLog: "Manages events and event logs.",
-  Schedule: "Enables a user to configure and schedule automated tasks on this computer.",
-  Themes: "Provides user experience theme management.",
-  AudioSrv: "Manages audio for Windows-based programs.",
-  BITS: "Transfers files in the background using idle network bandwidth.",
-  wuauserv: "Enables the detection, download, and installation of updates for Windows.",
-  Spooler: "Queues print jobs and handles interaction with the printer.",
-  WSearch: "Provides content indexing for files, email, and other content.",
-  SysMain: "Maintains and improves system performance over time.",
-  WinDefend: "Helps protect users from malware and other potentially unwanted software.",
-  LanmanServer: "Supports file, print, and named-pipe sharing over the network for this computer.",
-  Netlogon: "Maintains a secure channel for user and service authentication.",
-  RemoteRegistry: "Enables remote users to modify registry settings on this computer.",
-};
-
-// Use the app names and icons of this sample desktop in both languages.
+// Use the app names and icons of this sample desktop.
 const replacements = {
   "chrome.exe": ["msedge.exe", "Microsoft Edge", "Microsoft Corporation", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"],
   "steam.exe": ["git-bash.exe", "Git Bash", "The Git Development Community", "C:\\Program Files\\Git\\git-bash.exe"],
   "Spotify.exe": ["notepad++.exe", "Notepad++", "Notepad++ Team", "C:\\Program Files\\Notepad++\\notepad++.exe"],
-  "Weixin.exe": ["mspaint.exe", "画图", "Microsoft Corporation", "C:\\Windows\\System32\\mspaint.exe"],
+  "Weixin.exe": ["mspaint.exe", "Paint", "Microsoft Corporation", "C:\\Windows\\System32\\mspaint.exe"],
 };
 const shellIcon = new Set(["csrss", "dwm", "lsass", "services", "smss", "svchost", "wininit"]);
 const networkClients = new Set(["msedge.exe", "Code.exe", "QQ.exe", "cargo.exe", "svchost.exe", "msedgewebview2.exe"]);
@@ -66,15 +40,6 @@ export function previewFixture(language) {
     const key = p.name.toLowerCase().replace(/\.exe$/, "");
     p.icon = iconIds.get(shellIcon.has(key) ? "windows-executable" : key) ?? null;
     if (!networkClients.has(p.name)) p.netReceived = p.netSent = 0;
-    if (language === "en-US") {
-      p.description = english[p.description] ?? p.description;
-      if (p.webView) p.webView.hostDescription = english[p.webView.hostDescription] ?? p.webView.hostDescription;
-    }
-  }
-  if (language === "en-US" && Array.isArray(fixture.services)) {
-    for (const svc of fixture.services) {
-      if (englishServices[svc.name]) svc.description = englishServices[svc.name];
-    }
   }
   base.hardware.cpu.name = "Intel Core i5-13500HX";
   base.system.processCount = base.processes.length;

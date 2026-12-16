@@ -1,5 +1,5 @@
 {
-  "about": "检查关于页的诊断信息复制入口、深浅主题及小窗口大字号布局。模拟快照下单击复制按钮时将生成内容写入 `inspectLayout.diagnosticCopy`，保留系统剪贴板内容；摘要字段筛选、缺失值和缩放换算由相关单元测试覆盖。",
+  "about": "Checks the diagnostic information copy entry of the About page, the light and dark themes and the layout in a small window with a large font. On the mock snapshot, clicking the copy button writes the generated content to `inspectLayout.diagnosticCopy` and leaves the system clipboard content alone; summary field filtering, missing values and scale conversion are covered by the related unit tests.",
   "window": [1240, 900],
   "steps": [
     {

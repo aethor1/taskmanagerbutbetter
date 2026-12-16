@@ -8,7 +8,7 @@ import { runCompilerScript } from "../build-leak-tools.mjs";
 test("compiler launcher treats shell metacharacters as directory names", { skip: process.platform !== "win32" }, () => {
   const root = resolve(mkdtempSync(join(tmpdir(), "argus-leak-build-test-")));
   try {
-    for (const name of ["spaces and (parentheses)", "path&echo.ARGUS_INJECTED&rem", "bang!PATH!", "caret^path", "路径"]) {
+    for (const name of ["spaces and (parentheses)", "path&echo.ARGUS_INJECTED&rem", "bang!PATH!", "caret^path", "путь"]) {
       const directory = join(root, name);
       mkdirSync(directory);
       writeFileSync(join(directory, "build.cmd"), "@echo off\r\necho BUILD_OK\r\n");

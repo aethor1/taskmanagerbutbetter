@@ -38,7 +38,7 @@ export function guideFixture(fixture) {
 export function guideStepsFor(language = "en-US") {
   return {
     about:
-      "使用指南的截图（`scripts/guide-shots.mjs`）：以 README 的模拟桌面和 1280 × 800 的窗口，依次截取进程树（展开 Windows 资源管理器并选中 Microsoft Edge）、性能页的 CPU 概览、服务页、启动页、连接页、历史页、设置页，以及托盘的快捷面板和桌面监控。",
+      "Screenshots for the user guide (`scripts/guide-shots.mjs`): at 1280 × 800 on the README's sample desktop, in order the process tree (Windows Explorer expanded and Microsoft Edge selected), the CPU overview of the Performance page, and the Services, Startup, Connections, History and Settings pages, then the tray quick panel and the desktop monitor.",
     window: [1280, 800],
     steps: [
       // The navigation bar on top and the README's columns, which fit beside the details pane.
@@ -60,10 +60,9 @@ export function guideStepsFor(language = "en-US") {
         },
         wait: 1500,
       },
-      // Rows by name: Windows Explorer is row 6 in zh-CN (row 5 in en-US),
-      // and Microsoft Edge is its 6th child in zh-CN (5th in en-US).
-      { control: { foldRow: language === "en-US" ? 5 : 6 }, wait: 600 },
-      { control: { selectRow: language === "en-US" ? 10 : 12 }, wait: 1200, capture: "processes" },
+      // Rows by name: Windows Explorer is row 5, and Microsoft Edge is its 5th child.
+      { control: { foldRow: 5 }, wait: 600 },
+      { control: { selectRow: 10 }, wait: 1200, capture: "processes" },
       { control: { page: "performance" }, wait: 1200, capture: "performance" },
       { control: { page: "services" }, wait: 1000, capture: "services" },
       { control: { page: "startup" }, wait: 1000, capture: "startup" },
@@ -78,7 +77,7 @@ export function guideStepsFor(language = "en-US") {
         captureWindow: {
           name: "desktop-monitor",
           class: "Zed::Window",
-          title: language === "en-US" ? "Desktop monitor" : "桌面监控",
+          title: "Desktop monitor",
         },
       },
     ],
