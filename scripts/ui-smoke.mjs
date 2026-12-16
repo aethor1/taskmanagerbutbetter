@@ -46,7 +46,6 @@ mkdirSync(config, { recursive: true });
 writeFileSync(
   resolve(config, "settings.json"),
   JSON.stringify({
-    language: preview ?? "zh-CN",
     theme: "dark",
     closeToTray: false,
     hardwareAcceleration: !softwareRendering,

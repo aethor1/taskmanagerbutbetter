@@ -39,38 +39,34 @@ test("a removed key takes an emptied group with it", () => {
   assert.throws(() => removed(catalog, ["title", "x"]), /not a group/);
 });
 
-test("every language gets the key, or none does", () => {
+test("keys are added to and removed from the English catalogs", () => {
   const root = mkdtempSync(join(tmpdir(), "argus-locales-"));
   try {
-    const original = { "zh-CN": { title: "标题", confirm: "确认" }, "en-US": { title: "Title", confirm: "Confirm" }, "ru-RU": { title: "Заголовок", confirm: "Подтвердить" } };
-    for (const [locale, catalog] of Object.entries(original)) {
-      mkdirSync(join(root, locale));
-      writeFileSync(join(root, locale, "tasks.json"), `${JSON.stringify(catalog, null, 2)}\n`);
-    }
-    const read = (locale) => JSON.parse(readFileSync(join(root, locale, "tasks.json"), "utf8"));
-    const texts = { "zh-CN": "已结束 {count} 个进程", "en-US": { one: "Ended {count} process", other: "Ended {count} processes" }, "ru-RU": { one: "Завершён {count} процесс", few: "Завершено {count} процесса", many: "Завершено {count} процессов", other: "Завершено {count} процесса" } };
+    const original = { title: "Title", confirm: "Confirm" };
+    mkdirSync(join(root, "en-US"));
+    writeFileSync(join(root, "en-US", "tasks.json"), `${JSON.stringify(original, null, 2)}\n`);
+    const read = () => JSON.parse(readFileSync(join(root, "en-US", "tasks.json"), "utf8"));
+    const texts = { "en-US": { one: "Ended {count} process", other: "Ended {count} processes" } };
 
     const changes = plan(root, [{ add: "tasks.ended", texts, after: "title" }]);
-    assert.equal(Object.keys(changes.next).length, 3);
-    assert.deepEqual(read("en-US"), original["en-US"], "planning writes nothing");
+    assert.equal(Object.keys(changes.next).length, 1);
+    assert.deepEqual(read(), original, "planning writes nothing");
     write(changes.next);
-    assert.deepEqual(Object.keys(read("zh-CN")), ["title", "ended", "confirm"]);
-    assert.deepEqual(read("en-US").ended, texts["en-US"]);
-    assert(readFileSync(join(root, "ru-RU", "tasks.json"), "utf8").endsWith("}\n"));
+    assert.deepEqual(Object.keys(read()), ["title", "ended", "confirm"]);
+    assert.deepEqual(read().ended, texts["en-US"]);
+    assert(readFileSync(join(root, "en-US", "tasks.json"), "utf8").endsWith("}\n"));
     write(changes.previous);
-    assert.deepEqual(read("ru-RU"), original["ru-RU"]);
+    assert.deepEqual(read(), original);
 
-    assert.throws(() => plan(root, [{ add: "tasks.partial", texts: { "zh-CN": "甲", "en-US": "A" } }]), /no text for ru-RU/);
+    assert.throws(() => plan(root, [{ add: "tasks.partial", texts: {} }]), /no text for en-US/);
     assert.throws(() => plan(root, [{ add: "tasks.extra", texts: { ...texts, "ko-KR": "x" } }]), /ko-KR is not a language/);
-    assert.throws(() => plan(root, [{ add: "tasks.count", texts: { "zh-CN": "{count} 项", "en-US": "{total} items", "ru-RU": "{count}" } }]), /en-US has placeholders \{total\}/);
-    assert.throws(() => plan(root, [{ add: "tasks.plural", texts: { ...texts, "zh-CN": { other: "{count}" } } }]), /source has no plural forms/);
-    assert.throws(() => plan(root, [{ add: "missing.key", texts: { "zh-CN": "甲", "en-US": "A", "ru-RU": "А" } }]), /missing\.json does not exist/);
-    assert.throws(() => plan(root, [{ add: "tasks.title", texts: { "zh-CN": "甲", "en-US": "A", "ru-RU": "А" } }]), /tasks\.json: title already exists/);
+    assert.throws(() => plan(root, [{ add: "missing.key", texts: { "en-US": "A" } }]), /missing\.json does not exist/);
+    assert.throws(() => plan(root, [{ add: "tasks.title", texts: { "en-US": "A" } }]), /tasks\.json: title already exists/);
 
     // Two edits in one go see each other; a removal is planned the same way.
-    const both = plan(root, [{ add: "tasks.group.first", texts: { "zh-CN": "一", "en-US": "One", "ru-RU": "Один" } }, { add: "tasks.group.second", texts: { "zh-CN": "二", "en-US": "Two", "ru-RU": "Два" }, before: "first" }, { remove: "tasks.confirm" }]);
+    const both = plan(root, [{ add: "tasks.group.first", texts: { "en-US": "One" } }, { add: "tasks.group.second", texts: { "en-US": "Two" }, before: "first" }, { remove: "tasks.confirm" }]);
     write(both.next);
-    assert.deepEqual(read("en-US"), { title: "Title", group: { second: "Two", first: "One" } });
+    assert.deepEqual(read(), { title: "Title", group: { second: "Two", first: "One" } });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

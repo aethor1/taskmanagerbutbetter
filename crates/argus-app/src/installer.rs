@@ -937,11 +937,10 @@ mod native {
         })
     }
 
-    fn language(value: &OsString) -> Option<argus_core::i18n::Locale> {
-        value
-            .to_str()
-            .and_then(|id| id.parse::<u16>().ok())
-            .and_then(argus_core::i18n::Locale::from_langid)
+    /// The installer's language id (`$LANGUAGE`). Argus speaks only
+    /// English, so it is checked but otherwise unused.
+    fn language(value: &OsString) -> Option<u16> {
+        value.to_str().and_then(|id| id.parse::<u16>().ok())
     }
 
     /// A new installation: when the chosen folder cannot be
@@ -952,13 +951,12 @@ mod native {
             return 87;
         }
         let dir = PathBuf::from(&args[1]);
-        let (Some(parent), Some(language)) = (window(&args[2]), language(&args[3])) else {
+        let (Some(parent), Some(_)) = (window(&args[2]), language(&args[3])) else {
             return 87;
         };
         if !dir.is_absolute() {
             return 87;
         }
-        argus_core::i18n::set_locale(language);
         let mut log = Journal::new();
         log.event(format!(
             "install folder check: version={}; folder={}",
@@ -1007,7 +1005,7 @@ mod native {
             return Some(87);
         }
         let target = PathBuf::from(&args[1]);
-        let (Some(parent), Some(language)) = (window(&args[2]), language(&args[3])) else {
+        let (Some(parent), Some(_)) = (window(&args[2]), language(&args[3])) else {
             return Some(87);
         };
         let silent = match args[4].to_str() {
@@ -1022,7 +1020,6 @@ mod native {
         {
             return Some(87);
         }
-        argus_core::i18n::set_locale(language);
         let mut log = Journal::new();
         let source = match std::env::current_exe() {
             Ok(source) => source,

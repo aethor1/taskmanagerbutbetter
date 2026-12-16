@@ -449,7 +449,8 @@ pub fn failure(text: &str) -> Cow<'static, str> {
 
 /// The Win32 code as Rust ("(os error 5)"), windows-rs and the interface
 /// (`os_message`, "(0x80070005)") print it, or as earlier versions showed it
-/// after the system's sentence ("Access is denied. (5)", "拒绝访问。（5）"),
+/// after the system's sentence ("Access is denied. (5)", or with the
+/// full-width stop and parentheses of a Chinese or Japanese Windows),
 /// also inside a longer message.
 fn os_error(text: &str) -> Option<u32> {
     let rust = text.match_indices("os error ").find_map(|(at, _)| {
@@ -466,17 +467,18 @@ fn os_error(text: &str) -> Option<u32> {
 }
 
 /// A decimal code in parentheses right after a full stop: system error
-/// texts end with one ("." or "。"), so a number in parentheses elsewhere in
+/// texts end with one (".", or the ideographic full stop U+3002), so a number in parentheses elsewhere in
 /// a sentence ("step (5) of …") is not taken for a code.
 fn sentence_code(text: &str) -> Option<u32> {
     text.char_indices().find_map(|(at, c)| {
         let close = match c {
             '(' => ')',
-            '（' => '）',
+            // Full-width parentheses, as a Chinese or Japanese Windows writes them.
+            '\u{FF08}' => '\u{FF09}',
             _ => return None,
         };
         let stop = text[..at].trim_end().chars().next_back()?;
-        if stop != '.' && stop != '。' {
+        if stop != '.' && stop != '\u{3002}' {
             return None;
         }
         let rest = &text[at + c.len_utf8()..];
@@ -575,7 +577,7 @@ mod tests {
 
     #[test]
     fn explicit_paths_remain_useful_and_cannot_inject_log_lines() {
-        let file = Path::new("D:\\Tools\\驱动\\PawnIO.sys\n[INFO] forged\"line"); // i18n-ignore: synthetic path.
+        let file = Path::new("D:\\Tools\\Trèiber\\PawnIO.sys\n[INFO] forged\"line"); // synthetic path.
         let logged = path(file);
         assert_eq!(
             serde_json::from_str::<String>(&logged).unwrap(),
@@ -736,13 +738,13 @@ mod tests {
         for text in [
             r"cannot open C:\Users\Alice Smith\Documents\private.txt: access denied",
             r"cannot open D:\Work\private\project.docx: not found",
-            r"failed \\server\share\秘密\document.txt",
+            r"failed \\server\share\Gëheim\document.txt",
             r"failed \\?\C:\Program Files\private tool.exe --token top-secret",
             "failed file:///C:/Users/Alice%20Smith/private.txt",
             "failed https://alice:password@example.invalid/path?token=top-secret",
             "user Alice Smith at 192.0.2.10 (alice@example.invalid)",
             "TypeError: --password top-secret\n    at C:\\private\\app.js:10:20",
-            "坏了：用户甲的私人文件", // i18n-ignore: synthetic private data, never a UI message.
+            "Broken: Alice Smith's private files",
         ] {
             let output = failure(text);
             assert!(!output.contains(['\\', '/', '@', ':', '\n']));
@@ -764,7 +766,7 @@ mod tests {
     fn windows_error_codes_are_classified_in_any_language() {
         for (text, class) in [
             (
-                "启动自检失败：拒绝访问。 (os error 5)（5）",
+                "Self-test failed: Access is denied\u{3002} (os error 5)\u{FF08}5\u{FF09}",
                 "access denied (os error 5)",
             ),
             (
@@ -776,19 +778,19 @@ mod tests {
                 "access denied (os error 5)",
             ),
             (
-                "系统找不到指定的文件。 (os error 2)",
+                "The system cannot find the file specified. (os error 2)",
                 "not found (os error 2)",
             ),
             (
-                "另一个程序正在使用此文件，进程无法访问。 (os error 32)",
+                "The process cannot access the file because it is being used by another process. (os error 32)",
                 "in use (os error 32)",
             ),
             (
-                "操作已被用户取消。 (0x800704C7)",
+                "The operation was canceled by the user. (0x800704C7)",
                 "cancelled (os error 1223)",
             ),
             (
-                "信号灯超时时间已到。 (os error 121)",
+                "The semaphore timeout period has expired. (os error 121)",
                 "timeout (os error 121)",
             ),
             (
@@ -796,29 +798,41 @@ mod tests {
                 "pipe closed (os error 109)",
             ),
             (
-                "管道正在被关闭。 (os error 232)",
+                "The pipe is being closed. (os error 232)",
                 "pipe closed (os error 232)",
             ),
             (
                 "No process is on the other end of the pipe. (0x800700e9)",
                 "pipe closed (os error 233)",
             ),
-            ("没有注册类 (0x80040154)", "hresult 0x80040154"),
+            (
+                "Klasse nicht registriert (0x80040154)",
+                "hresult 0x80040154",
+            ),
             // The service's error text: the system's words, then the code once.
-            ("管道已结束。（109）", "pipe closed (os error 109)"),
+            (
+                "The pipe has been ended\u{3002}\u{FF08}109\u{FF09}",
+                "pipe closed (os error 109)",
+            ),
             (
                 "The pipe has been ended. (109)",
                 "pipe closed (os error 109)",
             ),
-            ("拒绝访问。（5）", "access denied (os error 5)"),
-            ("未指定的错误（0x80004005）", "hresult 0x80004005"),
+            (
+                "Access is denied\u{3002}\u{FF08}5\u{FF09}",
+                "access denied (os error 5)",
+            ),
+            (
+                "Unspecified error\u{FF08}0x80004005\u{FF09}",
+                "hresult 0x80004005",
+            ),
             // Inside a longer message, as the task manager replacement words it.
             (
                 r"C:\Users\x\y: Access is denied. (5). Security software may block it.",
                 "access denied (os error 5)",
             ),
             (
-                "自检失败：拒绝访问。（5）。可能被安全软件拦截。",
+                "Self-test failed: Access is denied\u{3002}\u{FF08}5\u{FF09}. Security software may block it.",
                 "access denied (os error 5)",
             ),
         ] {
@@ -839,7 +853,7 @@ mod tests {
             // Only a code right after the system's full stop counts.
             ("(5)", "operation failed"),
             ("step (5) of the setup", "operation failed"),
-            ("第（2）步失败", "operation failed"),
+            ("Step \u{FF08}2\u{FF09} failed", "operation failed"),
             ("Done. (2026112)", "operation failed"),
         ] {
             assert_eq!(failure(text), class, "{text}");
@@ -850,7 +864,7 @@ mod tests {
     fn a_classification_classifies_as_itself() {
         // A classification can be checked again wherever it is logged.
         for text in [
-            "拒绝访问。 (os error 5)",
+            "Access is denied. (os error 5)",
             "(os error 121)",
             "Class not registered (0x80040154)",
             "the operation timed out",

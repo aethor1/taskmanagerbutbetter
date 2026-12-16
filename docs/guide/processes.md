@@ -105,7 +105,7 @@ Thin color segments along the outer edge of the scrollbar mark each group's posi
 
 ## Sorting Rules
 
-When sorting by Name, Chinese locales sort Chinese characters by pinyin before Latin letters, while English locales sort Latin letters first; embedded numbers compare numerically, ignoring case and diacritics. Text columns on the Services, Startup, and Connections pages follow the same rules.
+When sorting by Name, Latin letters sort first, in English (United States) order, and names in other scripts follow; embedded numbers compare numerically, ignoring case and diacritics. Text columns on the Services, Startup, and Connections pages follow the same rules.
 
 Clearing the active sort column returns the process list to ascending Name order.
 
@@ -115,7 +115,7 @@ While the pointer rests over the process list, or while a context menu or confir
 
 Whenever row order diverges from the active sort, the sort column's arrow changes to an accent-colored pause icon. When caused by hovering, the status bar also shows "Sorting paused" with a tooltip explanation.
 
-Disabling **Pause sorting while hovering** in **Settings → Language and appearance** lets rows re-sort live as readings change, though row order still stays frozen while a context menu or confirmation dialog is open.
+Disabling **Pause sorting while hovering** in **Settings → Appearance** lets rows re-sort live as readings change, though row order still stays frozen while a context menu or confirmation dialog is open.
 
 ## Search and Filtering
 
@@ -133,13 +133,13 @@ Hiding affects only the displayed list—the overview band, data collection, his
 
 Hiding a parent process still allows its remaining non-hidden child processes to appear. Navigating to a hidden process from Services, Connections, or another entry point automatically turns off **Hide system processes** on the Processes page so the target is visible.
 
-Hiding rules live in **Settings → Language and appearance → System process hiding rules** and are shared between Processes and Connections. Default rules identify Windows system components while keeping Explorer, Command Prompt, Console Host, and PowerShell visible: `explorer.exe`, `cmd.exe`, `conhost.exe`, `openconsole.exe`, `powershell.exe`, and `pwsh.exe`.
+Hiding rules live in **Settings → Appearance → System process hiding rules** and are shared between Processes and Connections. Default rules identify Windows system components while keeping Explorer, Command Prompt, Console Host, and PowerShell visible: `explorer.exe`, `cmd.exe`, `conhost.exe`, `openconsole.exe`, `powershell.exe`, and `pwsh.exe`.
 
 Both the **Always show** and **Also hide** lists can be edited by executable filename (case-insensitive), with **Always show** taking precedence. Click **Save** to apply and persist changes, including after restoring default rules.
 
 ## Grouping by User
 
-The Processes page can group processes at the outermost level by signed-in user via **Settings → Language and appearance → Group processes by user**:
+The Processes page can group processes at the outermost level by signed-in user via **Settings → Appearance → Group processes by user**:
 
 - **Automatic** (default): Groups only when multiple users are signed in simultaneously, including disconnected sessions that have not signed out.
 - **Always group** and **Never group**: Lock grouping on or off.
@@ -202,7 +202,7 @@ Column order is saved, and temporarily hidden columns return to their saved posi
 
 **Auto-fit width** is enabled by default: widths are computed from headers, summary totals, row contents, and font size so each column takes only the space it needs, leaving any extra width on the right edge of the table.
 
-Width changes animate smoothly according to **Interface animations**. Resizing the window updates widths directly; changing font size or display language recalculates widths.
+Width changes animate smoothly according to **Interface animations**. Resizing the window updates widths directly; changing font size recalculates widths.
 
 ### Numeric and Text Columns
 
@@ -477,4 +477,4 @@ Flagged processes show a "Handle leak", "Child buildup", or "Leftover" tag after
 
 ### Ignoring Alerts
 
-Click **Ignore this program** in the Details pane to stop alerting on that program (matched by executable path); the resulting toast lets you undo. In **Settings → Language and appearance → Resource leak alerts**, you can turn off all alerts or restore ignored programs.
+Click **Ignore this program** in the Details pane to stop alerting on that program (matched by executable path); the resulting toast lets you undo. In **Settings → Appearance → Resource leak alerts**, you can turn off all alerts or restore ignored programs.

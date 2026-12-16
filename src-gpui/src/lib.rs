@@ -224,7 +224,7 @@ pub fn run() -> anyhow::Result<()> {
         SettingsStore::read_patience(options.hidden),
     );
     let initial_settings = settings.get();
-    catalog::set_locale(initial_settings.language.resolve());
+    catalog::set_english();
     let entry = argus_service::taskmgr::ready::queue_start(&launch_args);
     let task_manager_start = entry.is_some();
     task_manager_start::start(entry);

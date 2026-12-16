@@ -755,10 +755,10 @@ fn arrange_panel(kinds: &mut [PanelKind], lift: &Lift) {
 
 /// Where the kinds' names go. In a fixed width they were cut short ("Netw…",
 /// at a larger font size "Ot…"); now they share a column as wide as the
-/// longest of them in this language, at this font size and in this family
-/// ("Sonstiges", "ネットワーク"), never narrower than it was. Where that
+/// longest of them, at this font size and in this family ("Network",
+/// "Other"), never narrower than it was. Where that
 /// column leaves the widest reading no room beside it (at the largest font
-/// sizes, "Tous les adaptateurs réseau"), each name goes above its kind's
+/// sizes, "All network adapters"), each name goes above its kind's
 /// readings instead.
 #[derive(Clone, Copy)]
 struct Names {

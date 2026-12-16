@@ -398,7 +398,7 @@ mod tests {
         let service: ITaskService =
             unsafe { CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER) }.unwrap();
         let sid = "S-1-5-21-1-2-3-1001";
-        let image = Path::new(r"C:\Private & Unicode 目录\argus.exe");
+        let image = Path::new(r"C:\Private & Unicode Ωμέγα\argus.exe");
         let xml = xml(sid, image);
         diagnostics::capture_helper_failures();
 
@@ -516,7 +516,7 @@ mod tests {
                     sid,
                     "1002",
                     "Private",
-                    "目录",
+                    "Ωμέγα",
                     "different.exe",
                     "do-not-log",
                     "<Task",

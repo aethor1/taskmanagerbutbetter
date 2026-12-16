@@ -193,21 +193,8 @@ UninstPage custom un.ArgusPageConfirm un.ArgusPageConfirmLeave
 ; 3. Done page (Argus)
 UninstPage custom un.ArgusPageDone
 
-;Languages
+;Languages: English only
 !insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "SimpChinese"
-!insertmacro MUI_LANGUAGE "TradChinese"
-!insertmacro MUI_LANGUAGE "Spanish"
-!insertmacro MUI_LANGUAGE "German"
-!insertmacro MUI_LANGUAGE "Japanese"
-!insertmacro MUI_LANGUAGE "Korean"
-!insertmacro MUI_LANGUAGE "French"
-!insertmacro MUI_LANGUAGE "Russian"
-!insertmacro MUI_LANGUAGE "Turkish"
-!insertmacro MUI_LANGUAGE "PortugueseBR"
-!insertmacro MUI_LANGUAGE "Hebrew"
-!insertmacro MUI_LANGUAGE "Ukrainian"
-!insertmacro MUI_LANGUAGE "Arabic"
 !insertmacro MUI_RESERVEFILE_LANGDLL
 !include "installer-locales.nsh"
 ; Argus: the pages; ARGUS_DIR is defined by installer-hooks.nsh.

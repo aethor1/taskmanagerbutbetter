@@ -23,7 +23,7 @@ fn wording(key: &str) -> String {
 }
 
 /// What a format that no preset matches sets apart from the standard one:
-/// "简洁写法、至少 MB/s、2 次平均".
+/// "Compact, at least MB/s, average of 2".
 fn summary(format: &ValueFormat, units: ByteUnit) -> String {
     let mut parts = Vec::new();
     if format.brief {

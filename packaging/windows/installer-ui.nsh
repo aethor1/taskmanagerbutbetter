@@ -3,7 +3,8 @@
 ; page and a finish page. Uninstaller: a confirmation page, the progress page
 ; and a done page. Light or dark as Windows apps are set, in Argus's palette.
 ; Included by installer-template.nsi after the languages, so the strings can
-; be per language. Text comes from locales/*/installer.json through bundle.mjs.
+; be per language (English is the only one). Text comes from
+; locales/en-US/installer.json through bundle.mjs.
 ;
 ; Sizes are pixels at 96 DPI; ArgusScale converts them for the window's DPI
 ; (the installer is per-monitor DPI aware). Registers: the macros use $R0–$R9

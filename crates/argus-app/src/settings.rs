@@ -1,7 +1,7 @@
-//! User settings that the native side needs before the UI loads (language,
-//! theme, hotkey, close behavior, autostart, process rules, history recording,
-//! updates and what a new version shows first, onboarding), persisted as JSON
-//! in the app config dir.
+//! User settings that the native side needs before the UI loads (theme,
+//! hotkey, close behavior, autostart, process rules, history recording, what
+//! a new version shows first, onboarding), persisted as JSON in the app
+//! config dir.
 //!
 //! A save writes only what differs from the defaults (`saved`): a setting
 //! never changed follows the default of whichever version reads it, so a
@@ -18,7 +18,6 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use argus_core::history::{HistoryDetail, HistoryLimit, HistoryOptions, RecordGroups, Recording};
-use argus_core::i18n::Locale;
 use argus_core::rules::ProcessRule;
 pub use graphics::{GraphicsAdapter, SelectedAdapter, adapter_ordinals};
 pub use monitors::{DesktopMonitorPatch, TaskbarMonitorPatch, ThresholdsPatch};
@@ -32,40 +31,6 @@ pub const DEFAULT_HOTKEY: &str = "Ctrl+Alt+Escape";
 /// onboarding offer the same list).
 pub const BACKGROUND_INTERVALS: [u64; 6] = [500, 1000, 2000, 5000, 10_000, 30_000];
 pub const DEFAULT_BACKGROUND_INTERVAL: u64 = 5000;
-
-/// The UI language: a locale, or the Windows display language. Stored as the
-/// tag; one this version does not know (from a newer Argus) reads as `System`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(from = "String", into = "String")]
-pub enum Language {
-    #[default]
-    System,
-    Locale(Locale),
-}
-
-impl Language {
-    pub fn resolve(self) -> Locale {
-        match self {
-            Language::System => Locale::system(),
-            Language::Locale(locale) => locale,
-        }
-    }
-}
-
-impl From<String> for Language {
-    fn from(tag: String) -> Self {
-        Locale::from_tag(&tag).map_or(Language::System, Language::Locale)
-    }
-}
-
-impl From<Language> for String {
-    fn from(language: Language) -> Self {
-        match language {
-            Language::System => "system".into(),
-            Language::Locale(locale) => locale.tag().into(),
-        }
-    }
-}
 
 /// The color theme: light, dark, or the Windows app mode. Stored as its name;
 /// one this version does not know reads as `System`.
@@ -196,7 +161,6 @@ pub use argus_core::monitors::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    pub language: Language,
     pub theme: Theme,
     /// The onboarding version last completed or skipped; 0 before the first.
     /// The UI owns the numbering (`onboardingVersion` in resources/desktop.json).
@@ -267,7 +231,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            language: Language::default(),
             theme: Theme::default(),
             onboarding: 0,
             seen_version: String::new(),
@@ -729,7 +692,7 @@ mod tests {
         sparse
             .taskbar_monitor
             .names
-            .insert("cpuTemperature".into(), "CPU 温度".into());
+            .insert("cpuTemperature".into(), "CPU temp".into());
         sparse.taskbar_monitor.swapped.insert("network".into());
         let written: serde_json::Value = serde_json::from_slice(&saved(&sparse).unwrap()).unwrap();
         assert_eq!(
@@ -738,7 +701,7 @@ mod tests {
         );
         assert_eq!(
             written["taskbarMonitor"]["names"],
-            serde_json::json!({ "cpuTemperature": "CPU 温度" })
+            serde_json::json!({ "cpuTemperature": "CPU temp" })
         );
         assert_eq!(
             written["taskbarMonitor"]["swapped"],
@@ -795,7 +758,10 @@ mod tests {
                     bare: true,
                     average: 2,
                 },
-                names: std::collections::BTreeMap::from([("gpuTemperature".into(), "显卡".into())]),
+                names: std::collections::BTreeMap::from([(
+                    "gpuTemperature".into(),
+                    "Graphics".into(),
+                )]),
                 swapped: std::collections::BTreeSet::from(["disk".into()]),
                 font: "Contoso Sans".into(),
             },
@@ -1051,13 +1017,13 @@ mod tests {
         // Names replace those saved, cut as kept.
         tb_state.names.insert("memory".into(), "RAM".into());
         TaskbarMonitorPatch {
-            names: Some([("cpu".to_owned(), " 处理器 ".to_owned())].into()),
+            names: Some([("cpu".to_owned(), " Processor ".to_owned())].into()),
             ..Default::default()
         }
         .apply(&mut tb_state);
         assert_eq!(
             tb_state.names,
-            [("cpu".to_owned(), "处理器".to_owned())].into()
+            [("cpu".to_owned(), "Processor".to_owned())].into()
         );
         // Swapped pairs replace those saved, single values left out.
         tb_state.swapped.insert("disk".into());
@@ -1329,12 +1295,10 @@ mod tests {
         let path = directory.join("settings.json");
         let store = SettingsStore::load(path.clone());
         store.update(|s| s.onboarding = 1).unwrap();
-        store
-            .update(|s| s.language = Language::Locale(Locale::EnUs))
-            .unwrap();
+        store.update(|s| s.theme = Theme::Dark).unwrap();
         let again = SettingsStore::load(path).get();
         assert_eq!(again.onboarding, 1);
-        assert_eq!(again.language, Language::Locale(Locale::EnUs));
+        assert_eq!(again.theme, Theme::Dark);
         let names: Vec<String> = std::fs::read_dir(&directory)
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())

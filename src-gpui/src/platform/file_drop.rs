@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn native_file_message_preserves_unicode_files_and_directories() {
         let expected = vec![
-            r"C:\资料\example.txt".into(),
+            r"C:\Dokumentë Ω\example.txt".into(),
             r"C:\folder with spaces".into(),
         ];
         assert_eq!(DropData::new(&expected).read().unwrap(), expected);

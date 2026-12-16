@@ -1,12 +1,11 @@
-# Language and appearance
+# Appearance
 
-This page describes the **Language and appearance** section on the Settings page: display language and regional formats, theme and window background, navigation position, interface scale and font size, interface font and monospaced font, and Processes page display options.
+This page describes the **Appearance** section on the Settings page: interface language and regional formats, theme and window background, navigation position, interface scale and font size, interface font and monospaced font, and Processes page display options.
 
 This section contains the following settings:
 
 | Setting | Values | Effect |
 | --- | --- | --- |
-| Display language | Same as Windows (default) or one of nine interface languages | Language used for the interface |
 | Theme | Same as Windows (default), Light, Dark | Light or dark appearance for the window, tray hover card, and quick panel |
 | Navigation position | Top (default), Side | Placement of the page navigation bar |
 | Interface scale | 80%–150%, default 100% | Overall size of text, icons, and controls |
@@ -19,28 +18,17 @@ This section contains the following settings:
 | Pause sorting while hovering | On (default), Off | Keeps row positions fixed while the pointer rests over the process list |
 | Resource leak alerts | On (default), Off | Marks programs on the Processes page that appear to leak handles or processes |
 
-## Display language
+## Interface language
 
-The interface supports Simplified Chinese, Traditional Chinese, English, Spanish, German, Japanese, Korean, French, and Russian. Each option is always shown in its native name. Switching takes effect immediately, updating the tray hover card, quick panel, tray menu, window title, and error notices as well.
+Argus is English-only: the interface, the tray hover card, quick panel, tray menu, window title, error notices, the privileged service's messages, and the installer and uninstaller are always in English (United States), whatever the Windows display language. There is no language setting.
 
-When **Same as Windows** is selected, Argus chooses the interface language in the following order:
-
-1. Windows display language
-2. Supported languages in the user's preferred language list
-3. English
-
-Regional variants of the same language share translations, such as Mexican Spanish and Canadian French. Chinese display languages are selected by script and region, with explicit script taking precedence over region:
-
-- Traditional script, or Taiwan, Hong Kong, or Macao regions, use Traditional Chinese.
-- Simplified script, or other Chinese regions, use Simplified Chinese.
-
-The privileged service and elevated maintenance helper use the Windows display language. The installer and uninstaller also support all nine languages. Windows file dialogs, administrator elevation prompts, and process names or service descriptions supplied by other apps keep their own source language.
+Windows's own error messages are shown in English when the English language pack is installed, otherwise in the Windows display language. Windows file dialogs, administrator elevation prompts, and process names or service descriptions supplied by other apps keep their own source language.
 
 ## Regional formats
 
-Numbers and full dates follow the Windows regional format, and the time zone follows the system setting. Both are independent of the display language. After changing the Windows numeric regional format while Argus is running, restart Argus for it to take effect.
+Numbers and full dates follow the Windows regional format, and the time zone follows the system setting. Both are independent of the interface language. After changing the Windows numeric regional format while Argus is running, restart Argus for it to take effect.
 
-Compact date labels on the history chart follow the display language, and the time axis uses the 24-hour clock. Across daylight saving time transitions, axis ticks follow each moment's local time; hovering or selecting a point displays the UTC offset to distinguish repeated local times during a fall-back transition.
+Compact date labels on the history chart are in English, and the time axis uses the 24-hour clock. Across daylight saving time transitions, axis ticks follow each moment's local time; hovering or selecting a point displays the UTC offset to distinguish repeated local times during a fall-back transition.
 
 ## Theme and window background
 
@@ -73,15 +61,15 @@ The input box accepts regional decimal separators, periods, and full-width digit
 
 **Interface font** applies to all interface text, including large figures and tooltips on the overview band and Performance page. **Monospaced font** applies to paths, command lines, network addresses, and ports. Click the font name on either card to open the font picker dialog:
 
-- The list shows fonts installed on this computer using their localized names for the current display language; the search box matches both English and localized font names. The first entry, **Default**, restores the theme font.
+- The list shows fonts installed on this computer by their English names; the search box matches both English and localized font names. The first entry, **Default**, restores the theme font.
 - The monospaced font list contains only monospaced fonts. Symbol fonts and fonts without Latin letters are excluded.
-- The right side previews sample text in the selected font and notes potential issues: missing characters for the interface language, proportional digits (which cause changing readings to shift sideways), or non-monospaced metrics. In narrow windows, the preview moves below the list.
+- The right side previews sample text in the selected font and notes potential issues: missing characters of the interface, proportional digits (which cause changing readings to shift sideways), or non-monospaced metrics. In narrow windows, the preview moves below the list.
 - In the search box, press ↑, ↓, Page Up, or Page Down to move the selection, and press Enter or click **Apply** to confirm; double-clicking a list item applies it directly. If search results do not include the current selection, the first match is selected automatically.
 - Installed fonts are re-read every time the dialog opens, so fonts installed while Argus is running can be selected without restarting.
 
-Characters missing from the chosen font fall back first to the theme's other interface fonts, then to Japanese, Korean, Traditional Chinese, or Simplified Chinese fonts according to the interface language. Column widths and toolbar layouts are re-measured for the new font. Click **Reset** on the card to restore the theme font.
+Characters missing from the chosen font, such as those of process names or window titles in other scripts, fall back first to the theme's other interface fonts, then to the system's fallback fonts (Microsoft YaHei UI, Yu Gothic UI, Meiryo, Segoe UI Symbol). Column widths and toolbar layouts are re-measured for the new font. Click **Reset** on the card to restore the theme font.
 
-If a saved font is not installed on this computer (uninstalled or copied from another PC), is a symbol font, or lacks Latin letters, Argus falls back to the theme font and explains why in red text on the card. The saved setting is preserved and takes effect again after installing the font and restarting Argus. Fonts are stored by English name, so switching the display language does not affect saved font choices.
+If a saved font is not installed on this computer (uninstalled or copied from another PC), is a symbol font, or lacks Latin letters, Argus falls back to the theme font and explains why in red text on the card. The saved setting is preserved and takes effect again after installing the font and restarting Argus. Fonts are stored by English name.
 
 The taskbar monitor renders directly on the taskbar and does not follow the interface font; its font is configured separately on the Components page. See [Taskbar monitor font](../resident-mode.md#taskbar-monitor-font).
 

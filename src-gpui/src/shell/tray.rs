@@ -137,6 +137,8 @@ impl Worker {
         Ok(Self { shared })
     }
 
+    /// A new tooltip alone (tests: the readings set it with the rest).
+    #[cfg(test)]
     pub fn title(&self, title: &str) {
         self.update(|state, _, synced| {
             // An unchanged reading still retries an Explorer endpoint that had failed.

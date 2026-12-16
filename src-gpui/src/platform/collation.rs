@@ -162,46 +162,21 @@ mod tests {
         names.into_iter().map(|(_, name)| name).collect()
     }
 
-    // Expected orders are those of ICU's collation for each locale.
-    const NAMES: [&str; 14] = [
+    // The expected order is that of ICU's English collation. The names that
+    // are not in Latin script (process names may be in any language) are
+    // written as escapes: "\u{4E1C}\u{65B9}" and so on are Han characters.
+    const NAMES: [&str; 10] = [
         "Argus",
-        "东方财富终端",
+        "\u{4E1C}\u{65B9}",
         "item 10",
         "ACCUserPS",
-        "微信输入法",
         "item 9",
-        "终端",
-        "网易UU远程",
-        "Windows 小组件",
-        "中文123",
+        "Windows \u{5C0F}",
+        "\u{4E2D}123",
         "chrome.exe",
-        "中文45",
         "10x",
         "9x",
     ];
-
-    #[test]
-    fn chinese_puts_han_first_in_pinyin_order_then_latin() {
-        assert_eq!(
-            sorted(Locale::ZhCn, &NAMES),
-            [
-                "9x",
-                "10x",
-                "东方财富终端",
-                "网易UU远程",
-                "微信输入法",
-                "中文45",
-                "中文123",
-                "终端",
-                "ACCUserPS",
-                "Argus",
-                "chrome.exe",
-                "item 9",
-                "item 10",
-                "Windows 小组件",
-            ]
-        );
-    }
 
     #[test]
     fn english_puts_latin_first_and_han_by_code_point() {
@@ -215,13 +190,9 @@ mod tests {
                 "chrome.exe",
                 "item 9",
                 "item 10",
-                "Windows 小组件",
-                "东方财富终端",
-                "中文45",
-                "中文123",
-                "微信输入法",
-                "终端",
-                "网易UU远程",
+                "Windows \u{5C0F}",
+                "\u{4E1C}\u{65B9}",
+                "\u{4E2D}123",
             ]
         );
     }

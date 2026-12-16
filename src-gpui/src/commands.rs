@@ -45,8 +45,8 @@ pub use settings::{
     note_version_seen, privileged_service_status, read_config_import, resume_hotkey, rule_stats,
     save_change, set_administrator_mode, set_autostart, set_background_intervals,
     set_close_to_tray, set_desktop_monitor, set_graphics_adapter, set_hardware_acceleration,
-    set_hotkey, set_hotkey_enabled, set_kernel_sensors, set_language, set_rules,
-    set_taskbar_monitor, set_theme, set_thresholds, set_tray, set_whats_new, suspend_hotkey,
+    set_hotkey, set_hotkey_enabled, set_kernel_sensors, set_rules, set_taskbar_monitor, set_theme,
+    set_thresholds, set_tray, set_whats_new, suspend_hotkey,
 };
 
 use crate::shell;
@@ -88,12 +88,6 @@ impl ShellPort for HostShellPort<'_> {
             dialog.pick_file()
         };
         picked.map(|p| p.to_string_lossy().into_owned())
-    }
-
-    fn apply_language(&self) {
-        if let Some(app) = self.0 {
-            shell::apply_language(app);
-        }
     }
 
     fn apply_theme(&self, theme: Theme) {

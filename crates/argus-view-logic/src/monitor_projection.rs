@@ -552,7 +552,7 @@ pub struct Part {
     /// (`write_values`): a percent, degrees or a rate; none for other
     /// values and while unknown.
     pub figure: Option<Figure>,
-    /// `text` says why there is no value ("未开启") rather than writing
+    /// `text` says why there is no value ("Off") rather than writing
     /// one: shown quieter, as a unit (`mark_sensor_gaps`).
     pub quiet: bool,
 }
@@ -1650,7 +1650,7 @@ pub fn panel_width(style: DeskStyle) -> f32 {
         DeskStyle::List => 264.,
         DeskStyle::Curves => 280.,
         // Two tiles a row, each with room beside its ring for a name of
-        // six characters ("磁盘活动时间").
+        // six wide (CJK) characters, or about twelve Latin ones.
         DeskStyle::Gauges => 336.,
     }
 }
@@ -2387,7 +2387,7 @@ mod tests {
             ]
         );
         let names = BTreeMap::from([
-            ("cpuTemperature".to_owned(), "核心".to_owned()),
+            ("cpuTemperature".to_owned(), "Core".to_owned()),
             ("network".to_owned(), "Net".to_owned()),
             // Not shown: nothing to name.
             ("gpu".to_owned(), "dGPU".to_owned()),
@@ -2401,7 +2401,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(cells(0), [(text("cpu.short").as_str(), "")]);
-        assert_eq!(cells(1), [("核心", "核心")]);
+        assert_eq!(cells(1), [("Core", "Core")]);
         assert_eq!(cells(2), [("Net↓", ""), ("Net↑", "")]);
         assert_eq!(cells(3), [(text("memory.short").as_str(), "")]);
         // The reading keeps its run: still one device with the CPU's.

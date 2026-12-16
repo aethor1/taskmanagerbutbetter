@@ -1,5 +1,5 @@
 //! Packaged (MSIX) apps go by their app's display name, as Start and Task
-//! Manager show them: Windows Terminal is "Terminal" (终端 in Chinese), not its
+//! Manager show them: Windows Terminal is "Terminal" (named in the display language), not its
 //! executable's file description "Windows Terminal Host". The name comes from
 //! the shell in the Windows display language, like Task Manager's.
 

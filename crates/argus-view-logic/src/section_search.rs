@@ -3,7 +3,7 @@
 //! Queries split on whitespace into case-insensitive terms that must all match
 //! somewhere across the section title and a card's searchable terms. A token
 //! also matches across whitespace inside a single term so space-omitted
-//! mixed-script input (such as "CPU温度" or "AI访问") finds spaced labels.
+//! input (such as "CPUtemperature" or "AIaccess") finds spaced labels.
 
 /// Splits a raw search query into normalized lowercase tokens.
 pub fn parse_query(query: &str) -> Vec<String> {
@@ -60,56 +60,66 @@ mod tests {
         assert!(parse_query("   \t\n  ").is_empty());
         assert!(card_matches(
             &parse_query("   "),
-            "语言与外观",
-            &terms(&["主题"])
+            "Appearance",
+            &terms(&["Theme"])
         ));
     }
 
     #[test]
     fn matches_title_description_and_case_insensitively() {
-        let card = terms(&["硬件加速", "使用 GPU 渲染界面，关闭后改为软件渲染。"]);
-        assert!(card_matches(&parse_query("gpu"), "动画", &card));
-        assert!(card_matches(&parse_query("GPU"), "动画", &card));
-        assert!(card_matches(&parse_query("软件渲染"), "动画", &card));
-        assert!(!card_matches(&parse_query("快捷键"), "动画", &card));
+        let card = terms(&[
+            "Hardware acceleration",
+            "Draws the interface with the GPU; off, it renders in software.",
+        ]);
+        assert!(card_matches(&parse_query("gpu"), "Animations", &card));
+        assert!(card_matches(&parse_query("GPU"), "Animations", &card));
+        assert!(card_matches(&parse_query("Software"), "Animations", &card));
+        assert!(!card_matches(&parse_query("shortcut"), "Animations", &card));
     }
 
     #[test]
     fn multi_token_query_can_span_section_and_card() {
-        let desktop_opacity = terms(&["不透明度"]);
-        let taskbar_opacity = terms(&["不透明度", "调整任务栏监控的背景透明度。"]);
-        let tokens = parse_query("桌面 透明");
-        assert!(card_matches(&tokens, "桌面监控", &desktop_opacity));
-        assert!(!card_matches(&tokens, "任务栏监控", &taskbar_opacity));
+        let desktop_opacity = terms(&["Opacity"]);
+        let taskbar_opacity = terms(&["Opacity", "Sets the taskbar monitor's background opacity."]);
+        let tokens = parse_query("desktop opac");
+        assert!(card_matches(&tokens, "Desktop monitor", &desktop_opacity));
+        assert!(!card_matches(&tokens, "Taskbar monitor", &taskbar_opacity));
 
-        let both = parse_query("透明");
-        assert!(card_matches(&both, "桌面监控", &desktop_opacity));
-        assert!(card_matches(&both, "任务栏监控", &taskbar_opacity));
+        let both = parse_query("opac");
+        assert!(card_matches(&both, "Desktop monitor", &desktop_opacity));
+        assert!(card_matches(&both, "Taskbar monitor", &taskbar_opacity));
     }
 
     #[test]
     fn matches_spaced_mixed_script_labels_without_spaces() {
         assert!(card_matches(
-            &parse_query("AI访问"),
-            "AI 访问",
-            &terms(&["允许 AI 客户端访问"])
+            &parse_query("AIaccess"),
+            "AI access",
+            &terms(&["Allow AI clients access"])
         ));
         assert!(card_matches(
-            &parse_query("cpu温度"),
-            "阈值",
-            &terms(&["CPU 温度", "GPU 温度"])
+            &parse_query("cputemperature"),
+            "Thresholds",
+            &terms(&["CPU temperature", "GPU temperature"])
         ));
     }
 
     #[test]
     fn section_title_alone_matches_all_cards_in_section() {
-        let card = terms(&["默认页面", "启动 Argus 后首次显示窗口时打开的页面。"]);
+        let card = terms(&[
+            "Default page",
+            "The page that opens when Argus first shows its window.",
+        ]);
         assert!(card_matches(
-            &parse_query("启动与后台"),
-            "启动与后台",
+            &parse_query("startup tray"),
+            "Startup and tray",
             &card
         ));
-        assert!(!card_matches(&parse_query("更新"), "启动与后台", &card));
+        assert!(!card_matches(
+            &parse_query("update"),
+            "Startup and tray",
+            &card
+        ));
     }
 
     #[test]

@@ -901,17 +901,17 @@ mod tests {
 
     #[test]
     fn names_are_cut_as_kept_and_a_map_that_does_not_read_is_empty() {
-        assert_eq!(taskbar_name("  CPU 温度 "), Some("CPU 温度".into()));
+        assert_eq!(taskbar_name("  CPU temp "), Some("CPU temp".into()));
         assert_eq!(taskbar_name("a\tb\n"), Some("a b".into()));
         assert_eq!(taskbar_name(" \u{7} "), None);
         // Cut to twelve characters, not bytes, without a space at the end.
         assert_eq!(
-            taskbar_name("显卡温度显卡温度显卡温度显卡"),
-            Some("显卡温度显卡温度显卡温度".into())
+            taskbar_name("ΩmégaΩmégaΩmégaΩm"),
+            Some("ΩmégaΩmégaΩm".into())
         );
         assert_eq!(taskbar_name("Graphics     d"), Some("Graphics".into()));
         let names = BTreeMap::from([
-            ("cpuTemperature".to_owned(), " CPU 温度 ".to_owned()),
+            ("cpuTemperature".to_owned(), " CPU temp ".to_owned()),
             ("gpu@pci:10de".to_owned(), "dGPU".to_owned()),
             ("cpu@nothing".to_owned(), "CPU".to_owned()),
             ("memory".to_owned(), "   ".to_owned()),
@@ -922,7 +922,7 @@ mod tests {
             BTreeMap::from([
                 // A device on a metric that reads none is left out.
                 ("cpu".to_owned(), "CPU".to_owned()),
-                ("cpuTemperature".to_owned(), "CPU 温度".to_owned()),
+                ("cpuTemperature".to_owned(), "CPU temp".to_owned()),
                 ("gpu@pci:10de".to_owned(), "dGPU".to_owned()),
             ])
         );
@@ -930,7 +930,10 @@ mod tests {
             serde_json::from_value(serde_json::json!({ "style": "curves", "names": names }))
                 .unwrap()
         };
-        assert_eq!(read(serde_json::json!({ "cpu": "处理器" })).names.len(), 1);
+        assert_eq!(
+            read(serde_json::json!({ "cpu": "Processor" })).names.len(),
+            1
+        );
         let edited = read(serde_json::json!({ "cpu": 3 }));
         assert_eq!(edited.style, TaskbarStyle::Curves);
         assert!(edited.names.is_empty());

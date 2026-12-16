@@ -88,7 +88,7 @@ pub(super) struct Reading {
     pub(super) id: String,
     /// Short, for the tabs: "CPU", "GPU 1".
     pub(super) name: String,
-    /// For the lane's title and menus: "CPU 使用率".
+    /// For the lane's title and menus: "CPU usage".
     pub(super) long: String,
     pub(super) group: Group,
     pub(super) color: Hsla,
@@ -477,7 +477,7 @@ fn device_of<'a>(key: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
     (!id.is_empty()).then_some((id, part))
 }
 
-/// A device's reading named by `key` (`history.device.diskActive`: "{name} 活动时间").
+/// A device's reading named by `key` (`history.device.diskActive`: "{name} active time").
 fn named(key: &str, name: &str) -> String {
     argus_core::i18n::format(key, &[("name", &name as &dyn std::fmt::Display)])
 }

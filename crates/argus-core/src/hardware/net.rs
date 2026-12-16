@@ -39,7 +39,7 @@ pub struct NicInfo {
     pub id: String,
     #[serde(skip)]
     pub(crate) history_guid: String,
-    /// User-visible connection name, e.g. `以太网`, `WLAN`.
+    /// User-visible connection name, e.g. `Ethernet`, `WLAN` (in the Windows display language).
     pub name: String,
     /// Adapter model, e.g. `Intel(R) Wi-Fi 6E AX211`.
     pub description: String,

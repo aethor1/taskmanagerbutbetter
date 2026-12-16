@@ -287,7 +287,7 @@ fn edge_label(ts: i64, span: i64, now: i64) -> String {
         moment_label(ts, false)
     }
 }
-/// A duration in words: "2 小时 5 分钟".
+/// A duration in words: "2 hours 5 minutes".
 pub(in crate::frontend) fn duration_label(ms: i64) -> String {
     let minutes = ms / MINUTE;
     if ms < MINUTE {

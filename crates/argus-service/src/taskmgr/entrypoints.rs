@@ -713,8 +713,7 @@ pub fn recover_main() -> i32 {
 }
 
 /// Emergency instructions left beside the launcher for whoever administers the
-/// machine, in every language: the one who enabled the replacement may not be
-/// the one who reads them.
+/// machine, in English (every language Argus has).
 pub(super) fn recovery_text() -> String {
     Locale::ALL
         .iter()

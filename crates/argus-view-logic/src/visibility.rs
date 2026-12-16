@@ -67,7 +67,7 @@ pub fn normalize(value: &str) -> Result<BTreeSet<String>, ()> {
         return Err(());
     }
     for name in value
-        .split([',', ';', '\n', '\r', '，', '；'])
+        .split([',', ';', '\n', '\r', '\u{FF0C}', '\u{FF1B}']) // and full-width , ;
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
@@ -110,7 +110,7 @@ mod tests {
         assert!(!rules.hides("helper.exe", false));
         assert!(rules.hides("WORKER.exe", false));
         assert!(!rules.hides("other-worker.exe", false));
-        assert_eq!(normalize("a.exe，A.exe; b.exe\n").unwrap().len(), 2);
+        assert_eq!(normalize("a.exe\u{FF0C}A.exe; b.exe\n").unwrap().len(), 2);
         for input in ["C:\\Windows\\app.exe", "*.exe", "a\0.exe", "x/y"] {
             assert!(normalize(input).is_err());
         }

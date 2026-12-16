@@ -38,7 +38,7 @@ const FLAGS = ["--release", "--no-audit", "--audit-report-only"];
 const PASSED = ["--executable", "--probe", "--language", "--theme"];
 const passed = [];
 const names = [];
-let language = "zh-CN";
+let language = "en-US";
 let parityTolerance = 0;
 for (let i = 0; i < argv.length; i++) {
   if (FLAGS.includes(argv[i])) passed.push(argv[i]);

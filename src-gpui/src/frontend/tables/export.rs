@@ -197,7 +197,7 @@ mod tests {
                 field("name", CellKind::Name),
             ],
             rows: Arc::new(vec![
-                Row::startup(startup("a,\"b\"\r\nc"), "1".into(), "中文".into()),
+                Row::startup(startup("a,\"b\"\r\nc"), "1".into(), "Ωμέγα".into()),
                 Row::startup(startup("\t=1+1"), "2".into(), " @test".into()),
             ]),
             bits: false,
@@ -207,7 +207,7 @@ mod tests {
         table.save(&path).unwrap();
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
-            "\u{feff}command,name\r\n\"a,\"\"b\"\"\r\nc\",中文\r\n'\t=1+1,' @test\r\n"
+            "\u{feff}command,name\r\n\"a,\"\"b\"\"\r\nc\",Ωμέγα\r\n'\t=1+1,' @test\r\n"
         );
         table.rows = Arc::new(Vec::new());
         table.save(&path).unwrap();

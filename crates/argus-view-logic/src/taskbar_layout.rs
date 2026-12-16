@@ -62,7 +62,7 @@ pub struct Cell {
     pub widest: String,
     /// High enough to show amber, or critical: red.
     pub level: Level,
-    /// `value` says why there is none ("未开启"): in plain ink and as
+    /// `value` says why there is none ("Off"): in plain ink and as
     /// quiet as a unit, in every style.
     pub quiet: bool,
 }

@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::explorer::RestartError;
 use crate::hotkey::HotkeyError;
 use crate::settings::{
-    DesktopMonitorPatch, GraphicsAdapter, HistoryOptionsPatch, Language, Settings, SettingsView,
+    DesktopMonitorPatch, GraphicsAdapter, HistoryOptionsPatch, Settings, SettingsView,
     TaskbarMonitorPatch, Theme, ThresholdsPatch, TrayPatch,
 };
 use crate::tasks::{TaskError, TaskOptions};
@@ -554,9 +554,6 @@ pub enum AppCommand {
     ManagePrivilegedService {
         action: argus_service::ManageServiceAction,
     },
-    SetLanguage {
-        language: Language,
-    },
     SetTheme {
         theme: Theme,
     },
@@ -923,7 +920,6 @@ impl AppReply {
                 .map(Self::OptionalText)
                 .map_err(|_| decode_err()),
             "get_settings"
-            | "set_language"
             | "set_theme"
             | "complete_onboarding"
             | "set_whats_new"
@@ -1039,7 +1035,6 @@ impl AppCommand {
             Self::GetSettings => "get_settings",
             Self::PrivilegedServiceStatus => "privileged_service_status",
             Self::ManagePrivilegedService { .. } => "manage_privileged_service",
-            Self::SetLanguage { .. } => "set_language",
             Self::SetTheme { .. } => "set_theme",
             Self::AdministratorStatus => "administrator_status",
             Self::SetAdministratorMode { .. } => "set_administrator_mode",
@@ -1106,7 +1101,6 @@ impl AppCommand {
             self,
             Self::GetSettings
                 | Self::SetTheme { .. }
-                | Self::SetLanguage { .. }
                 | Self::SetInterval { .. }
                 | Self::SetPaused { .. }
                 | Self::SetHotkey { .. }
@@ -1277,7 +1271,6 @@ impl AppCommand {
                 | Self::SetInterval { .. }
                 | Self::SetPaused { .. }
                 | Self::SetTheme { .. }
-                | Self::SetLanguage { .. }
                 | Self::SetHardwareAcceleration { .. }
                 | Self::SetGraphicsAdapter { .. }
                 | Self::SetDesktopMonitor(_)

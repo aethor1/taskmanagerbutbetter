@@ -251,7 +251,7 @@ mod tests {
                 for failed in failed {
                     // What failed, without the cause.
                     let head = format_in(locale, failed, &[("name", &"x.exe"), ("error", &"")]);
-                    let head = head.trim().trim_end_matches(['.', '。', ':', '：']);
+                    let head = head.trim().trim_end_matches(['.', ':']);
                     for kind in KINDS {
                         let key = format!("actions.{group}.error.{kind}");
                         if !exists(locale, &key) {
@@ -465,9 +465,8 @@ mod tests {
         }
     }
 
-    /// What failed and why read as one notice in each language: the cause
-    /// follows with the language's own punctuation, never a second mark
-    /// after the first part's.
+    /// What failed and why read as one notice: the cause follows, never a
+    /// second mark after the first part's.
     #[test]
     fn a_failure_and_its_cause_read_as_one_notice() {
         crate::catalog::register();
@@ -487,7 +486,7 @@ mod tests {
                 }
             }
         }
-        const MARKS: [char; 8] = ['.', '。', ':', '：', '!', '！', '?', '？'];
+        const MARKS: [char; 4] = ['.', ':', '!', '?'];
         for locale in Locale::ALL {
             for key in &keys {
                 assert!(exists(locale, key), "{key} missing in {locale:?}");

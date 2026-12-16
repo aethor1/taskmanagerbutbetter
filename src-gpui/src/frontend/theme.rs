@@ -486,22 +486,16 @@ fn theme_list(key: &str) -> Vec<&'static str> {
 }
 
 /// The families of a kind's theme list after the one in use, then the
-/// interface language's CJK families, for the characters it lacks.
+/// fallback families, for the characters it lacks.
 fn fallbacks(kind: Kind) -> FontFallbacks {
     let locale = argus_core::i18n::locale();
     let key = (kind as u8, locale as u8);
     if let Some(cached) = FALLBACKS.with(|cache| cache.borrow().get(&key).cloned()) {
         return cached;
     }
-    let script = match locale {
-        argus_core::i18n::Locale::JaJp => "japanese",
-        argus_core::i18n::Locale::KoKr => "korean",
-        argus_core::i18n::Locale::ZhTw => "traditionalChinese",
-        // Segoe UI Variable has no Hebrew; Segoe UI does.
-        argus_core::i18n::Locale::HeIl => "hebrew",
-        argus_core::i18n::Locale::ArSa => "arabic",
-        _ => "fallback",
-    };
+    // The interface is English; the fallback families show the other
+    // scripts data may hold (process names, window titles, paths).
+    let script = "fallback";
     let fallbacks = FontFallbacks::from_fonts(argus_view_logic::fonts::fallbacks(
         &family(kind),
         &theme_list(kind.key()),
@@ -870,7 +864,6 @@ pub fn network(value: f64, bits: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use gpui_kit::gpui::LineWrapper;
 
     #[test]
     fn heat_is_limited_to_live_resource_usage() {
@@ -905,95 +898,5 @@ mod tests {
             super::bytes(2_199_023_255_552., false),
             crate::regional::numeric("2.0 TB".into())
         );
-    }
-
-    /// Every string in the Chinese and Japanese interface text.
-    fn cjk_strings() -> Vec<String> {
-        fn collect(value: &serde_json::Value, out: &mut Vec<String>) {
-            match value {
-                serde_json::Value::String(text) => out.push(text.clone()),
-                serde_json::Value::Array(items) => items.iter().for_each(|v| collect(v, out)),
-                serde_json::Value::Object(map) => map.values().for_each(|v| collect(v, out)),
-                _ => {}
-            }
-        }
-        let mut out = Vec::new();
-        for locale in ["zh-CN", "zh-TW", "ja-JP"] {
-            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../locales")
-                .join(locale);
-            for entry in std::fs::read_dir(dir).expect("CJK locale") {
-                let path = entry.expect("locale file").path();
-                if path.extension().is_some_and(|e| e == "json") {
-                    let text = std::fs::read_to_string(&path).expect("locale text");
-                    collect(&serde_json::from_str(&text).expect("locale JSON"), &mut out);
-                }
-            }
-        }
-        out
-    }
-
-    /// Wrapped Chinese text keeps punctuation with its text:
-    /// no line starts with closing punctuation or
-    /// ends with opening punctuation, while ideographs still break.
-    #[test]
-    fn cjk_text_respects_punctuation() {
-        let strings = cjk_strings();
-        assert!(!strings.is_empty());
-        let mut ideograph_breaks = 0;
-        for text in &strings {
-            let breaks: std::collections::HashSet<usize> =
-                LineWrapper::break_indices(text).collect();
-            let mut previous = None;
-            for (index, after) in text.char_indices() {
-                let Some(before) = previous.replace(after) else {
-                    continue;
-                };
-                // A space or a line feed always ends its line.
-                if before == ' ' || before == '\n' {
-                    continue;
-                }
-                let allowed = breaks.contains(&index);
-                assert!(
-                    !(allowed && "。，、）」』】》”：；！？…".contains(after)),
-                    "a line may start with {after:?} in {text:?}"
-                );
-                assert!(
-                    !(allowed && "（「『【《“".contains(before)),
-                    "a line may end with {before:?} in {text:?}"
-                );
-                let ideograph = |c: char| ('\u{4E00}'..='\u{9FFF}').contains(&c);
-                if allowed && ideograph(before) && ideograph(after) {
-                    ideograph_breaks += 1;
-                }
-            }
-        }
-        assert!(ideograph_breaks > 0);
-    }
-
-    /// The normal break rules for Chinese and Japanese text: small kana and
-    /// the prolonged sound mark may start a line, a quotation mark stays with
-    /// the text it encloses, ellipses and dashes stay together, and ideographs
-    /// break from Latin words without a space.
-    #[test]
-    fn cjk_breaks_follow_the_normal_rules() {
-        let allowed = |text: &str, before: &str| {
-            assert!(text.starts_with(before));
-            LineWrapper::break_indices(text).any(|index| index == before.len())
-        };
-        assert!(allowed("きゃく", "き"));
-        assert!(allowed("カード", "カ"));
-        let quoted = "选择“跟随系统”时";
-        assert!(!allowed(quoted, "选择“"));
-        assert!(allowed(quoted, "选择“跟"));
-        assert!(!allowed(quoted, "选择“跟随系统"));
-        assert!(!allowed("请稍候……完成", "请稍候"));
-        assert!(!allowed("请稍候……完成", "请稍候…"));
-        assert!(allowed("请稍候……完成", "请稍候……"));
-        assert!(allowed("中文——中文", "中文"));
-        assert!(!allowed("中文——中文", "中文—"));
-        assert!(allowed("使用GPU加速", "使用"));
-        assert!(allowed("使用GPU加速", "使用GPU"));
-        assert!(!allowed("使用GPU加速", "使用G"));
     }
 }

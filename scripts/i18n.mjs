@@ -1,13 +1,14 @@
-// Checks the translations in locales/ against the source (zh-CN) catalogs and
-// the code that uses them; run by `pnpm check` and CI. See docs/development/i18n.md.
+// Checks the catalogs in locales/ (English, en-US, the only language Argus
+// ships) and the code that uses them; run by `pnpm check` and CI.
 //
 //   node scripts/i18n.mjs           check, exit 1 on errors
 //   node scripts/i18n.mjs --unused  also list keys nothing seems to use
 //
-// - every locale has the source's namespaces and keys, and no others;
-// - a translation keeps the source's {placeholders} and <tags>; a locale may
-//   split a message with {count} into plural forms ({"one": …, "other": …});
-// - non-CJK translations contain no Han text except native language names;
+// - en-US is the only locale, and every list of languages in the code and the
+//   installer names it alone;
+// - a message with {count} may be split into the English plural forms
+//   ({"one": …, "other": …});
+// - the catalogs contain no Han text;
 // - native.json and the desktop catalogs share no key;
 // - every key the Rust code looks up (tr!("…")) exists, with the same placeholders;
 // - user-facing text is not written into the code: Chinese outside comments,
@@ -17,12 +18,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { macroCalls } from "./lib/rust-calls.mjs";
-import { maySpellCount, sharedKeys, textErrors } from "./lib/locale-validation.mjs";
+import { sharedKeys, textErrors } from "./lib/locale-validation.mjs";
 import { installerLanguages } from "./lib/installer-locales.mjs";
-import { terminology, terminologyErrors } from "./lib/terminology.mjs";
+import { terminology } from "./lib/terminology.mjs";
 
 const root = join(import.meta.dirname, "..");
-const SOURCE = "zh-CN";
+const SOURCE = "en-US";
 const PLURAL = new Set(["zero", "one", "two", "few", "many", "other"]);
 const HAN = /[㐀-鿿豈-﫿]/;
 
@@ -71,7 +72,8 @@ function load(locale) {
   return namespaces;
 }
 
-const placeholders = (text) => new Set([...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+const texts = (value) => (typeof value === "string" ? [value] : Object.values(value));
+const placeholders = (value) => new Set(texts(value).flatMap((text) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1])));
 const tags = (text) => [...text.matchAll(/<(\w+)>/g)].map((m) => m[1]).sort().join(",");
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 const list = (set) => [...set].map((x) => `{${x}}`).join(" ") || "none";
@@ -79,6 +81,7 @@ const list = (set) => [...set].map((x) => `{${x}}`).join(" ") || "none";
 const catalogs = new Map(locales.map((l) => [l, load(l)]));
 const source = catalogs.get(SOURCE);
 if (!source) throw new Error(`locales/${SOURCE} is missing`);
+if (locales.length !== 1) error("locales", `${SOURCE} must be the only locale, found ${locales.join(", ")}`);
 
 const registered = [...readFileSync(join(root, "crates/argus-view-logic/src/catalog.rs"), "utf8").matchAll(/register!\(\w+,\s*"([^"]+)"\)/g)].map(m => m[1]);
 const nativeLocales = [...readFileSync(join(root, "crates/argus-core/src/i18n.rs"), "utf8").matchAll(/#\[serde\(rename = "([^"]+)"\)\]/g)].map(m => m[1]);
@@ -90,57 +93,23 @@ if (nsisLanguages.length !== locales.length || !same(new Set(nsisLanguages), new
 for (const [locale, namespaces] of catalogs) {
   const months = namespaces.get("format")?.get("monthNames");
   if (typeof months !== "string" || months.trim().split(/\s+/u).length !== 12) error(`locales/${locale}/format.json`, "monthNames must contain twelve entries");
-  for (const tag of locales) {
-    const key = `languageName.${tag.replace("-", "")}`;
-    if (namespaces.get("common")?.get(key) !== source.get("common")?.get(key)) error(`locales/${locale}/common.json`, `${key} must keep its native name`);
-  }
 }
 
+const categories = new Intl.PluralRules(SOURCE).resolvedOptions().pluralCategories;
 for (const [ns, keys] of source) {
-  for (const [key, text] of keys) {
-    if (typeof text !== "string") error(`locales/${SOURCE}/${ns}.json`, `${key}: the source has no plural forms`);
-    else for (const message of textErrors(text, text, { key: `${ns}.${key}` })) error(`locales/${SOURCE}/${ns}.json`, `${key}: ${message}`);
-  }
-}
-
-for (const [locale, namespaces] of catalogs) {
-  if (locale === SOURCE) continue;
-  for (const ns of source.keys()) if (!namespaces.has(ns)) error(`locales/${locale}`, `${ns}.json is missing`);
-  for (const [ns, keys] of namespaces) {
-    const file = `locales/${locale}/${ns}.json`;
-    const base = source.get(ns);
-    if (!base) {
-      error(file, `no such namespace in ${SOURCE}`);
-      continue;
+  const file = `locales/${SOURCE}/${ns}.json`;
+  for (const [key, value] of keys) {
+    if (typeof value !== "string") {
+      if (!placeholders(value).has("count")) error(file, `${key}: plural forms need {count}`);
+      for (const category of categories) if (!(category in value)) error(file, `${key}: plural forms need "${category}"`);
+      for (const category of Object.keys(value)) if (!categories.includes(category)) error(file, `${key}: unused plural form "${category}"`);
     }
-    for (const key of base.keys()) if (!keys.has(key)) error(file, `${key} is missing`);
-    for (const [key, value] of keys) {
-      const original = base.get(key);
-      if (original === undefined) {
-        error(file, `${key} is not in ${SOURCE}`);
-        continue;
-      }
-      if (typeof original !== "string") continue;
-      const want = placeholders(original);
-      const forms = typeof value === "string" ? { text: value } : value;
-      if (typeof value !== "string") {
-        if (!want.has("count")) error(file, `${key}: plural forms need {count} in the source text`);
-        if (!("other" in value)) error(file, `${key}: plural forms need "other"`);
-        const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
-        for (const category of categories) if (!(category in value)) error(file, `${key}: plural forms need "${category}" for ${locale}`);
-        for (const category of Object.keys(value)) if (!categories.includes(category)) error(file, `${key}: unused plural form "${category}" for ${locale}`);
-      }
-      for (const [form, text] of Object.entries(forms)) {
-        const label = form === "text" ? key : `${key}.${form}`;
-        const got = placeholders(text);
-        // A plural form may spell its count out ("one process").
-        if (maySpellCount(locale, form) && want.has("count")) got.add("count");
-        if (!same(got, want)) error(file, `${label}: placeholders ${list(got)}, ${SOURCE} has ${list(want)}`);
-        if (tags(text) !== tags(original)) error(file, `${label}: tags differ from ${SOURCE}`);
-        if (!/^(zh|ja)(-|$)/.test(locale) && !(ns === "common" && key.startsWith("languageName.")) && HAN.test(text)) error(file, `${label}: untranslated Chinese text`);
-        if (/QZX\d|XZQ|\[ZX\d+XZ\]/.test(text)) error(file, `${label}: translation marker left in text`);
-        for (const message of textErrors(original, text, { key: `${ns}.${key}` })) error(file, `${label}: ${message}`);
-      }
+    const forms = typeof value === "string" ? { text: value } : value;
+    for (const [form, text] of Object.entries(forms)) {
+      const label = form === "text" ? key : `${key}.${form}`;
+      if (HAN.test(text)) error(file, `${label}: Chinese text in the English catalog`);
+      if (/QZX\d|XZQ|\[ZX\d+XZ\]/.test(text)) error(file, `${label}: translation marker left in text`);
+      for (const message of textErrors(text, text, { key: `${ns}.${key}` })) error(file, `${label}: ${message}`);
     }
   }
 }
@@ -149,21 +118,6 @@ for (const [locale, namespaces] of catalogs) {
 for (const key of [...Object.keys(terminology.exactLabels), ...Object.keys(terminology.localizedPhrases)]) {
   const dot = key.indexOf(".");
   if (!source.get(key.slice(0, dot))?.has(key.slice(dot + 1))) error("resources/terminology.json", `unknown catalog key: ${key}`);
-}
-
-// Website marketing and demo-only copy use the English message as their key.
-const siteDir = join(root, "website/src/locales");
-const siteSources = new Set();
-for (const name of readdirSync(siteDir).filter(name => name.endsWith(".json"))) {
-  const file = `website/src/locales/${name}`;
-  const messages = JSON.parse(readFileSync(join(siteDir, name), "utf8"));
-  for (const [original, text] of Object.entries(messages)) {
-    if (!siteSources.has(original)) {
-      for (const message of terminologyErrors(original, original)) error(file, `English source ${original}: ${message}`);
-      siteSources.add(original);
-    }
-    for (const message of terminologyErrors(original, text)) error(file, `${original}: ${message}`);
-  }
 }
 
 // ---- Code ----------------------------------------------------------------------------
@@ -270,7 +224,7 @@ if (process.argv.includes("--unused")) {
 
 if (errors.length) {
   console.error(errors.join("\n"));
-  console.error(`\n${errors.length} problem${errors.length === 1 ? "" : "s"}; see docs/development/i18n.md`);
+  console.error(`\n${errors.length} problem${errors.length === 1 ? "" : "s"}`);
   process.exit(1);
 }
-console.log(`i18n: ${locales.length} locales, ${[...source.values()].reduce((n, k) => n + k.size, 0)} keys each, OK`);
+console.log(`i18n: ${SOURCE}, ${[...source.values()].reduce((n, k) => n + k.size, 0)} keys, OK`);

@@ -24,18 +24,9 @@ const KO = "'Apple SD Gothic Neo','Malgun Gothic','Noto Sans CJK KR','Noto Sans 
 // One entry per README. `comma`: decimal comma, as Windows formats figures in
 // that region. `explorer` is how Task Manager names explorer.exe there;
 // `report` names the demo's spreadsheet.
+// English only, as Argus is.
 export const languages = [
-  { lang: "zh-CN", locale: "zh-CN", cjk: SC, comma: false, explorer: "Windows 资源管理器", report: "季度报告" },
-  { lang: "zh-TW", locale: "zh-TW", cjk: TC, comma: false, explorer: "Windows 檔案總管", report: "季度報告" },
   { lang: "en", locale: "en-US", cjk: SC, comma: false, explorer: "Windows Explorer", report: "Quarterly report" },
-  { lang: "es", locale: "es-ES", cjk: SC, comma: true, explorer: "Explorador de Windows", report: "Informe trimestral" },
-  { lang: "de", locale: "de-DE", cjk: SC, comma: true, explorer: "Windows-Explorer", report: "Quartalsbericht" },
-  { lang: "ja", locale: "ja-JP", cjk: JA, comma: false, explorer: "エクスプローラー", report: "四半期レポート" },
-  { lang: "ko", locale: "ko-KR", cjk: KO, comma: false, explorer: "Windows 탐색기", report: "분기 보고서" },
-  { lang: "fr", locale: "fr-FR", cjk: SC, comma: true, explorer: "Explorateur Windows", report: "Rapport trimestriel" },
-  { lang: "ru", locale: "ru-RU", cjk: SC, comma: true, explorer: "Проводник", report: "Квартальный отчёт" },
-  { lang: "tr", locale: "tr-TR", cjk: SC, comma: true, explorer: "Dosya Gezgini", report: "Üç aylık rapor" },
-  { lang: "pt-BR", locale: "pt-BR", cjk: SC, comma: true, explorer: "Explorador de Arquivos", report: "Relatório trimestral" },
 ];
 export const themes = ["light", "dark"];
 export const demos = ["processes", "performance", "history", "files", "rules", "ports"];

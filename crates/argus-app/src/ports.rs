@@ -36,7 +36,6 @@ pub trait ShellPort: Send + Sync {
     fn reveal_in_explorer(&self, path: &str) -> Result<(), String>;
     fn open_services_console(&self) -> Result<(), String>;
     fn pick_path(&self, folder: bool, task: Option<bool>) -> Option<String>;
-    fn apply_language(&self);
     fn apply_theme(&self, theme: Theme);
     fn apply_tray(&self, settings: &Settings);
     fn apply_taskbar_monitor(&self, monitor: &TaskbarMonitor);

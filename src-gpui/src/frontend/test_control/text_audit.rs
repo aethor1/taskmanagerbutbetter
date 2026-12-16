@@ -1,7 +1,7 @@
 //! `inspectText`: the text of one complete frame in each shown window that
 //! does not fit where it is drawn (`gpui::Window::request_text_audit`), so
 //! that a step file finds it without looking at a capture
-//! (docs/development/gpui/test-controls.md#检查与诊断).
+//! (docs/development/gpui/test-controls.md#inspection-and-diagnostics).
 //!
 //! The windows record a frame, and the findings are printed as `ui-text`:
 //! text that spills out of its box (`overflow`), is cut off by a box that

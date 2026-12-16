@@ -452,10 +452,6 @@ impl Desktop {
                 HostEvent::ThemeChanged { dark } => {
                     self.set_theme(dark, window, cx);
                 }
-                HostEvent::LanguageChanged => {
-                    changed = true;
-                    self.restyle_monitors(cx);
-                }
                 HostEvent::Blur => {
                     self.set_control_paused(false, window, cx);
                     self.hotkey_blur(window, cx);
@@ -1878,8 +1874,8 @@ impl Desktop {
             return;
         }
         // A letter or digit on the services list selects the next service
-        // whose name begins with it, a Chinese name by its pinyin, as the
-        // Services console does (issue #250).
+        // whose name begins with it, as the Services console does
+        // (issue #250).
         if self.nav.page == Page::Services
             && !typing
             && !m.control

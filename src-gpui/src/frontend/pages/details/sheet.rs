@@ -49,7 +49,7 @@ impl Fact {
     /// The text as it copies: a quiet part follows the reading.
     fn copied(&self) -> String {
         match &self.quiet {
-            Some(quiet) if quiet.starts_with([' ', '（', '(']) => {
+            Some(quiet) if quiet.starts_with([' ', '(']) => {
                 format!("{}{quiet}", self.text)
             }
             Some(quiet) => format!("{} {quiet}", self.text),

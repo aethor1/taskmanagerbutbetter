@@ -1,6 +1,5 @@
-//! The desktop registers its existing catalogs with the shared translation API.
-//! Setting the language stays in the interface (`catalog::set_locale` in
-//! `src-gpui`), which passes it on to the component library as well.
+//! The desktop registers its catalogs (English only) with the shared
+//! translation API.
 pub fn register() {
     use argus_core::i18n::{Locale, register_embedded_catalog};
     macro_rules! catalogs { ($locale:literal,$($name:literal),*) => { &[$(($name,include_str!(concat!("../../../locales/",$locale,"/",$name,".json")))),*] }; }
@@ -31,20 +30,7 @@ pub fn register() {
             );
         };
     }
-    register!(ZhCn, "zh-CN");
-    register!(ZhTw, "zh-TW");
     register!(EnUs, "en-US");
-    register!(EsEs, "es-ES");
-    register!(DeDe, "de-DE");
-    register!(JaJp, "ja-JP");
-    register!(KoKr, "ko-KR");
-    register!(FrFr, "fr-FR");
-    register!(RuRu, "ru-RU");
-    register!(TrTr, "tr-TR");
-    register!(PtBr, "pt-BR");
-    register!(HeIl, "he-IL");
-    register!(UkUa, "uk-UA");
-    register!(ArSa, "ar-SA");
 }
 
 #[cfg(test)]

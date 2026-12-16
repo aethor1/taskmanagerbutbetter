@@ -5,7 +5,7 @@
 //! background process, whoever signed it: Runtime Broker, the WMI provider
 //! host and the task host included. The list below is the one in Task
 //! Manager's image (Windows 11 26300); measured against it in
-//! `docs/architecture/core/process.md#分类`.
+//! `docs/architecture/core/process.md#names-icons-and-grouping`.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 /// The executables Task Manager always puts under "Windows processes", under

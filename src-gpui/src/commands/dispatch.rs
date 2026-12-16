@@ -32,14 +32,6 @@ pub enum OnMain {
 /// settings to do off it.
 pub fn execute_on_main(host: &Host, command: AppCommand) -> OnMain {
     match command {
-        AppCommand::SetLanguage { language } => {
-            let (view, unsaved) = commands::set_language(host, language);
-            OnMain::Saving {
-                reply: Ok(AppReply::Settings(view)),
-                unsaved,
-                command: "set_language",
-            }
-        }
         AppCommand::SetTheme { theme } => {
             let (view, unsaved) = commands::set_theme(host, theme);
             OnMain::Saving {
@@ -91,8 +83,7 @@ pub fn execute(host: &Host, command: AppCommand) -> Result<AppReply, HostActionE
     let app = host.app();
     let dir = host.history_dir();
     match command {
-        command @ (AppCommand::SetLanguage { .. }
-        | AppCommand::SetTheme { .. }
+        command @ (AppCommand::SetTheme { .. }
         | AppCommand::SetHotkey { .. }
         | AppCommand::SetHotkeyEnabled { .. }) => execute_on_main(host, command).complete(host),
         AppCommand::DesktopShell => Ok(AppReply::DesktopShell(commands::desktop_shell())),

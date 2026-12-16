@@ -196,20 +196,6 @@ pub fn compare(a: &str, b: &str) -> Ordering {
 mod tests {
     use super::*;
 
-    struct TestNumericProvider;
-
-    impl CollationProvider for TestNumericProvider {
-        fn sort_key(&self, locale: &Locale, text: &str) -> Option<Arc<[u8]>> {
-            let prefix = match locale {
-                Locale::ZhCn => 1u8,
-                _ => 2u8,
-            };
-            let mut out = vec![prefix];
-            out.extend_from_slice(text.to_lowercase().as_bytes());
-            Some(out.into())
-        }
-    }
-
     #[test]
     fn fallback_provider_orders_case_insensitively() {
         let fallback = FallbackCollationProvider;
@@ -220,15 +206,6 @@ mod tests {
         assert_eq!(
             compare_with(&fallback, &Locale::EnUs, "alpha", "BETA"),
             Ordering::Less
-        );
-    }
-
-    #[test]
-    fn explicit_provider_receives_locale_without_global_state() {
-        let provider = TestNumericProvider;
-        assert_ne!(
-            key_with(&provider, &Locale::ZhCn, "a"),
-            key_with(&provider, &Locale::EnUs, "a")
         );
     }
 

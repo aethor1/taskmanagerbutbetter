@@ -1,210 +1,39 @@
 //! User-facing text of the native layers (tray, errors, service messages),
-//! looked up by key in `locales/<locale>/native.json`, the same catalogs the
-//! UI's are kept beside. See `docs/development/i18n.md`.
+//! looked up by key in `locales/en-US/native.json`, the same catalog the UI's
+//! are kept beside (checked by `scripts/i18n.mjs`).
 //!
-//! The locale is process-wide. It starts as the one a parent process passed in
-//! [`ENV`] (helpers the GUI starts), otherwise the Windows display language;
-//! the GUI host then applies the user's choice. The privileged service and the
-//! elevated helpers never see that choice and keep the display language.
+//! Argus ships only English (en-US): every process uses it, whatever the
+//! Windows display language.
 
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU8, Ordering};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Locale {
-    #[serde(rename = "zh-CN")]
-    ZhCn,
-    #[serde(rename = "zh-TW")]
-    ZhTw,
     #[serde(rename = "en-US")]
     EnUs,
-    #[serde(rename = "es-ES")]
-    EsEs,
-    #[serde(rename = "de-DE")]
-    DeDe,
-    #[serde(rename = "ja-JP")]
-    JaJp,
-    #[serde(rename = "ko-KR")]
-    KoKr,
-    #[serde(rename = "fr-FR")]
-    FrFr,
-    #[serde(rename = "ru-RU")]
-    RuRu,
-    #[serde(rename = "tr-TR")]
-    TrTr,
-    #[serde(rename = "pt-BR")]
-    PtBr,
-    #[serde(rename = "he-IL")]
-    HeIl,
-    #[serde(rename = "uk-UA")]
-    UkUa,
-    #[serde(rename = "ar-SA")]
-    ArSa,
 }
 
 impl Locale {
-    /// The catalog every other one is translated from, and the fallback for a
-    /// missing key.
-    pub const SOURCE: Locale = Locale::ZhCn;
-    pub const ALL: [Locale; 14] = [
-        Self::ZhCn,
-        Self::ZhTw,
-        Self::EnUs,
-        Self::EsEs,
-        Self::DeDe,
-        Self::JaJp,
-        Self::KoKr,
-        Self::FrFr,
-        Self::RuRu,
-        Self::TrTr,
-        Self::PtBr,
-        Self::HeIl,
-        Self::UkUa,
-        Self::ArSa,
-    ];
+    /// The only catalog, and so the source of every text.
+    pub const SOURCE: Locale = Locale::EnUs;
+    pub const ALL: [Locale; 1] = [Self::EnUs];
 
     pub fn tag(self) -> &'static str {
         match self {
-            Locale::ZhCn => "zh-CN",
-            Locale::ZhTw => "zh-TW",
             Locale::EnUs => "en-US",
-            Locale::EsEs => "es-ES",
-            Locale::DeDe => "de-DE",
-            Locale::JaJp => "ja-JP",
-            Locale::KoKr => "ko-KR",
-            Locale::FrFr => "fr-FR",
-            Locale::RuRu => "ru-RU",
-            Locale::TrTr => "tr-TR",
-            Locale::PtBr => "pt-BR",
-            Locale::HeIl => "he-IL",
-            Locale::UkUa => "uk-UA",
-            Locale::ArSa => "ar-SA",
         }
-    }
-
-    pub fn from_tag(tag: &str) -> Option<Locale> {
-        let mut parts = tag.trim().split(['-', '_']);
-        let language = parts.next()?;
-        if language.eq_ignore_ascii_case("zh") {
-            let subtags: Vec<_> = parts.take_while(|part| part.len() > 1).collect();
-            // An explicit script takes precedence over the region.
-            for part in &subtags {
-                if part.eq_ignore_ascii_case("Hant") || part.eq_ignore_ascii_case("CHT") {
-                    return Some(Self::ZhTw);
-                }
-                if part.eq_ignore_ascii_case("Hans") || part.eq_ignore_ascii_case("CHS") {
-                    return Some(Self::ZhCn);
-                }
-            }
-            return Some(
-                if subtags.iter().any(|part| {
-                    ["TW", "HK", "MO"]
-                        .iter()
-                        .any(|region| part.eq_ignore_ascii_case(region))
-                }) {
-                    Self::ZhTw
-                } else {
-                    Self::ZhCn
-                },
-            );
-        }
-        Self::ALL
-            .into_iter()
-            .find(|locale| locale.tag()[..2].eq_ignore_ascii_case(language))
-    }
-
-    /// Regional variants share a catalog; Windows LANGIDs encode the primary
-    /// language in their low ten bits (including Spanish's multiple LCIDs).
-    pub fn from_langid(id: u16) -> Option<Self> {
-        match id & 0x3ff {
-            0x04 => Some(match id >> 10 {
-                0x01 | 0x03 | 0x05 | 0x1f => Self::ZhTw,
-                _ => Self::ZhCn,
-            }),
-            0x09 => Some(Self::EnUs),
-            0x0a => Some(Self::EsEs),
-            0x07 => Some(Self::DeDe),
-            0x11 => Some(Self::JaJp),
-            0x12 => Some(Self::KoKr),
-            0x0c => Some(Self::FrFr),
-            0x19 => Some(Self::RuRu),
-            0x1f => Some(Self::TrTr),
-            0x16 => Some(Self::PtBr),
-            0x0d => Some(Self::HeIl),
-            0x22 => Some(Self::UkUa),
-            0x01 => Some(Self::ArSa),
-            _ => None,
-        }
-    }
-
-    /// The display language, then the user's ordered fallback languages.
-    /// Regional formatting and the keyboard layout do not select UI text.
-    #[cfg(windows)]
-    pub fn system() -> Locale {
-        use windows::Win32::Globalization::{
-            GetUserDefaultUILanguage, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
-        };
-        use windows::core::PWSTR;
-        if let Some(locale) = Self::from_langid(unsafe { GetUserDefaultUILanguage() }) {
-            return locale;
-        }
-        let (mut count, mut size) = (0, 0);
-        unsafe {
-            if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut size).is_ok()
-                && size > 0
-                && size <= 65536
-            {
-                let mut buffer = vec![0u16; size as usize];
-                if GetUserPreferredUILanguages(
-                    MUI_LANGUAGE_NAME,
-                    &mut count,
-                    Some(PWSTR(buffer.as_mut_ptr())),
-                    &mut size,
-                )
-                .is_ok()
-                {
-                    for tag in buffer.split(|c| *c == 0).filter(|tag| !tag.is_empty()) {
-                        if let Some(locale) = Self::from_tag(&String::from_utf16_lossy(tag)) {
-                            return locale;
-                        }
-                    }
-                }
-            }
-        }
-        Self::EnUs
-    }
-
-    #[cfg(not(windows))]
-    pub fn system() -> Locale {
-        Self::EnUs
     }
 
     fn catalog(self) -> &'static HashMap<String, String> {
-        static CATALOGS: [OnceLock<HashMap<String, String>>; Locale::ALL.len()] =
-            [const { OnceLock::new() }; Locale::ALL.len()];
-        CATALOGS[self as usize].get_or_init(|| {
-            let json = match self {
-                Locale::ZhCn => include_str!("../../../locales/zh-CN/native.json"),
-                Locale::ZhTw => include_str!("../../../locales/zh-TW/native.json"),
-                Locale::EnUs => include_str!("../../../locales/en-US/native.json"),
-                Locale::EsEs => include_str!("../../../locales/es-ES/native.json"),
-                Locale::DeDe => include_str!("../../../locales/de-DE/native.json"),
-                Locale::JaJp => include_str!("../../../locales/ja-JP/native.json"),
-                Locale::KoKr => include_str!("../../../locales/ko-KR/native.json"),
-                Locale::FrFr => include_str!("../../../locales/fr-FR/native.json"),
-                Locale::RuRu => include_str!("../../../locales/ru-RU/native.json"),
-                Locale::TrTr => include_str!("../../../locales/tr-TR/native.json"),
-                Locale::PtBr => include_str!("../../../locales/pt-BR/native.json"),
-                Locale::HeIl => include_str!("../../../locales/he-IL/native.json"),
-                Locale::UkUa => include_str!("../../../locales/uk-UA/native.json"),
-                Locale::ArSa => include_str!("../../../locales/ar-SA/native.json"),
-            };
+        static CATALOG: OnceLock<HashMap<String, String>> = OnceLock::new();
+        CATALOG.get_or_init(|| {
+            let json = include_str!("../../../locales/en-US/native.json");
             let mut map = HashMap::new();
-            // The catalogs are checked by scripts/i18n.mjs; a broken one only
+            // The catalog is checked by scripts/i18n.mjs; a broken one only
             // leaves keys showing.
             if let Ok(value) = serde_json::from_str(json) {
                 flatten("", value, &mut map);
@@ -233,9 +62,6 @@ fn flatten(prefix: &str, value: serde_json::Value, out: &mut HashMap<String, Str
         _ => {}
     }
 }
-
-const UNSET: u8 = u8::MAX;
-static CURRENT: AtomicU8 = AtomicU8::new(UNSET);
 
 type Entries = HashMap<String, String>;
 type EmbeddedSections = &'static [(&'static str, &'static str)];
@@ -287,32 +113,9 @@ pub fn register_embedded_catalog(locale: Locale, sections: EmbeddedSections) {
     });
 }
 
-/// Set on a child process's command to have it use the parent's locale.
-pub const ENV: &str = "ARGUS_LOCALE";
-
+/// The language of all text: always English.
 pub fn locale() -> Locale {
-    match CURRENT.load(Ordering::Relaxed) {
-        UNSET => {
-            let initial = std::env::var(ENV)
-                .ok()
-                .and_then(|tag| Locale::from_tag(&tag))
-                .unwrap_or_else(Locale::system);
-            match CURRENT.compare_exchange(
-                UNSET,
-                initial as u8,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
-                Ok(_) => initial,
-                Err(n) => Locale::ALL[n as usize],
-            }
-        }
-        n => Locale::ALL[n as usize],
-    }
-}
-
-pub fn set_locale(locale: Locale) {
-    CURRENT.store(locale as u8, Ordering::Relaxed);
+    Locale::EnUs
 }
 
 /// The text for `key` in the current locale; use [`tr!`](crate::tr).
@@ -351,68 +154,24 @@ fn format_args(
     args: &[(&str, &dyn Display)],
     count: Option<&str>,
 ) -> String {
-    for candidate in [locale, Locale::EnUs, Locale::SOURCE] {
-        if let Some(count) = count {
-            for form in [plural(candidate, count), "other"] {
-                if let Some(template) = entry(candidate, &format!("{key}.{form}")) {
-                    return render(template, args);
-                }
+    if let Some(count) = count {
+        for form in [plural(count), "other"] {
+            if let Some(template) = entry(locale, &format!("{key}.{form}")) {
+                return render(template, args);
             }
         }
-        if let Some(template) = entry(candidate, key) {
-            return render(template, args);
-        }
+    }
+    if let Some(template) = entry(locale, key) {
+        return render(template, args);
     }
     key.to_owned()
 }
 
-/// CLDR cardinal categories for the supported languages. Counts are passed
-/// as raw numbers, before display formatting. Visible fractions matter in Russian.
-fn plural(locale: Locale, count: &str) -> &'static str {
-    let Ok(n) = count.parse::<f64>() else {
-        return "other";
-    };
-    if !n.is_finite() {
-        return "other";
-    }
-    let n = n.abs();
-    let integer = count
-        .trim_start_matches(['-', '+'])
-        .split('.')
-        .next()
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or(n.trunc() as u64);
-    let fraction = count
-        .split_once('.')
-        .is_some_and(|(_, digits)| !digits.is_empty());
-    match locale {
-        Locale::ZhCn | Locale::ZhTw | Locale::JaJp | Locale::KoKr => "other",
-        Locale::RuRu | Locale::UkUa if !fraction && n.fract() == 0. => {
-            match (integer % 10, integer % 100) {
-                (1, last) if last != 11 => "one",
-                (2..=4, last) if !(12..=14).contains(&last) => "few",
-                _ => "many",
-            }
-        }
-        Locale::HeIl if !fraction && n.fract() == 0. && integer == 1 => "one",
-        Locale::HeIl if !fraction && n.fract() == 0. && integer == 2 => "two",
-        Locale::HeIl if integer == 0 && fraction => "one",
-        Locale::ArSa if n.fract() == 0. => match integer {
-            0 => "zero",
-            1 => "one",
-            2 => "two",
-            _ if (3..=10).contains(&(integer % 100)) => "few",
-            _ if (11..=99).contains(&(integer % 100)) => "many",
-            _ => "other",
-        },
-        Locale::FrFr | Locale::PtBr if integer <= 1 => "one",
-        Locale::FrFr | Locale::EsEs | Locale::PtBr
-            if n != 0. && !fraction && n.fract() == 0. && integer.is_multiple_of(1_000_000) =>
-        {
-            "many"
-        }
-        Locale::EsEs | Locale::TrTr if n == 1. => "one",
-        Locale::EnUs | Locale::DeDe if n == 1. && !fraction => "one",
+/// The English (CLDR) cardinal category of a count passed as a raw number,
+/// before display formatting: "1" is singular, "1.0" is not.
+fn plural(count: &str) -> &'static str {
+    match count.trim_start_matches(['-', '+']) {
+        "1" => "one",
         _ => "other",
     }
 }
@@ -470,11 +229,8 @@ pub fn texts(locale: Locale) -> impl Iterator<Item = (&'static str, &'static str
 }
 
 fn lookup(locale: Locale, key: &str) -> &str {
-    [locale, Locale::EnUs, Locale::SOURCE]
-        .into_iter()
-        .find_map(|candidate| {
-            entry(candidate, key).or_else(|| entry(candidate, &format!("{key}.other")))
-        })
+    entry(locale, key)
+        .or_else(|| entry(locale, &format!("{key}.other")))
         .unwrap_or(key)
 }
 
@@ -521,150 +277,17 @@ mod tests {
     }
 
     #[test]
-    fn regions_and_scripts_resolve_without_changing_global_language() {
-        for (tag, locale) in [
-            ("ES-mx", Locale::EsEs),
-            ("de_AT", Locale::DeDe),
-            ("fr-CA", Locale::FrFr),
-            ("ja", Locale::JaJp),
-            ("ko", Locale::KoKr),
-            ("KO_kr", Locale::KoKr),
-            ("ru-KZ", Locale::RuRu),
-            ("tr", Locale::TrTr),
-            ("tr-CY", Locale::TrTr),
-            ("pt", Locale::PtBr),
-            ("pt-PT", Locale::PtBr),
-            ("he", Locale::HeIl),
-            ("uk-UA", Locale::UkUa),
-            ("uk", Locale::UkUa),
-            ("ar", Locale::ArSa),
-            ("AR_eg", Locale::ArSa),
-            ("zh-Hant-TW", Locale::ZhTw),
-            ("zh_HK", Locale::ZhTw),
-            ("zh-MO", Locale::ZhTw),
-            ("zh-TW", Locale::ZhTw),
-            ("zh-Hant-CN", Locale::ZhTw),
-            ("zh-Hans-TW", Locale::ZhCn),
-            ("zh-CHT", Locale::ZhTw),
-            ("zh-CHS", Locale::ZhCn),
-            ("zh-SG", Locale::ZhCn),
-            ("zh", Locale::ZhCn),
-            ("zh-CN-x-hant", Locale::ZhCn),
-            ("en-GB", Locale::EnUs),
-        ] {
-            assert_eq!(Locale::from_tag(tag), Some(locale));
-        }
-        for tag in ["", "system", "des", "it-IT"] {
-            assert_eq!(Locale::from_tag(tag), None);
-        }
-        for (id, locale) in [
-            (0x0c0a, Locale::EsEs),
-            (0x080a, Locale::EsEs),
-            (0x0807, Locale::DeDe),
-            (0x0c0c, Locale::FrFr),
-            (0x0411, Locale::JaJp),
-            (0x0412, Locale::KoKr),
-            (0x0419, Locale::RuRu),
-            (0x041f, Locale::TrTr),
-            (0x0416, Locale::PtBr),
-            (0x0816, Locale::PtBr),
-            (0x040d, Locale::HeIl),
-            (0x0422, Locale::UkUa),
-            (0x0401, Locale::ArSa),
-            (0x0c01, Locale::ArSa),
-            (0x0404, Locale::ZhTw),
-            (0x0c04, Locale::ZhTw),
-            (0x1404, Locale::ZhTw),
-            (0x7c04, Locale::ZhTw),
-            (0x0804, Locale::ZhCn),
-            (0x1004, Locale::ZhCn),
-            (0x0004, Locale::ZhCn),
-        ] {
-            assert_eq!(Locale::from_langid(id), Some(locale));
-        }
-        for locale in Locale::ALL {
-            assert_eq!(Locale::from_tag(locale.tag()), Some(locale));
-        }
-    }
-
-    #[test]
-    fn cardinal_rules_cover_zero_teens_decimals_and_millions() {
-        for (count, form) in [
-            ("0", "many"),
-            ("1", "one"),
-            ("2", "few"),
-            ("5", "many"),
-            ("11", "many"),
-            ("14", "many"),
-            ("21", "one"),
-            ("22", "few"),
-            ("25", "many"),
-            ("101", "one"),
-            ("1.0", "other"),
-            ("1.5", "other"),
-            ("-22", "few"),
-        ] {
-            assert_eq!(plural(Locale::RuRu, count), form, "{count}");
-            assert_eq!(plural(Locale::UkUa, count), form, "{count}");
-        }
-        for locale in [Locale::ZhCn, Locale::ZhTw, Locale::JaJp, Locale::KoKr] {
-            for count in ["0", "1", "2", "1.5"] {
-                assert_eq!(plural(locale, count), "other");
-            }
-        }
-        for locale in [Locale::FrFr, Locale::PtBr] {
-            for count in ["0", "0.5", "1", "1.5"] {
-                assert_eq!(plural(locale, count), "one", "{locale:?}: {count}");
-            }
-            assert_eq!(plural(locale, "2"), "other");
-        }
-        for locale in [Locale::FrFr, Locale::EsEs, Locale::PtBr] {
-            assert_eq!(plural(locale, "1000000"), "many");
-            assert_eq!(plural(locale, "1000000.0"), "other");
-        }
-        assert_eq!(plural(Locale::RuRu, "9007199254741021"), "one");
-        assert_eq!(plural(Locale::EsEs, "1.0"), "one");
-        for (count, form) in [
-            ("0", "zero"),
-            ("1", "one"),
-            ("1.0", "one"),
-            ("2", "two"),
-            ("3", "few"),
-            ("10", "few"),
-            ("11", "many"),
-            ("99", "many"),
-            ("100", "other"),
-            ("102", "other"),
-            ("103", "few"),
-            ("111", "many"),
-            ("1.5", "other"),
-            ("-3", "few"),
-        ] {
-            assert_eq!(plural(Locale::ArSa, count), form, "{count}");
-        }
+    fn english_cardinals() {
         for (count, form) in [
             ("0", "other"),
             ("1", "one"),
-            ("1.0", "one"),
+            ("-1", "one"),
+            ("1.0", "other"),
+            ("1.5", "other"),
             ("2", "other"),
-            ("1.5", "other"),
+            ("21", "other"),
         ] {
-            assert_eq!(plural(Locale::TrTr, count), form, "{count}");
-        }
-        for locale in [Locale::EnUs, Locale::DeDe] {
-            assert_eq!(plural(locale, "1.0"), "other");
-        }
-        for (count, form) in [
-            ("0", "other"),
-            ("1", "one"),
-            ("2", "two"),
-            ("3", "other"),
-            ("12", "other"),
-            ("0.5", "one"),
-            ("1.0", "other"),
-            ("2.5", "other"),
-        ] {
-            assert_eq!(plural(Locale::HeIl, count), form, "{count}");
+            assert_eq!(plural(count), form, "{count}");
         }
     }
 
@@ -678,10 +301,10 @@ mod tests {
 
     #[test]
     fn grouped_counts_keep_the_raw_plural_category() {
-        let args: [(&str, &dyn Display); 1] = [("count", &"1.021")];
-        let template = entry(Locale::RuRu, "installer.moreProcesses.one").unwrap();
+        let args: [(&str, &dyn Display); 1] = [("count", &"1,021")];
+        let template = entry(Locale::EnUs, "installer.moreProcesses.other").unwrap();
         assert_eq!(
-            format_args(Locale::RuRu, "installer.moreProcesses", &args, Some("1021")),
+            format_args(Locale::EnUs, "installer.moreProcesses", &args, Some("1021")),
             render(template, &args)
         );
     }

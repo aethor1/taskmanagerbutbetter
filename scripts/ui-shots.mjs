@@ -49,7 +49,7 @@ if (aboutOf(plan)) console.log(aboutOf(plan));
 const size = option("--width") ? [option("--width"), option("--height", option("--width"))] : (plan.window ?? null);
 
 const live = flag("--live") || needs.live;
-const language = option("--language", "zh-CN");
+const language = option("--language", "en-US");
 const stepFileName = basename(stepsFile, ".json");
 const allowlist = loadAllowlist();
 const auditEnabled = !flag("--no-audit") && needs.audit;
@@ -63,7 +63,7 @@ const [config] = testDirectories(identifier);
 mkdirSync(config, { recursive: true });
 writeFileSync(
   resolve(config, "settings.json"),
-  JSON.stringify({ language, theme: option("--theme", "dark"), closeToTray: false, ...needs.settings }),
+  JSON.stringify({ theme: option("--theme", "dark"), closeToTray: false, ...needs.settings }),
 );
 // The development build is enough to look at the interface; measure with --release.
 const source = option("--executable", flag("--release") ? "target/release/argus.exe" : "target/debug/argus.exe");

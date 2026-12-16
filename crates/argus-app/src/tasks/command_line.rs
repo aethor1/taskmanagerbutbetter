@@ -788,10 +788,10 @@ mod tests {
     #[test]
     fn start_is_given_the_target_and_arguments_as_they_are() {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
-        let copy = Copy::new("100% & ^ ! (é 文).exe", deadline);
+        let copy = Copy::new("100% & ^ ! (é Ω).exe", deadline);
         let target = copy.exe.to_string_lossy().into_owned();
         let sys = system_directory().unwrap();
-        let typed = format!(r#"{ECHO} /p a&b "c %PATH% e" (x) ^y !z! %PATH% é 文 😀 "u"#);
+        let typed = format!(r#"{ECHO} /p a&b "c %PATH% e" (x) ^y !z! %PATH% é Ω 😀 "u"#);
         // This run gives `start` ` /b` too (`run_start`), and with it what
         // `start` is given fills the most it takes.
         let given = |arguments: &str| {

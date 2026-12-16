@@ -387,9 +387,9 @@ mod tests {
     #[test]
     fn parses_quoted_unicode_hosts_and_runtime_roles() {
         let hint = Hint::parse(
-            r#""C:\Program Files\Runtime\msedgewebview2.exe" --embedded-browser-webview=1 --webview-exe-name="示例 Host.exe""#, // i18n-ignore
+            r#""C:\Program Files\Runtime\msedgewebview2.exe" --embedded-browser-webview=1 --webview-exe-name="Exemple Ωmega Host.exe""#,
         );
-        assert_eq!(hint.host.as_deref(), Some("示例 Host.exe")); // i18n-ignore
+        assert_eq!(hint.host.as_deref(), Some("Exemple Ωmega Host.exe"));
         assert_eq!(hint.role, WebViewRole::Browser);
         for (args, role) in [
             ("--type=renderer", WebViewRole::Renderer),

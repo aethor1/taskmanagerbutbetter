@@ -40,7 +40,7 @@ pub(super) const SECTIONS: [&str; 9] = [
 ];
 fn section_icon(section: &str) -> &'static str {
     match section {
-        "language" => "GlobeIcon",
+        "language" => "ThemeIcon",
         "startup" => "PowerIcon",
         "hotkey" => "KeyboardIcon",
         "privilege" => "ShieldIcon",
@@ -206,18 +206,6 @@ impl Desktop {
         let mut cards: Vec<SectionCard> = vec![];
         match section {
             "language" => {
-                let lang_title = label("settings.language.title");
-                cards.push(SectionCard::new(
-                    self.setting(
-                        "language",
-                        self.glyph("GlobeIcon"),
-                        lang_title.clone(),
-                        None,
-                        None,
-                        vec![self.language_select("settings-language", cx)],
-                    ),
-                    [lang_title],
-                ));
                 let themes = ["system", "light", "dark"]
                     .map(|value| (value, label(&format!("settings.theme.{value}"))));
                 let theme = String::from(self.held.settings.theme);

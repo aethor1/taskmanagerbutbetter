@@ -2,30 +2,15 @@
 //! page), after the website's changelog: a notice, an introduction, and the
 //! changes grouped by kind under their headings, each change with its bold
 //! label apart from its text. The headings are those of
-//! `resources/changelog.json`, which `scripts/release.mjs` writes, in every
-//! language of the changelog.
+//! `resources/changelog.json`, which `scripts/release.mjs` writes.
 
 use argus_core::i18n::Locale;
 use std::sync::OnceLock;
 
-/// The changelog compiled into the app in `locale`: one file per language,
-/// translated entry for entry from the Simplified Chinese one.
+/// The changelog compiled into the app in `locale` (English is the only one).
 pub(super) fn source(locale: Locale) -> &'static str {
     match locale {
-        Locale::ZhCn => include_str!("../../../changelog/zh-CN.md"),
-        Locale::ZhTw => include_str!("../../../changelog/zh-TW.md"),
         Locale::EnUs => include_str!("../../../changelog/en-US.md"),
-        Locale::EsEs => include_str!("../../../changelog/es-ES.md"),
-        Locale::DeDe => include_str!("../../../changelog/de-DE.md"),
-        Locale::JaJp => include_str!("../../../changelog/ja-JP.md"),
-        Locale::KoKr => include_str!("../../../changelog/ko-KR.md"),
-        Locale::FrFr => include_str!("../../../changelog/fr-FR.md"),
-        Locale::RuRu => include_str!("../../../changelog/ru-RU.md"),
-        Locale::TrTr => include_str!("../../../changelog/tr-TR.md"),
-        Locale::PtBr => include_str!("../../../changelog/pt-BR.md"),
-        Locale::HeIl => include_str!("../../../changelog/he-IL.md"),
-        Locale::UkUa => include_str!("../../../changelog/uk-UA.md"),
-        Locale::ArSa => include_str!("../../../changelog/ar-SA.md"),
     }
 }
 
@@ -52,8 +37,7 @@ const KINDS: [(&str, Kind); 6] = [
     ("known", Kind::Known),
 ];
 
-/// The headings of each kind in every language, in lower case (matched,
-/// never shown).
+/// The headings of each kind, in lower case (matched, never shown).
 fn headings() -> &'static [(Kind, Vec<String>)] {
     static HEADINGS: OnceLock<Vec<(Kind, Vec<String>)>> = OnceLock::new();
     HEADINGS.get_or_init(|| {
@@ -120,14 +104,14 @@ impl Note {
     }
 }
 
-/// Splits `**Label**：text` (or `: text`) into its label and text.
+/// Splits `**Label**: text` into its label and text.
 fn item(text: &str) -> Item {
     let text = text.trim();
     if let Some(rest) = text.strip_prefix("**")
         && let Some(end) = rest.find("**")
     {
         let after = &rest[end + 2..];
-        if let Some(body) = after.strip_prefix('：').or_else(|| after.strip_prefix(':')) {
+        if let Some(body) = after.strip_prefix(':') {
             return Item {
                 label: Some(rest[..end].trim().to_owned()),
                 body: body.trim().to_owned(),
@@ -214,22 +198,22 @@ pub(super) fn parse(notes: &str) -> Note {
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, Kind, Locale, Note, headings, parse, source};
+    use super::{Item, Kind, Locale, headings, parse, source};
 
     #[test]
     fn groups_changes_under_their_headings() {
         let note = parse(
-            "**此版本已撤回。**\n\n本版新增界面缩放。\n\n### 新功能\n\n- **界面缩放**：自定义比例。\n- **字体大小**: 可调整，\n  立即生效。\n\n### Fixes\n\n- Plain change ([#20](https://example.com))\n\n### 包含的更新\n\n- 包含 v0.3.1 的修复。\n",
+            "**This release was withdrawn.**\n\nThis release adds interface scaling.\n\n### Features\n\n- **Interface scale**: a custom ratio.\n- **Font size**: adjustable,\n  at once.\n\n### Fixes\n\n- Plain change ([#20](https://example.com))\n\n### Included changes\n\n- Includes the fixes of v0.3.1.\n",
         );
-        assert_eq!(note.notice.as_deref(), Some("此版本已撤回。"));
-        assert_eq!(note.intro, ["本版新增界面缩放。"]);
+        assert_eq!(note.notice.as_deref(), Some("This release was withdrawn."));
+        assert_eq!(note.intro, ["This release adds interface scaling."]);
         let kinds = note.groups.iter().map(|g| g.kind).collect::<Vec<_>>();
         assert_eq!(kinds, [Kind::Feature, Kind::Fix, Kind::Other]);
         assert_eq!(
             note.groups[0].items[1],
             Item {
-                label: Some("字体大小".into()),
-                body: "可调整， 立即生效。".into(),
+                label: Some("Font size".into()),
+                body: "adjustable, at once.".into(),
             }
         );
         assert_eq!(note.groups[1].items[0].label, None);
@@ -238,31 +222,31 @@ mod tests {
 
     #[test]
     fn a_bold_phrase_inside_text_is_no_label() {
-        let note = parse("### 修复\n\n- 修复 **某处** 的问题。\n");
+        let note = parse("### Fixes\n\n- Fixes a problem **somewhere**.\n");
         assert_eq!(note.groups[0].items[0].label, None);
-        assert_eq!(note.groups[0].items[0].body, "修复 **某处** 的问题。");
+        assert_eq!(
+            note.groups[0].items[0].body,
+            "Fixes a problem **somewhere**."
+        );
     }
 
     #[test]
-    fn headings_of_every_language_have_their_kind() {
+    fn headings_have_their_kind() {
         for (title, kind) in [
-            ("升级提示", Kind::Upgrade),
             ("Upgrading", Kind::Upgrade),
-            ("Hinweise zur Aktualisierung", Kind::Upgrade),
-            ("已知限制", Kind::Known),
+            ("Upgrade notes", Kind::Upgrade),
+            ("Known limitations", Kind::Known),
             ("Known issues", Kind::Known),
-            ("既知の問題", Kind::Known),
-            ("破坏性变更", Kind::Breaking),
+            ("Breaking changes", Kind::Breaking),
             ("Performance", Kind::Performance),
-            ("Производительность", Kind::Performance),
-            ("修正", Kind::Fix),
-            ("Nouvelles fonctionnalités", Kind::Feature),
-            ("Cambios incluidos", Kind::Other),
+            ("Bug fixes", Kind::Fix),
+            ("New features", Kind::Feature),
+            ("Included changes", Kind::Other),
         ] {
             let note = parse(&format!("### {title}\n\n- x\n"));
             assert_eq!(note.groups[0].kind, kind, "{title}");
         }
-        // A heading names one kind in every language.
+        // A heading names one kind.
         let all = headings()
             .iter()
             .flat_map(|(kind, names)| names.iter().map(move |name| (name, kind)));
@@ -288,42 +272,6 @@ mod tests {
         for locale in Locale::ALL {
             for (heading, body) in entries(source(locale)) {
                 assert!(parse(body).changes() > 0, "{locale:?}: {heading}");
-            }
-        }
-    }
-
-    /// The app lays every language out as it does the source: the same
-    /// releases, sections of the same kinds and the same changes, labelled
-    /// where the source's are.
-    #[test]
-    fn translations_match_the_source_entry_for_entry() {
-        let shape = |note: &Note| {
-            let groups = note.groups.iter().map(|group| {
-                let labels = group
-                    .items
-                    .iter()
-                    .map(|item| item.label.is_some())
-                    .collect::<Vec<_>>();
-                (group.kind, labels)
-            });
-            (
-                note.notice.is_some(),
-                note.intro.len(),
-                groups.collect::<Vec<_>>(),
-            )
-        };
-        let original = entries(source(Locale::SOURCE));
-        for locale in Locale::ALL {
-            let translated = entries(source(locale));
-            let headings =
-                |list: &[(&str, &str)]| list.iter().map(|(h, _)| h.to_string()).collect::<Vec<_>>();
-            assert_eq!(headings(&translated), headings(&original), "{locale:?}");
-            for ((heading, body), (_, theirs)) in translated.iter().zip(&original) {
-                assert_eq!(
-                    shape(&parse(body)),
-                    shape(&parse(theirs)),
-                    "{locale:?}: {heading}"
-                );
             }
         }
     }

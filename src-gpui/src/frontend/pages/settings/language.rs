@@ -1,54 +1,8 @@
-//! Language and appearance: the language choice, the process overview band,
-//! and the interface scale and font size boxes with their spin buttons.
+//! Appearance: the process overview band, and the interface scale and font size boxes with their spin buttons.
 use super::*;
 use crate::frontend::widgets::{ButtonExt, Tone};
-use crate::settings::Language;
 
 impl Desktop {
-    /// The language choice (also used by the onboarding).
-    pub(in crate::frontend) fn language_select(
-        &self,
-        id: &str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let languages = std::iter::once(Language::System)
-            .chain(
-                argus_core::i18n::Locale::ALL
-                    .into_iter()
-                    .map(Language::Locale),
-            )
-            .collect::<Vec<_>>();
-        let current = self.held.settings.language;
-        self.select(
-            id.to_owned(),
-            label("settings.language.title"),
-            languages
-                .iter()
-                .map(|language| match language {
-                    Language::System => label("common.languageSystem"),
-                    Language::Locale(locale) => label(&format!(
-                        "common.languageName.{}",
-                        locale.tag().replace('-', "")
-                    )),
-                })
-                .collect(),
-            languages.iter().position(|language| *language == current),
-            false,
-            move |this, index, window, cx| {
-                this.request(
-                    crate::app_command::AppCommand::SetLanguage {
-                        language: languages[index],
-                    },
-                    Some(Answer::Settings),
-                    crate::app_command::RequestMeta::default(),
-                    window,
-                    cx,
-                );
-            },
-            cx,
-        )
-    }
-
     pub(super) fn vitals_mode_setting(&self, cx: &mut Context<Self>) -> AnyElement {
         let modes = ["auto", "show", "hide"];
         let current = self.prefs.get::<String>("vitalsMode", "auto".into());

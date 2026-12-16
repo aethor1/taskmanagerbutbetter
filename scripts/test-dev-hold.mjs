@@ -20,7 +20,7 @@ const directories = [process.env.APPDATA, process.env.LOCALAPPDATA].map((base) =
 mkdirSync(directories[0], { recursive: true });
 writeFileSync(
   resolve(directories[0], "settings.json"),
-  JSON.stringify({ language: "en-US", theme: "dark", closeToTray: false, hotkeyEnabled: false, history: false, kernelSensors: false, updateCheck: false, rules: [], onboarding: 1, seenVersion: app.version }),
+  JSON.stringify({ theme: "dark", closeToTray: false, hotkeyEnabled: false, history: false, kernelSensors: false, updateCheck: false, rules: [], onboarding: 1, seenVersion: app.version }),
 );
 const marker = resolve("vendor/.dev-hold-test");
 const runs = resolve("target/native-dev/runs");
@@ -34,7 +34,7 @@ const hold = (...args) => {
 const child = spawn(process.execPath, ["scripts/desktop.mjs", "dev", "--hidden", "--identifier", id, "--stop-after", "120"], {
   windowsHide: true,
   stdio: ["ignore", "pipe", "pipe"],
-  env: { ...process.env, ARGUS_LOCALE: "en-US" },
+  env: { ...process.env },
 });
 let output = "";
 child.stdout.on("data", (chunk) => (output += chunk));

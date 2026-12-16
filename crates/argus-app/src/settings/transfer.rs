@@ -327,15 +327,14 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
-    use argus_core::i18n::Locale;
     use argus_core::rules::ProcessRule;
     use serde_json::{Value, json};
     use time::{OffsetDateTime, UtcOffset};
 
     use super::*;
     use crate::settings::{
-        DeskLayout, DeskStyle, GraphicsAdapter, Language, Metric, Reading, SelectedAdapter,
-        TaskbarSize, Theme, TrayIcon,
+        DeskLayout, DeskStyle, GraphicsAdapter, Metric, Reading, SelectedAdapter, TaskbarSize,
+        Theme, TrayIcon,
     };
 
     fn sample_time() -> OffsetDateTime {
@@ -593,7 +592,6 @@ mod tests {
     #[test]
     fn round_trip_preserves_transferable_settings_and_preferences() {
         let mut source = custom_local_settings();
-        source.language = Language::Locale(Locale::JaJp);
         source.theme = Theme::Dark;
         source.close_to_tray = false;
         source.tray_visible = false;

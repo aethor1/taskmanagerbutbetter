@@ -59,7 +59,7 @@ mod tests {
         assert_eq!(fold("Größe"), "größe");
         assert_eq!(fold("ПРОЦЕСС"), "процесс");
         assert!(contains("SVCHOST.EXE", &fold("svchost")));
-        assert!(contains("文字处理", &fold("处理")));
+        assert!(contains("Textverarbeitung", &fold("VERARBEITUNG")));
         assert!(contains("anything", ""));
         assert!(!contains("abc", "abcd"));
     }

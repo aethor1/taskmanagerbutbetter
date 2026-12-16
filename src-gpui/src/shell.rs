@@ -351,14 +351,6 @@ pub(super) fn sync_system_theme(app: &Host) {
     apply_theme(app, Theme::System);
 }
 
-pub fn apply_language(app: &Host) {
-    if let Some(window) = app.get_window("main") {
-        let _ = window.set_title(&app_title());
-    }
-    set_tray_tooltip(app, &app_title());
-    app.emit(HostEvent::LanguageChanged);
-}
-
 fn tray_usage(load: u8, memory: f64) -> (String, u8) {
     let memory = memory.round().clamp(0., 100.) as u8;
     let usage = argus_core::tr!("tray.tooltip", cpu = load, memory = memory);
@@ -664,12 +656,6 @@ pub fn cursor() -> [i32; 2] {
 /// it is not shown.
 pub fn taskbar_monitor_on() -> Option<(String, bool)> {
     taskbar::shown_on()
-}
-
-pub fn set_tray_tooltip(_app: &Host, text: &str) {
-    if let Some(worker) = RUNTIME.tray.lock().unwrap().clone() {
-        worker.title(text);
-    }
 }
 
 pub fn set_flyout_open(open: bool) {

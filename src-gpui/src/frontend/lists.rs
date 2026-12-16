@@ -1247,7 +1247,6 @@ mod tests {
                 Arc::new(serde_json::from_value(value).unwrap())
             })
             .collect();
-        let mut orders = Vec::new();
         for locale in Locale::ALL {
             list_spec.locale = locale;
             let rows = list_rows(
@@ -1256,8 +1255,7 @@ mod tests {
                 &Default::default(),
             );
             let keys: Vec<_> = rows.iter().map(|row| row.key.to_string()).collect();
-            // As the column shows the source in the list's language, whatever
-            // the process's.
+            // As the column shows the source.
             let mut expected = locations.map(|location| {
                 let shown =
                     argus_core::i18n::text_in(locale, &format!("startup.location.{location}"));
@@ -1268,13 +1266,6 @@ mod tests {
             });
             expected.sort_by(|(a, _), (b, _)| a.cmp(b));
             assert_eq!(keys, expected.map(|(_, key)| key), "{locale:?}");
-            orders.push(keys);
         }
-        // Not the internal names' order everywhere.
-        assert!(
-            orders.iter().any(|keys| {
-                !keys.is_sorted_by(|a, b| a.split('|').next() <= b.split('|').next())
-            })
-        );
     }
 }

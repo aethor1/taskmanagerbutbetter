@@ -22,7 +22,6 @@ use argus_core::details::{self, ProcessDetails};
 use argus_core::filelock;
 use argus_core::filelock::LockReport;
 use argus_core::history::{self, HistoryUsage};
-use argus_core::i18n::Locale;
 use argus_core::rules::ProcessRule;
 use argus_core::services::{ServiceAction, ServiceCatalog, ServiceInfo, StartType};
 #[cfg(windows)]
@@ -41,8 +40,8 @@ use crate::sampler::{ClearHistoryError, Control, Sampler, StorageController};
 use crate::settings::transfer::{self, ImportedConfig, TransferError, TransferOp};
 use crate::settings::{
     BACKGROUND_INTERVALS, DesktopMonitorPatch, GraphicsAdapter, HistoryLeftBehind,
-    HistoryOptionsPatch, Language, Settings, SettingsStore, TaskbarMonitorPatch, Theme,
-    ThresholdsPatch, TrayPatch, Unsaved,
+    HistoryOptionsPatch, Settings, SettingsStore, TaskbarMonitorPatch, Theme, ThresholdsPatch,
+    TrayPatch, Unsaved,
 };
 use crate::tasks::TaskError;
 
@@ -767,20 +766,6 @@ pub fn control_process_window(
 
 pub fn reveal_in_explorer(shell: &dyn ShellPort, path: String) -> Result<(), String> {
     shell.reveal_in_explorer(&path)
-}
-
-/// Switches the language at once; the change is left to save
-/// (`SettingsStore::save`) off the interface thread.
-pub fn set_language(
-    store: &SettingsStore,
-    shell: &dyn ShellPort,
-    language: Language,
-    apply_catalog: impl FnOnce(Locale),
-) -> Unsaved {
-    let unsaved = store.change(move |s| s.language = language);
-    apply_catalog(language.resolve());
-    shell.apply_language();
-    unsaved
 }
 
 /// Switches the theme at once; the change is left to save

@@ -1,6 +1,6 @@
 {
   "sections": {
-    "language": "Language and appearance",
+    "language": "Appearance",
     "startup": "Startup and tray",
     "hotkey": "Keyboard shortcuts",
     "privilege": "Permissions",
@@ -36,10 +36,6 @@
   "holdOrder": {
     "title": "Pause sorting while hovering",
     "desc": "Readings keep updating; rows re-sort once the pointer leaves the list."
-  },
-  "language": {
-    "title": "Display language",
-    "notSaved": "The language was changed but couldn't be saved; Argus may return to the previous language the next time it starts. {error}"
   },
   "theme": {
     "title": "Theme",
@@ -616,7 +612,7 @@
     "noMatch": "No matching fonts",
     "sampleTitle": "Processes and performance",
     "sample": "Follow processes, performance and history in real time, and find the programs that use resources.",
-    "lacksScript": "This font lacks some characters of the interface language. They use the system fonts.",
+    "lacksScript": "This font lacks some characters of the interface. They use the system fonts.",
     "proportionalDigits": "The digits of this font differ in width, so changing readings may shift sideways.",
     "notMonospaced": "This font is not monospaced, so the characters of paths and addresses do not line up in columns.",
     "apply": "Apply"

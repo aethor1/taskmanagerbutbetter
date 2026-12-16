@@ -22,17 +22,6 @@ impl Desktop {
         if let Some(mode) = control["motion"].as_str() {
             self.preference("motion.chartMode", json!(mode), window, cx);
         }
-        if let Some(language) = control["language"].as_str()
-            && let Ok(language) = serde_json::from_value(json!(language))
-        {
-            self.request(
-                crate::app_command::AppCommand::SetLanguage { language },
-                Some(Answer::Settings),
-                crate::app_command::RequestMeta::default(),
-                window,
-                cx,
-            );
-        }
         // A name that is no page's is left out, as an unknown key is.
         if let Some(page) = control["page"].as_str().and_then(Page::named) {
             self.act(FrontendAction::Page(page), window, cx);

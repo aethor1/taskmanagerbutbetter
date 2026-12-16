@@ -1167,7 +1167,7 @@ mod tests {
             None,
         );
         assert!(layout.runs.len() >= 2);
-        layout.runs[0].text = "文 A ↓".into();
+        layout.runs[0].text = "Ω A ↓".into();
         for (index, light) in [false, true, true, false].into_iter().enumerate() {
             if index == 2 {
                 layout.runs[1].text = "4.7".into();
@@ -1345,7 +1345,7 @@ mod tests {
                 wave(0.38, 0.22, 0.4),
             ),
             reading(
-                "内存",
+                "Memory",
                 "72%",
                 "100%",
                 false,

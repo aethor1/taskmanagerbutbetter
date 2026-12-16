@@ -41,7 +41,6 @@ mkdirSync(config, { recursive: true });
 writeFileSync(
   join(config, "settings.json"),
   JSON.stringify({
-    language: "zh-CN",
     theme: "dark",
     onboarding: 1,
     seenVersion: JSON.parse(readFileSync("resources/app.json")).version,

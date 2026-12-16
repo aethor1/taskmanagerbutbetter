@@ -106,7 +106,6 @@ pub enum HostEvent {
     ThemeChanged {
         dark: bool,
     },
-    LanguageChanged,
     Blur,
     Restored(RestoredInfo),
     HotkeyChanged,
@@ -158,7 +157,6 @@ impl HostEvent {
     pub fn trace_name(&self) -> &'static str {
         match self {
             Self::ThemeChanged { .. } => "argus-theme",
-            Self::LanguageChanged => "argus-language",
             Self::Blur => "argus-blur",
             Self::Restored(_) => "argus-restored",
             Self::HotkeyChanged => "argus-hotkey-changed",
@@ -186,7 +184,6 @@ impl HostEvent {
         matches!(
             (self, other),
             (Self::ThemeChanged { .. }, Self::ThemeChanged { .. })
-                | (Self::LanguageChanged, Self::LanguageChanged)
                 | (Self::TaskbarCut, Self::TaskbarCut)
                 | (Self::TaskbarReach, Self::TaskbarReach)
                 | (Self::TaskbarAdjust, Self::TaskbarAdjust)

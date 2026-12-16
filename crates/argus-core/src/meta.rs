@@ -762,7 +762,7 @@ mod category_tests {
 
     #[test]
     fn version_strings_preserve_unicode_and_trim_whitespace_with_or_without_nul() {
-        let expected = "工具 🦀";
+        let expected = "Wérkzeug 🦀";
         for value in [format!(" \t{expected}\r\n"), format!(" \t{expected}\r\n\0")] {
             let value: Vec<_> = value.encode_utf16().collect();
             assert_eq!(version_string(&value).as_deref(), Some(expected));

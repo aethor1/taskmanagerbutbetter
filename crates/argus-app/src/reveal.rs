@@ -686,7 +686,7 @@ mod tests {
     fn a_path_survives_the_helper_command_line() {
         for path in [
             r"C:\Program Files\App\app.exe",
-            r"D:\工具\100% 完成\%TEMP%\a b.exe",
+            r"D:\Wérkzeug\100% Ωmega\%TEMP%\a b.exe",
             r"\\server\share\x.exe",
         ] {
             let encoded = encode(path);

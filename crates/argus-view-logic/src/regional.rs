@@ -146,11 +146,12 @@ pub fn parse_decimal(text: &str) -> Option<f64> {
         .trim()
         .chars()
         .map(|c| match c {
-            '０'..='９' => char::from_u32(c as u32 - '０' as u32 + '0' as u32).unwrap(),
-            '．' => '.',
-            '，' => ',',
-            '－' | '−' => '-',
-            '＋' => '+',
+            // Full-width digits, point, comma, minus and plus.
+            '\u{FF10}'..='\u{FF19}' => char::from_u32(c as u32 - 0xFF10 + '0' as u32).unwrap(),
+            '\u{FF0E}' => '.',
+            '\u{FF0C}' => ',',
+            '\u{FF0D}' | '\u{2212}' => '-',
+            '\u{FF0B}' => '+',
             _ => c,
         })
         .collect();
@@ -289,7 +290,10 @@ mod tests {
         for invalid in ["1.234,5", "1,234.5", "12 5", "1,2,3", "NaN", "inf"] {
             assert_eq!(parse_with_separator(invalid, ","), None);
         }
-        assert_eq!(parse_decimal("１２．５"), Some(12.5));
+        assert_eq!(
+            parse_decimal("\u{FF11}\u{FF12}\u{FF0E}\u{FF15}"),
+            Some(12.5)
+        );
     }
 
     #[test]

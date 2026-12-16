@@ -1,10 +1,10 @@
-// Adding and removing catalog keys in every language at once, at the same
-// place in each file (scripts/locale-keys.mjs).
+// Adding and removing catalog keys (scripts/locale-keys.mjs). Argus ships
+// only English (en-US); the code still handles a locales folder of several.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const SOURCE = "zh-CN";
+export const SOURCE = "en-US";
 const PLURAL = new Set(["zero", "one", "two", "few", "many", "other"]);
 
 const isText = (value) => typeof value === "string" && value.length > 0;
@@ -98,7 +98,6 @@ export function plan(root, edits) {
       const unknown = given.filter((locale) => !locales.includes(locale));
       assert(!missing.length, `${key}: no text for ${missing.join(", ")}`);
       assert(!unknown.length, `${key}: ${unknown.join(", ")} ${unknown.length > 1 ? "are" : "is"} not a language of ${root}`);
-      assert(typeof edit.texts[SOURCE] === "string", `${key}: the ${SOURCE} source has no plural forms`);
       const want = [...placeholders(edit.texts[SOURCE])].sort().join(",");
       for (const locale of locales) {
         // A plural form may spell its count out ("one process"); the checker knows which languages may.

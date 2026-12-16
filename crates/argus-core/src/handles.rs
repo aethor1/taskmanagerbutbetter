@@ -786,8 +786,8 @@ mod tests {
         ] {
             assert!(validate_paths(&[path.into()]).is_err(), "{path:?}");
         }
-        assert!(validate_paths(&[r"D:\工作\文件.txt".into()]).is_ok());
-        assert!(validate_paths(&[r"\\?\D:\工作".into()]).is_ok());
+        assert!(validate_paths(&[r"D:\Wérk\Fïle Ω.txt".into()]).is_ok());
+        assert!(validate_paths(&[r"\\?\D:\Wérk".into()]).is_ok());
     }
     #[test]
     fn directory_matching_has_a_component_boundary() {

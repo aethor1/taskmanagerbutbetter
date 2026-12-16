@@ -35,7 +35,7 @@ export function guideFixture(fixture) {
   return fixture;
 }
 
-export function guideStepsFor(language = "zh-CN") {
+export function guideStepsFor(language = "en-US") {
   return {
     about:
       "使用指南的截图（`scripts/guide-shots.mjs`）：以 README 的模拟桌面和 1280 × 800 的窗口，依次截取进程树（展开 Windows 资源管理器并选中 Microsoft Edge）、性能页的 CPU 概览、服务页、启动页、连接页、历史页、设置页，以及托盘的快捷面板和桌面监控。",
@@ -85,4 +85,4 @@ export function guideStepsFor(language = "zh-CN") {
   };
 }
 
-export const guideSteps = guideStepsFor("zh-CN");
+export const guideSteps = guideStepsFor("en-US");

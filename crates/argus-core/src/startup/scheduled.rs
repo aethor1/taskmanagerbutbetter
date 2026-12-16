@@ -715,7 +715,10 @@ mod tests {
     #[test]
     fn account_names_with_multibyte_prefixes_are_classified() {
         // An unresolved account also belongs to OtherUser.
-        assert_eq!(classify_account("用户审计", None), Some(Subject::OtherUser));
+        assert_eq!(
+            classify_account("Ωμέγα audit", None),
+            Some(Subject::OtherUser)
+        );
         assert_eq!(resolve_account_sid("s-1-5-18").as_deref(), Some("S-1-5-18"));
     }
 

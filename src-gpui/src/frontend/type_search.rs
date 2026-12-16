@@ -367,16 +367,16 @@ mod tests {
     fn a_composition_follows_the_query() {
         assert_eq!(end_of(""), 0..0);
         assert_eq!(end_of("chrome"), 6..6);
-        // UTF-16 units, as the platform counts them.
-        assert_eq!(end_of("微信"), 2..2);
+        // UTF-16 units, as the platform counts them (two Han characters).
+        assert_eq!(end_of("\u{5FAE}\u{4FE1}"), 2..2);
         assert_eq!(end_of("a😀"), 3..3);
     }
 
     #[test]
     fn a_composition_ends_committed_or_cancelled() {
         assert_eq!(settled("ab", "abni", true), Settled::Composing);
-        assert_eq!(settled("ab", "ab你", false), Settled::Committed);
-        assert_eq!(settled("", "你", false), Settled::Committed);
+        assert_eq!(settled("ab", "ab\u{4F60}", false), Settled::Committed);
+        assert_eq!(settled("", "\u{4F60}", false), Settled::Committed);
         assert_eq!(settled("ab", "ab", false), Settled::Cancelled);
         assert_eq!(settled("", "", false), Settled::Cancelled);
     }

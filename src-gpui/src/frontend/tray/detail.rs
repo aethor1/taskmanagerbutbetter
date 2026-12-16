@@ -140,7 +140,7 @@ pub(in crate::frontend) struct Detail {
     /// Its recent values, 0–1 and oldest first: a pair's two.
     curves: Vec<Vec<f32>>,
     /// Three more figures: their names and values, and whether a value
-    /// says why there is none ("未开启"), shown quieter.
+    /// says why there is none ("Off"), shown quieter.
     stats: Vec<(String, String, bool)>,
     /// Why the processor's temperature is missing, under the figures.
     sensors: Option<SensorNote>,

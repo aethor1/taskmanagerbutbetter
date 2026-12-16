@@ -52,7 +52,7 @@ fn reading_part(name: impl IntoElement, now: impl IntoElement, name_width: f32) 
 }
 
 /// What a metric's row is called: its device ("CPU") and its reading on it
-/// ("温度"), as the monitors' readings are named on this page.
+/// ("Temperature"), as the monitors' readings are named on this page.
 fn reading_names(metric: Metric) -> (String, String) {
     let device = match metric {
         Metric::Cpu | Metric::CpuTemperature | Metric::CpuClock | Metric::CpuPower => {

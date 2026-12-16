@@ -141,15 +141,15 @@ fn text_width(
 
 /// `width` rounded up to whole device pixels at `scale`, for a box that
 /// holds a text that wide: a width given as it is gets rounded to the
-/// nearest device pixel, which can be less than the text needs ("内存" at
-/// 13 px is 32.5 device pixels at 125 %, its box 32), and a truncated text
+/// nearest device pixel, which can be less than the text needs (a word
+/// 26 px wide is 32.5 device pixels at 125 %, its box 32), and a truncated text
 /// then ends in an ellipsis.
 fn whole_pixels(width: f32, scale: f32) -> f32 {
     ceil_to_device_pixel(width, scale) / scale
 }
 
 /// The room between pieces of a value: before a unit, and before a figure
-/// after one ("5 天 14 小时").
+/// after one ("5 d 14 h").
 fn spacing(unit: bool) -> f32 {
     if unit { 2. } else { 4. }
 }
@@ -247,7 +247,7 @@ fn tint(gauge: &Gauge, p: &Palette) -> Hsla {
 }
 
 /// What a reading is called beside its group's first: the metric's option
-/// on the components page ("温度", "用量").
+/// on the components page ("Temperature", "Usage").
 fn option(gauge: &Gauge) -> String {
     label(&format!(
         "components.metric.{}.option",
@@ -1034,8 +1034,8 @@ mod tests {
         assert_eq!(split("3.94 GHz"), [("3.94", false), ("GHz", true)]);
         assert_eq!(split("3,94 GHz"), [("3,94", false), ("GHz", true)]);
         assert_eq!(
-            split("5 天 14 小时"),
-            [("5", false), ("天", true), ("14", false), ("小时", true)]
+            split("5 d 14 h"),
+            [("5", false), ("d", true), ("14", false), ("h", true)]
         );
         assert_eq!(split("42% TDP"), [("42", false), ("% TDP", true)]);
         // A space between digits groups thousands.

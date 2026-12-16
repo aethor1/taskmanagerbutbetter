@@ -409,18 +409,6 @@ impl Desktop {
                             .text_color(p.muted)
                             .child(label("onboarding.welcome.body")),
                     )
-                    .child(
-                        self.onboarding_row(
-                            label("onboarding.welcome.language"),
-                            None,
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(8.))
-                                .child(icon("GlobeIcon", p.muted))
-                                .child(self.language_select("onboarding-language", cx)),
-                        ),
-                    )
                     .child(self.onboarding_row(label("settings.theme.title"), None, themes));
             }
             "display" => {

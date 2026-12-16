@@ -1644,7 +1644,7 @@ mod tests {
             let mut cache = CellValues::default();
             cache.configure(&rows, Page::Processes, false, &leaks, cx);
             cache.prepare_name(0, &rows[0], None);
-            for change in 0..7 {
+            for change in 0..6 {
                 cache.get(0, &rows[0], &field);
                 cache.prepare(cx);
                 assert_eq!(cache.value_count(), 1);
@@ -1654,16 +1654,9 @@ mod tests {
                     2 => Theme::global_mut(cx).font_size = px(20.),
                     3 => Theme::global_mut(cx).font_family = "test-family".into(),
                     4 => Theme::global_mut(cx).colors.foreground = rgb(0xabcdef).into(),
-                    // Simulate cached metadata from another font scale/locale
-                    // without changing process-wide locale or font settings.
-                    5 => cache.style.as_mut().unwrap().key.small_font = px(99.),
-                    _ => {
-                        let locale = cache.style.as_mut().unwrap();
-                        locale.key.locale = *argus_core::i18n::Locale::ALL
-                            .iter()
-                            .find(|locale| **locale != argus_core::i18n::locale())
-                            .unwrap();
-                    }
+                    // Simulate cached metadata from another font scale
+                    // without changing process-wide font settings.
+                    _ => cache.style.as_mut().unwrap().key.small_font = px(99.),
                 }
                 cache.prepare(cx);
                 assert_eq!(cache.value_count(), 0);

@@ -69,7 +69,6 @@ pub fn scan_local(paths: Vec<String>) -> HandleReport {
         |request| {
             let mut command = Command::new(&exe);
             command
-                .env(argus_core::i18n::ENV, argus_core::i18n::locale().tag())
                 .arg(WORKER_ARG)
                 .arg(serde_json::to_string(request).expect("serialize handle request"));
             command

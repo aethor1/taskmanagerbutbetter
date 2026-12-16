@@ -3,11 +3,11 @@
 //!
 //! `std::io::Error` and `windows::core::Error` print the system message in
 //! the Windows display language (`FormatMessageW` with language 0), which is
-//! not the language Argus's interface may be set to. Text for the interface
+//! not necessarily English, the language of Argus's interface. Text for the interface
 //! is looked up here instead, from the code, in this order:
 //!
-//! 1. the interface language and the regional variants that share its
-//!    catalog ([`languages`]), each only if its language pack is installed;
+//! 1. English, the interface language, and its regional variants
+//!    ([`languages`]), each only if its language pack is installed;
 //! 2. Windows's own order (language 0: the thread's and the user's display
 //!    language, then the system's, then English);
 //! 3. nothing: callers show the code alone ([`hresult_text`], [`io_error`]).
@@ -20,26 +20,13 @@ use crate::i18n::{self, Locale};
 /// The language id that leaves the choice to Windows.
 const WINDOWS_ORDER: u16 = 0;
 
-/// Windows language ids to ask for first, for one interface language: its
-/// own, then the regional variants [`Locale::from_langid`] maps to the same
-/// catalog. Windows keeps a message table per installed language pack only,
-/// and a neutral sublanguage (`0x0004`) finds none of them.
+/// Windows language ids to ask for first, for the interface language
+/// (English): US English, then UK English. Windows keeps a message table per
+/// installed language pack only, and a neutral sublanguage (`0x0009`) finds
+/// none of them.
 pub fn languages(locale: Locale) -> &'static [u16] {
     match locale {
-        Locale::ZhCn => &[0x0804, 0x1004],
-        Locale::ZhTw => &[0x0404, 0x0c04, 0x1404],
         Locale::EnUs => &[0x0409, 0x0809],
-        Locale::EsEs => &[0x0c0a, 0x080a, 0x040a],
-        Locale::DeDe => &[0x0407],
-        Locale::JaJp => &[0x0411],
-        Locale::KoKr => &[0x0412],
-        Locale::FrFr => &[0x040c, 0x0c0c],
-        Locale::RuRu => &[0x0419],
-        Locale::TrTr => &[0x041f],
-        Locale::PtBr => &[0x0416, 0x0816],
-        Locale::HeIl => &[0x040d],
-        Locale::UkUa => &[0x0422],
-        Locale::ArSa => &[0x0401],
     }
 }
 
@@ -231,7 +218,8 @@ mod tests {
             let ids = languages(locale);
             assert!(!ids.is_empty(), "{locale:?}");
             for &id in ids {
-                assert_eq!(Locale::from_langid(id), Some(locale), "{id:#06x}");
+                // The primary language (low ten bits) is English.
+                assert_eq!(id & 0x3ff, 0x09, "{id:#06x}");
             }
         }
     }
@@ -255,17 +243,17 @@ mod tests {
     #[test]
     fn the_first_language_with_a_message_wins() {
         let mut asked = Vec::new();
-        let found = find(ACCESS_DENIED, Locale::ZhTw, |_, language| {
+        let found = find(ACCESS_DENIED, Locale::EnUs, |_, language| {
             asked.push(language);
-            (language == 0x0c04).then(|| "  found\r\n".to_owned())
+            (language == 0x0809).then(|| "  found\r\n".to_owned())
         });
         assert_eq!(found.as_deref(), Some("found"));
-        assert_eq!(asked, [0x0404, 0x0c04]);
+        assert_eq!(asked, [0x0409, 0x0809]);
     }
 
     #[test]
     fn a_missing_language_falls_back_to_the_windows_order() {
-        let found = find(ACCESS_DENIED, Locale::JaJp, |_, language| {
+        let found = find(ACCESS_DENIED, Locale::EnUs, |_, language| {
             (language == WINDOWS_ORDER).then(|| "display language".to_owned())
         });
         assert_eq!(found.as_deref(), Some("display language"));
@@ -274,7 +262,7 @@ mod tests {
     #[test]
     fn a_blank_message_counts_as_none() {
         let mut asked = 0;
-        let found = find(ACCESS_DENIED, Locale::DeDe, |_, language| {
+        let found = find(ACCESS_DENIED, Locale::EnUs, |_, language| {
             asked += 1;
             Some(
                 if language == WINDOWS_ORDER {
@@ -286,7 +274,7 @@ mod tests {
             )
         });
         assert_eq!(found.as_deref(), Some("x"));
-        assert_eq!(asked, 2);
+        assert_eq!(asked, 3);
     }
 
     /// Each language joins the message and the code in its own words; the

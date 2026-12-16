@@ -353,11 +353,8 @@ impl Desktop {
                     self.finish_hotkey(true, true, window, cx);
                 }
             }
-            // Both take effect before they are saved (`OnMain::Saving`): a
-            // failure here is the save alone, the switch stands.
-            "set_language" => {
-                self.notify_toast(ToastKind::Error, wrapped("settings.language.notSaved"))
-            }
+            // Takes effect before it is saved (`OnMain::Saving`): a failure
+            // here is the save alone, the switch stands.
             "set_theme" => self.notify_toast(ToastKind::Error, wrapped("settings.theme.notSaved")),
             "set_autostart" => self.notify_toast(
                 ToastKind::Error,

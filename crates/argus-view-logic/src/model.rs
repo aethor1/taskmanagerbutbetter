@@ -2794,7 +2794,7 @@ mod tests {
         assert!(contains_folded("System Idle Process", "idle"));
         assert!(contains_folded("SVCHOST.EXE", "svchost.exe"));
         assert!(!contains_folded("abc", "abcd"));
-        assert!(contains_folded("文字处理", "处理"));
+        assert!(contains_folded("ωμέγα verarbeitung", "μέγα"));
         assert!(contains_folded("anything", ""));
 
         assert!(pid_starts_with(0, "0"));

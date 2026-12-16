@@ -168,24 +168,10 @@ pub fn fallbacks(family: &str, list: &[&str], script: &[&str]) -> Vec<String> {
 }
 
 /// Characters the interface language writes beyond basic Latin, which a
-/// family must have to show the interface's text in its own face. Simplified
-/// and traditional Chinese each take forms the other (and Japanese) lacks.
-/// Characters to look up, never shown: not catalog text.
+/// family must have to show the interface's text in its own face: none, as
+/// the interface is English.
 pub fn script_sample(locale: Locale) -> &'static str {
     match locale {
-        Locale::ZhCn => "进程设置简体", // i18n-ignore
-        Locale::ZhTw => "處理設定繁體", // i18n-ignore
-        Locale::JaJp => "あア設定",     // i18n-ignore
-        Locale::KoKr => "한글설정",
-        Locale::RuRu => "ЖжЯяЁё",
-        Locale::HeIl => "אבגשת",
-        Locale::UkUa => "ІіЇїЄєҐґ",
-        Locale::ArSa => "عربيةءآأؤئ",
-        Locale::DeDe => "ÄÖÜäöüß",
-        Locale::FrFr => "éèêàçœ",
-        Locale::TrTr => "çğıİöşü",
-        Locale::PtBr => "ãõçáéíóúâêôà",
-        Locale::EsEs => "ñáéíóú¿¡",
         Locale::EnUs => "",
     }
 }
@@ -227,7 +213,7 @@ mod tests {
             saved(&json!("  Microsoft YaHei UI ")),
             Some("Microsoft YaHei UI".into())
         );
-        assert_eq!(saved(&json!("微软雅黑")), Some("微软雅黑".into()));
+        assert_eq!(saved(&json!("Yahei Lokal")), Some("Yahei Lokal".into()));
         assert_eq!(saved(&json!("")), None);
         assert_eq!(saved(&json!("   ")), None);
         assert_eq!(saved(&Value::Null), None);
@@ -243,11 +229,11 @@ mod tests {
 
     #[test]
     fn queries_match_either_name_without_case_or_spaces() {
-        let yahei = family("Microsoft YaHei UI", "微软雅黑 UI", false);
+        let yahei = family("Microsoft YaHei UI", "Yahei Lokal UI", false);
         assert!(yahei.matches(""));
         assert!(yahei.matches("yahei"));
         assert!(yahei.matches("YAHEI ui"));
-        assert!(yahei.matches("雅黑"));
+        assert!(yahei.matches("lokal"));
         assert!(!yahei.matches("consolas"));
     }
 
@@ -255,12 +241,12 @@ mod tests {
     fn listed_families_match_names_in_any_case() {
         let families = [
             family("Consolas", "Consolas", true),
-            family("Microsoft YaHei", "微软雅黑", false),
+            family("Microsoft YaHei", "Yahei Lokal", false),
         ];
         assert_eq!(listed(&families, "Consolas").unwrap().name, "Consolas");
         assert_eq!(listed(&families, "consolas").unwrap().name, "Consolas");
         assert_eq!(
-            listed(&families, "微软雅黑").unwrap().name,
+            listed(&families, "Yahei Lokal").unwrap().name,
             "Microsoft YaHei"
         );
         assert!(listed(&families, "Contoso Sans").is_none());
@@ -376,9 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn every_language_but_english_has_characters_to_check() {
-        for locale in Locale::ALL {
-            assert_eq!(script_sample(locale).is_empty(), locale == Locale::EnUs);
-        }
+    fn english_needs_no_characters_beyond_basic_latin() {
+        assert!(script_sample(Locale::EnUs).is_empty());
     }
 }
