@@ -1,384 +1,353 @@
-# 曲线与时间轴
+# Charts and timelines
 
-本页说明实时曲线与历史曲线的设计：采样与显示节拍、纹理缓存、图表层与网格布局、Windows 合成、局部重绘、**历史**页的时间轴，以及磁盘与网络的速率量程。
+This page describes the design of live and historical charts: sampling and display cadence, texture caching, chart layers and grid layout, Windows compositing, partial repaints, the **History** page timeline, and disk and network rate scales.
 
-## 采样与显示
+## Sampling and display
 
-图表使用快照的采样时间。相邻有效读数按单调三次贝塞尔曲线连接，明确缺失的读数形成断点。窗口最小化或隐藏期间若只延长了采样间隔，恢复时仍按实际时间连接前后样本。设备历史按稳定标识区分，进程与应用的 CPU、内存历史在首次采样时开始记录。
+Charts use each snapshot's sample timestamp. Adjacent valid readings are connected with monotone cubic Bézier curves, while explicit missing readings create gaps. If minimizing or hiding the window only lengthens the sampling interval, restoring the window still connects surrounding samples by their actual timestamps. Device history is keyed by stable identifiers, and process and app CPU and memory histories start recording on their first sample.
 
-[动画参数](../../resources/motion.json)控制时间窗、显示延迟和绘制节拍。**曲线动画**设置的四档模式按以下节拍绘制：
+[Motion configuration](../../resources/motion.json) controls the time window, display delay, and render cadence. The four modes of **Chart animations** render at the following cadences:
 
-| 模式 | 绘制节拍 |
+| Mode | Render cadence |
 | --- | --- |
-| **流畅** | 跟随显示器 |
-| **均衡** | 以 60 Hz 为目标，按整数个显示周期倒计时唤醒，跳过中间垂直同步 |
-| **省电** | 按下一物理像素步进时刻定时唤醒 |
-| **关闭** | 到达新采样时更新 |
+| **Smooth** | Follows the display refresh rate |
+| **Balanced** | Targets 60 Hz, waking after an integer number of display periods to skip intermediate vblanks |
+| **Power saving** | Schedules a timed wakeup for the next physical-pixel step |
+| **Off** | Updates only when a new sample arrives |
 
-**均衡**模式经 `Window::on_next_frame_after_vblanks` 在高刷新率显示器上跳过无需呈现的中间刷新周期；**省电**模式在距下一整像素步进尚有余量时改用后台精确计时器调度，避免每秒百余次空转 `WM_PAINT`。暂停刷新会冻结显示时间，窗口隐藏或数据过期时停止持续绘制。
+**Balanced** mode skips unnecessary intermediate refresh cycles on high-refresh-rate displays via `Window::on_next_frame_after_vblanks`; **Power saving** mode uses a high-precision background timer when time remains before the next whole-pixel step, avoiding over a hundred idle `WM_PAINT` cycles per second. Pausing updates freezes display time, and hiding the window or stale data stops continuous rendering.
 
-实时曲线每帧计算悬停圆点的位置，高度按八分之一设备像素绘制。平缓曲线的高度仍落在同一位置时，可复用已显示的圆点。指针静止时文字每 100 ms 刷新，收到新采样或移动指针时立即刷新。在省电与关闭模式下，文字随曲线更新。
+Live charts compute the hover dot's position every frame and draw its height to one-eighth of a device pixel. When a flat curve keeps the height at the same subpixel position, the already-drawn dot is reused. While the pointer is stationary, text refreshes every 100 ms, and immediately when a new sample arrives or the pointer moves. In **Power saving** and **Off** modes, text updates along with the chart.
 
-完整可见、上方没有其他前景遮挡的圆点可缓存八个纵向位置的图像。曲线滚动时由 Windows 合成器移动圆点并选取对应图像。圆点被裁剪、与其他前景交叠或缓存预算不足时，按当前帧的实际位置与提示框一起绘制。
+Under hardware rendering, a fully visible dot with no foreground occluding it can cache eight vertical subpixel variants. As the chart scrolls, the Windows compositor moves the dot and selects the matching variant. When the dot is clipped, overlaps other foreground elements, or exceeds the cache budget, it is drawn with the tooltip at its exact position for the current frame.
 
-关闭曲线动画后，实时曲线只随采样推进。新数据到达时，旧纹理可能先平移一次，再由新纹理替换。图表层用 `Window::mark_sample_only_charts` 标记当前帧，软件渲染器据此清除移动记录，省去为短暂平移重建合成图层的开销。重新开启动画后，渲染器从新一帧开始判断曲线是否持续移动。
+## Visible range and texture cache
 
-## 可见范围与纹理缓存
+The rasterizer first clips segments to the visible time window with one-eighth of a window of scroll margin on each side, then computes dash patterns, strokes, and bitmap dimensions. Even if two samples are days apart, bitmap width is determined solely by the display area. Texture rows are allocated only for visible curves, fills, and filter fringes. Sidebar previews clipped outside the viewport retain their clip bounds and render once they re-enter the viewport.
 
-栅格器先把线段裁到可见时间窗，两侧各留八分之一个窗口的滚动余量，再计算虚线、描边与位图尺寸。即使两次采样相隔数天，位图宽度仍由显示区域决定。只为可见曲线、填充和滤波边缘分配纹理行。侧栏预览被裁到视口外时保留其裁剪范围，重新进入视口后再绘制。
+### Texture dimensions and VRAM budget
 
-### 纹理尺寸与显存额度
+A single bitmap is at most 16,384 texels per side, and output pixels plus temporary parallel-drawing buffers reserve at most 128 MiB combined. Oversized viewports step down rasterization density progressively. In-flight builds and completed textures waiting for the UI share a 192 MiB budget across all charts, resuming once space is freed.
 
-单张位图每边最多 16,384 个纹素，输出像素与并行绘制的临时缓冲合计最多预留 128 MiB。超大视口逐档降低栅格密度。所有图表的在途构建和等待界面接收的结果共用 192 MiB 额度，空间释放后继续绘制。
+When a Windows process overview card's chart reaches 65,536 physical pixels, vector anti-aliasing runs at native device-pixel density; smaller overview charts continue at 2x density. Native-density large charts store horizontal phases at device-pixel spacing over uniform backgrounds, while thin lines and complex background columns keep finer sampling.
 
-Windows 进程概况卡的图框达到 65,536 个物理像素时，以设备像素密度进行矢量抗锯齿。较小的概况图继续使用双倍密度。原生密度大图在均匀底色上按设备像素存放横向相位，细线和复杂背景列继续使用更细的采样。
+On Windows, color images and single-channel curves larger than standard 1024 px atlas pages receive dedicated pages aligned to 64 texels. Small long-lived icons, dots, and mini sparklines are kept out of dedicated wide pages so page switches or chart redraws do not pin large VRAM pages; dots and card fade sprites have separate capacity caps and are reclaimed on hide.
 
-Windows 为超出常规 1024 px 图集页的彩色图像和单通道曲线按 64 个纹素对齐分配专用页面。小尺寸的长生命周期图标、圆点与迷你趋势图不放入专用宽幅页面，避免跨切页或曲线重绘钉住大页显存；圆点与卡片渐隐精灵另设容量上限并在隐藏时回收。
+When the last tile is removed from a page, the page leaves the active atlas; within the same upload batch, a new tile with matching physical dimensions and pixel format can reuse that texture and its shader resource view. Up to 8 pages (16 MiB total) are staged, and remaining empty pages are freed at present time. Hiding the window, resizing, or rebuilding the graphics device also clears staged pages.
 
-移除最后一个图块后，页面退出活动图集；同一批上传里，物理尺寸与像素格式相同的新图块可复用这张纹理及其着色器资源视图。最多暂存 8 页、合计 16 MiB，开始呈现时释放剩余空页。窗口隐藏、尺寸变化或图形设备重建时也会清空这些页。
+Both standard 1024 px image pages and dedicated pages participate in staging. On each sample, small charts remove their old tiles before drawing the new batch, leaving the page empty in between; reusing the same texture prevents process overview cards and multi-core grids from destroying and recreating atlas textures on every sample. Empty pages are never kept across presents, so switching pages or hiding the window holds no extra VRAM.
 
-常规的 1024 px 图像页与专用页面同样暂存。一次采样的各条小曲线先全部移除旧图块，再绘制新的一批，页面在两者之间是空的；沿用同一张纹理后，进程概况卡与多核网格不再随每次采样销毁并新建图集纹理。空页不跨越呈现保留，切换页面或隐藏窗口后不占用显存。
+Windows draws vector paths using the upstream path-tile pipeline instead of allocating a full-window MSAA texture. Full-frame repaints allocate a depth buffer on demand for upstream opaque-rectangle pre-passes and unbind it once drawn; it is freed on hide and recreated on resize. Partial repairs, scroll copies, static-prefix/animated-suffix split draws, and chart compositing draw in painter's order without a depth buffer.
 
-Windows 以上游的路径瓦片管线绘制矢量路径，不再建立全窗口的多重采样纹理。整帧重绘时按需建立一张深度缓冲，供上游的不透明矩形预绘制使用，画完即解除绑定；窗口隐藏后释放，调整尺寸后按新视口重建。局部修补、滚动复制、静态前缀与动画后缀的分段绘制及图表合成按绘制顺序绘制，不使用深度缓冲。
+### Rasterization
 
-### 栅格化
+When data, scale, stroke width, color, or display density changes, the background normally re-rasterizes curves at 2x device-pixel density. On Windows, a single chart reaching 1,048,576 physical pixels renders with anti-aliasing at native device resolution to avoid storing four texels per screen pixel. When the combined visible area of a chart layer reaches the same threshold, any chart in it of at least 65,536 physical pixels also renders at native resolution. This bounds multi-core grid overhead as a group while keeping sidebar previews supersampled.
 
-数据、量程、线宽、颜色或显示密度变化时，后台通常按两倍设备像素密度重新栅格化曲线。Windows 上单图达到 1,048,576 个物理像素时，按设备原生分辨率抗锯齿绘制，避免为每个屏幕像素存储四个纹素。图表层的可见面积合计达到同一阈值时，其中至少占 65,536 个物理像素的图也按原生分辨率绘制。这样多核网格按整组控制开销，侧栏小预览仍保留超采样。
+Large textures are trimmed horizontally to valid readings and time tick lines, preserving strokes and scroll margins. Small charts keep a fixed width so they can reuse same-sized atlas pages when sampling begins. The left edge of each texture aligns to an integer texel on the timeline, keeping the same sampling phase for a given timestamp across subsequent samples.
 
-大纹理横向裁至有效读数和时钟刻线，保留描边与滚动余量。小图保留固定宽度，刚开始采样时可复用同尺寸的图集页。纹理左缘对齐到时间轴的整纹素位置，同一时刻在后续采样中保持相同的采样相位。
+Windows preserves premultiplied color and performs 2D area-coverage filtering per destination pixel, treating out-of-bounds samples as transparent. At native density, interior texels filter in a single bilinear tap. Fill masks ramp linearly across the full chart height from the series opacity at the top (30% by default) down to zero at the bottom.
 
-Windows 保留预乘颜色，按目标像素的覆盖面积做二维过滤，图外按透明像素处理。原生密度下，图块内部用一次双线性采样完成过滤。填充遮罩按整张图的高度，从顶部的序列不透明度（默认 30%）线性降到底部的零。
+On Windows, when the line, fill, and moving tick lines in a chart share a single RGB color, the CPU blends layer alphas by band and stores 1 byte of coverage per texel. Monochrome and color charts use the same band boundaries so curve-edge anti-aliasing stays identical. Monochrome charts pick parallelism within a 12 MiB per-chart temporary color and mask budget, drawing at least one band. The atlas uploads as R8, and both regular drawing and chart compositing apply the chart color after sampling. Charts with multiple RGB colors continue to use premultiplied BGRA.
 
-Windows 上，同一图内的线条、填充和随图移动的刻线共用一种 RGB 颜色时，CPU 按带混合各层透明度，保留每纹素 1 字节的覆盖率。单色图与彩色图沿用相同的分带边界，使曲线边缘的抗锯齿一致。单色图按每图 12 MiB 的临时彩色缓冲和遮罩预算选择并行数，至少绘制一带。图集以 R8 上传，普通绘制和图表合成都在采样后应用图表颜色。含不同 RGB 颜色的图表继续使用预乘 BGRA。
+Both paths for monochrome charts blend the chart color with the background using 8-bit rounded coverage and round only once at the end; regular drawing uses a non-premultiplied alpha blend state for this. Blending premultiplied colors causes the blender to round color and alpha separately, making the vertical fill gradient oscillate by one step between adjacent bands and form visible horizontal stripes. Because composited frames previously rounded only once, full repaints and composited frames disagreed on band placement, causing stripes to flicker on every sample and pointer movement.
 
-单色图的两条路径都把图表颜色按取整到 8 位的覆盖率与底色混合，只在最后取整一次；普通绘制为此使用非预乘透明度的混合状态。按预乘颜色混合时，混合器先把颜色与透明度分别取整，填充的纵向渐变在相邻色带之间来回跳一个色阶，形成可见的横纹。合成帧当时只取整一次，与完整重绘的色带不同，每次采样和指针在图上移动时两种画面交替，横纹随之闪烁。
+Because the fill gradient spans only a few dozen steps across hundreds of rows, rounding each row to the nearest step still produces a one-step terrace every dozen or so rows. The shader therefore applies ordered dithering by screen row: the threshold is the bit-reversal of the row index (256-row period), nudging the blended result up or down by at most one step before rounding so the local average matches the exact gradient. Because the threshold does not vary by column, composited strips match full repaints regardless of horizontal offset, and the fill interior stays steady while scrolling.
 
-填充的渐变在数百行内只跨几十个色阶，逐行取整到最近的色阶仍会每隔十余行出现一道一个色阶的台阶。着色器因此按屏幕行做有序抖动：阈值取行号的位反转（256 行一个周期），把混合结果推高或压低至多一个色阶再取整，局部平均与精确渐变一致。阈值不随列变化，合成条带无论移到哪一列都与完整重绘一致，曲线滚动时填充内部保持不变。
+The offset is carried by the chart color: during regular drawing the shader does not know the destination pixel, and a single coverage step shifts each channel by less than one step. Each channel offsets inward toward the valid range (bright channels downward, dark channels upward) so channels at 255 or 0 still dither fully, shifting the fill mean by half a step; fully opaque pixels are not dithered. Multi-color charts are not dithered.
 
-偏移由图表颜色承担：普通绘制时着色器不知道下方像素，而覆盖率的一个色阶移动各通道都不足一个色阶。每个通道朝取值范围内偏移（亮通道向下、暗通道向上），取值为 255 或 0 的通道也能完整抖动，填充平均偏移半个色阶；完全不透明的像素不抖动。含不同 RGB 颜色的图表不抖动。
+### Drawing tasks and presentation
 
-### 绘制任务与呈现
+Large textures are rasterized in horizontal strips in parallel on a persistent `BandPool` thread pool (one thread per 128K pixels, up to 8 threads, reclaimed after 5 seconds idle), avoiding per-sample thread creation and `d3d10warp.dll` attach overhead. Each chart's series set has at most one in-flight task; window resizes or content changes cancel stale tasks while preserving the displayed curve and last valid dash phase.
 
-大纹理按横条交由持久 `BandPool` 线程池并行绘制（每 128K 像素一线程，最多八个，空闲 5 秒回收），省去逐次采样创建线程与 `d3d10warp.dll` 挂接开销。每张图的同一组序列最多有一个在途任务；窗口尺寸或内容变化时取消过期任务，保留已显示曲线与最近有效虚线相位。
+On first display, presentation waits up to 250 ms so the new texture appears in the same frame as the page. When **Chart animations** is **Off**, the curve, fill, hover reading, and timeline hold the previous sample until the new texture is ready, then swap together on the same frame. Switching series discards stale results.
 
-首次显示时等待新纹理与页面同帧呈现，上限为 250 ms。**曲线动画**设为**关闭**时，新纹理就绪前，曲线、填充、悬停读数与时间轴保持上一份采样，新纹理就绪后在同一帧一起切换。切换序列后丢弃过期结果。
+## Page transitions and grid layout
 
-## 页面切换与网格布局
+Pages and charts lay out at their target positions. `ChartLayer` reuses each chart's bounds and clip rect and updates translation in the same frame as the page; the details pane uses the same offset and clip for its content and charts.
 
-页面与图表按目标位置布局。`ChartLayer` 复用各图的位置和裁剪范围，与页面在同一帧更新平移；详情窗格使用同一位移和裁剪绘制内容与曲线。
+### Overview cards
 
-### 概况卡片
+Charts on the **Processes** page overview cards fade out beneath the numeric readings. During texture generation, the line and fill begin appearing at 22% of chart width and reach full configured opacity at 66%. The page draws matching faded scale lines with the scale label on the right.
 
-**进程**页概况卡片的曲线在读数下方渐隐。生成曲线纹理时，线条和填充从图宽的 22% 处开始显现，到 66% 处达到设定的不透明度。页面绘制同样渐显的量程线，并在右端标注量程。
+Each card draws an opaque hover or active background beneath the chart, and the chart layer draws text above the chart. Fading modifies only curve-pixel alpha, so blank regions keep the exact same background color across full repaints and composited scrolling. The page lays out transparent text in the same positions to provide tooltips and hit targets.
 
-卡片在曲线下方绘制不透明的悬停或按下底色，图表层在曲线上方绘制文字。渐隐只改变曲线像素的透明度，完整重绘和合成滚动时，空白区域保持同一底色。页面以透明文字排出同样的布局，提供悬停提示和命中区域。
+The chart spans the full width of the card with its bottom edge 8 px above the card bottom, clearing the window backdrop showing through the rounded corners.
 
-曲线横向铺满卡片，底边比卡片高 8 px，避开圆角外透出的窗口材质。
+No moving endpoint dot is drawn at the tip of the curve. In a development build at 1800×900 client size and 165 Hz **Smooth** mode, five such dots raised process CPU time from ~110 ms/s to 150–260 ms/s and busiest GPU engine usage from ~0.1% to ~1%.
 
-曲线末端不加随曲线移动的圆点。开发构建在 1800×900 客户区、165 Hz 流畅模式下，五个这样的圆点使进程 CPU 时间约从 110 ms/s 升至 150–260 ms/s，GPU 最忙引擎从约 0.1% 升至约 1%。
+### Frames and labels
 
-### 图框与标注
+On the **Performance** page, the outer frame draws all four borders while the grid draws only interior dividers, aligning stroke widths and positions to device pixels under scaling. When card space is tight, scale and time labels move inside the frame.
 
-**性能**页的外框负责四条边，网格只画内部分隔线，缩放时分别把线宽和位置对齐到设备像素。卡片空间较小时，量程和时间标注移入图框。
+### Initial grid display and reflow
 
-### 网格的首次显示与重排
+When first displaying the logical processor or GPU engine grid, the available area is measured before drawing cards and textures at their actual dimensions, holding the previous complete frame while awaiting layout.
 
-首次显示逻辑处理器或 GPU 引擎网格时，先测量可用区域，再用实际尺寸绘制卡片和纹理。等待布局期间保留上一幅完整画面。
+CPU overall and multi-core views cross-fade, while core-type filtering and column-count changes reflow via `Window::with_live_transform`. Resizing the window or device list under the same layout scales cards proportionally in the same frame without a transition. Cards move along their target rectangles while keeping title font sizes and border widths constant; transitions start from the first drawable frame. When **Interface animations** is off, the new arrangement applies immediately.
 
-CPU 总览与多核布局交叉淡入，核心类型筛选和列数变化通过 `Window::with_live_transform` 重排。同一排列下调整窗口或设备列表宽度时，卡片按网格比例在同一帧伸缩，不播放过渡。卡片沿目标矩形移动，标题保持字号，边框保持线宽；过渡从第一幅可绘制的画面起算。关闭**界面动画**时直接使用新排列。
+When charts share a drawing layer, the layer bounds equal the union of visible chart clips. While the process details pane or main list scrolls, still-visible rows are copied first and newly exposed or changed regions are repainted while charts keep translating; hardware chart compositing resumes once scrolling stops. Charts undergoing a live transform keep full-window draw bounds to cover intermediate positions.
 
-曲线共用绘制层时，图层范围取各图可见裁剪区的并集。进程详情栏和主列表滚动时优先复制仍可见的行，重绘新出现或内容变化的区域，曲线继续平移。滚动停止后恢复曲线硬件合成。仍在实时变换中的图保留整窗的绘制范围，以覆盖过渡中的位置。
+### Logical processor grid columns
 
-### 逻辑处理器网格的列数
+The logical processor grid chooses its column count by chart readability (`model::core_grid_columns`). Charts are most readable around a 1.4:1 width-to-height ratio, similar to Windows Task Manager's tiles; before the page scrolls, charts are kept no flatter than 2.8:1, with that constraint lifted once height reaches 64 px. At equal readability, full grids without trailing empty slots are preferred, with more trailing empty slots penalized more heavily.
 
-逻辑处理器网格按曲线的可读程度选择列数（`model::core_grid_columns`）。曲线宽约为高的 1.4 倍时最易读，与原生任务管理器的小图相近；在页面滚动之前，曲线不扁于 2.8 : 1，高度达到 64 px 后不再受此限制。同样可读时，优先没有空位的整齐行列，末行空位越多越不取。
+Cards can narrow below the full header width: frequency is omitted first, then the entire header row is hidden so the chart claims that row; omitted frequency and utilization move to the hover tooltip. Headers are shown only when their row does not make the chart too flat, and a headerless layout replaces a headed layout only when it makes the chart noticeably larger.
 
-卡片可窄于完整标题：先省去频率，再隐藏整行标题，由曲线占用该行；省去的频率与占用率改在悬停提示中显示。标题仅在其行不使曲线过扁时显示；隐藏标题的排列须使曲线明显更大，才会取代显示标题的排列。
+Header changes transition together with column-count changes: headers and frequencies fade in or out while chart frames yield or claim the header row in the same live transform, without re-rasterizing chart textures during the transition.
 
-标题的变化与列数变化一同过渡：标题与频率淡入淡出，曲线框在同一实时变换中让出或占用标题行，过渡期间不重绘曲线纹理。
+Available grid height is the space it receives without page scrolling (grid height minus page overflow), so it does not depend on the chosen arrangement. When that height is under 300 px, the grid takes at most 300 px within the visible area, live metrics and specs move beneath it, and the page scrolls.
 
-网格的可用高度是页面不滚动时它所得的空间（网格高度减去页面的溢出量），因此不随所选排列变化。该高度不足 300 px 时，网格取可见区域内至多 300 px，实时数字与规格移至其下方，页面滚动。
+## Kernel time layer
 
-## 内核时间层
+On CPU charts, kernel time is rasterized into the same texture as the utilization curve, adding neither extra chart images nor extra compositor layers. The overall chart uses a dashed line of the same color with a light fill; small multi-core tiles cannot fit dashes cleanly and use a 60%-opacity solid line with fill.
 
-CPU 图表的内核时间与利用率曲线画在同一张纹理里，开启后不增加曲线图像与合成图层的数量。整体图为同色虚线加浅填充；多核视图的小图容不下虚线，用 60% 不透明度的实线加填充。
+Controlled by **Show kernel time**, this layer is excluded from the chart's content identity. Toggling it keeps the on-screen texture until the new texture is ready, avoiding blank frames and initial-display waits. The "Kernel time" legend item fades out while keeping its space so chart height stays unchanged.
 
-该层由**显示内核时间**控制，不计入图表的内容标识。勾选或取消后，屏幕上的纹理保留到新纹理就绪，曲线不出现空白帧，也不触发首次显示时的等待。图例里的“内核时间”随该层淡出并保留占位，图表高度不变。
+Fading follows the UI's 167 ms transition, stepping the layer's opacity uniformly and re-rasterizing each texture that shows it; when **Interface animations** is off, it switches immediately. The step count decreases with chart count to keep total texture redraws around 40: 6 steps for the overall chart, 3 steps for 12 logical processors, 2 steps for 20, and an immediate switch for 28 or more. Capping total redraws prevents a single toggle from rasterizing hundreds of textures on high-core-count CPUs.
 
-淡入淡出沿用界面的 167 ms 过渡，匀速逐档改变该层的不透明度，每档重绘显示它的各张纹理；关闭**界面动画**时直接切换。档数随图表数量减少，全程重绘的纹理控制在约 40 张：整体图 6 档，12 个逻辑处理器 3 档，20 个 2 档，28 个及以上直接切换。档数按重绘的纹理总量限制，逻辑处理器很多时，一次切换不会重绘数百张纹理。
+During the transition, the page repaints every frame. Measured on an i5-13500HX (20 logical processors), release build, 1240×800 client area, 165 Hz **Smooth** mode, 1-second refresh interval, with ~50% fluctuating system load:
 
-过渡期间逐帧绘制页面。测量条件为 i5-13500HX（20 个逻辑处理器）、发行构建、1240×800 客户区、165 Hz 流畅模式、刷新间隔 1 秒，整机另有约 50% 且持续波动的负载。各类过渡的刷新周期丢失如下：
+- A multi-core fade dropped ~5 more refresh cycles than steady scrolling (2 steps; 4–6 steps dropped 4–11).
+- Overall-chart fades and device-list transitions did not exceed the drops caused by sampling itself.
+- Existing page transitions (core filter, view switch, device switch) measured the same way dropped ~2–6 cycles each.
 
-- 多核视图一次淡入淡出比平稳滚动多丢失约 5 个刷新周期（2 档；4–6 档为 4–11 个）。
-- 整体图的淡入淡出与设备列表的过渡，没有超出采样本身带来的丢失。
-- 同法测得页面已有的过渡（核心筛选、视图切换、设备切换）每次约 2–6 个。
+Triggering a standalone page paint per step on a timer is no cheaper: each single full-page paint sandwiched between texture-translation frames drops a cycle (just as sample arrivals do), totaling ~8–15 cycles under the same conditions.
 
-每档改由定时器单独绘制一次页面并不更省：夹在只平移纹理的帧之间的单次整页绘制各丢失一个周期（采样到达时同样如此），同样条件下每次约 8–15 个。
+## Device list transitions
 
-## 设备列表的过渡
+When an item is hidden in the device list, it collapses and fades out over 250 ms while items below it and the selection indicator move up along the same curve, reversing when restored; when the selected item is hidden, the indicator stays in place as the next item moves into it. Row preview charts are drawn by the chart layer using each row's clip rect and opacity. During the transition, the page re-lays out every frame and returns to texture-translation-only rendering once finished; when **Interface animations** is off, it switches immediately.
 
-设备列表隐藏某一项时，该项在 250 ms 内收起并淡出，其下各项与选中标记按同一曲线上移，恢复时反向进行；隐藏选中项时，标记留在原处，后一项移入。行的预览曲线由图表层按行的裁剪范围和不透明度绘制。过渡期间页面逐帧重新布局，结束后回到只平移曲线纹理的路径；关闭**界面动画**时直接切换。
+## Windows compositing
 
-## Windows 合成
+When SDR output, draw order, and VRAM budget conditions are met, Windows hands scrolling charts to DirectComposition. HAGS-capable Windows 11 GPUs reuse caches in both scheduling modes.
 
-Windows 在符合 SDR 输出、绘制顺序和显存预算条件时，将移动曲线交给 DirectComposition。具备 HAGS 能力的 Windows 11 显卡在两种调度模式下均可复用缓存。
+The CPU overall chart, multi-core grid, process overview and details, device previews, GPU engines, and VRAM charts all composite their fill over an opaque chart-frame background before blending with the window backdrop. Static history charts likewise draw an opaque surface inside the chart frame, while the rest of the window keeps the theme backdrop.
 
-CPU 总图、多核网格、进程概况与详情、设备预览、GPU 引擎和显存图都先将填充与图框底色合成，再与窗口材质混合。静态历史图同样在图框内绘制实色底面。窗口其余部分保留主题材质。
+### Column-wise compositing
 
-### 按列合成
+The Windows renderer has the GPU partition each column of the chart's background into row segments and inspect each segment's pixels in parallel. On readback, the renderer merges per-segment flags by column, reusing size-matched scan render targets and readback textures via `ScanPool`. Adjacent columns that match row-for-row and are fully opaque share a single background strip. Dense regions such as text edges share a clip rect, and the texture stores curve colors at one-eighth-pixel scroll phases per screen column, each already composited over that column's background.
 
-Windows 渲染器让 GPU 将曲线覆盖范围内的每列背景按行分段，并行检查各段的像素。渲染器在回读时按列合并各段的标记，通过 `ScanPool` 复用尺寸匹配的扫描渲染目标与回读纹理。相邻列逐行相同且完全不透明时，共用一段底色。文字边缘等密集区合用一个裁剪范围，按八分之一像素的滚动位置把该范围的全部列排成整块，各列都已与对应底色合成，块两侧各留一列相邻像素。
+Column scanning and strip filtering each draw a viewport-covering quad as a 5-vertex triangle strip whose last two vertices coincide, making the extra triangle degenerate (zero area). NVIDIA's Direct3D 11 driver treats an exact 4-vertex triangle strip as a full-screen pass: when such a draw reads a freshly written texture, the driver retains a ~21 KiB record per draw that was never freed over a 30-minute run. On the **Processes** page, each sample left several records, growing the process default heap by several MiB per hour. A 5-vertex draw does not produce these records.
 
-列扫描与条带滤波各绘制一个覆盖视口的四边形。渲染器把它画成 5 个顶点的三角带，末两个顶点重合，多出的三角形没有面积。NVIDIA 的 Direct3D 11 驱动把恰好 4 个顶点的三角带视为全屏处理：这样的绘制读取刚写入的纹理时，驱动为绘制保存一份约 21 KiB 的记录，30 分钟的运行中没有归还过。进程页每次采样可留下数份，进程的默认堆每小时增长数 MiB。5 个顶点的绘制不产生这种记录。
+Scrolling interpolates between adjacent samples by offset while text and grid lines stay fixed. Segments are packed side by side in an opaque BGRA8 surface. When the total scanned chart area reaches 1,048,576 physical pixels, 2x-density charts store horizontal phases at half-device-pixel spacing and native-density charts store texel-center colors directly, while thin lines and dense text keep finer phases. Both the default Mica window and `--opaque-window` use this optimization.
 
-均匀区段滚动时通过位移在相邻采样之间插值，文字和网格保持原位。密集区在同一裁剪范围内叠放两层按 1:1 显示的视觉对象，逐帧以整数偏移选取相邻的两个八分之一像素相位块，上层按小数相位设置不透明度以在相位间插值。桌面分辨率由系统缩放或窗口以缩略图显示时，两层各自取自同一相位的相邻列。
+Identical backgrounds separated by vertical grid lines can share a single scrolling base bitmap. The GPU compares background columns row-by-row, and the renderer clips and composites only segments that differ from the reference column, reserving extra pan space only for those segments. When a multi-core grid has many clip regions, correction columns can also be placed in a virtual surface so each core chart moves only two layers. The renderer picks between layouts by size and budget, and both keep grid lines fixed on screen.
 
-各区段并排存放在不透明的 BGRA8 表面。当曲线的扫描区域合计达到 1,048,576 个物理像素时，两倍密度曲线按半个设备像素存储横向相位，原生密度曲线直接存储纹素中心的颜色。细线和密集文字保留更密的相位。默认云母窗口和 `--opaque-window` 都使用这项优化。
+Under hardware rendering, when all moving content in a large chart region consists of opaque strips with no extra foreground, the strips overlay the background bitmap directly without an offscreen compositing surface covering the whole chart area. Regions with translucent layers, bars, or extra foreground continue to composite as a group.
 
-图表中被竖向网格线隔开的相同背景可共用一张滚动底图。GPU 逐行比对背景列，渲染器为颜色有别于参考列的区段单独裁剪并合成，只在这些区段预留额外的平移空间。多核网格有大量裁剪区时，也可将修正列存入虚拟表面，使每张核心图只移动两层。渲染器按各布局的尺寸和预算选择，两种布局都让网格线留在固定的屏幕位置。
+When peaks in process overview charts touch faded scale lines, adjacent columns with identical backgrounds can split on the few rows containing the scale line. The Windows renderer first checks the full-tree budget at full chart height. Once it passes, if complex column boundaries concentrate in a few horizontal scan bands, dense scroll phases are allocated only for those rows while identical columns above and below merge independently. Draw bounds and scroll positions remain identical before and after row splitting.
 
-在硬件渲染下，大图表区域中所有移动内容都是不透明条带、且没有额外前景时，条带直接覆盖在背景位图上，省去覆盖整个图表区域的离屏合成表面。带半透明图层、柱条或额外前景的区域继续分组合成。
+### Fallback to frame-by-frame redraw
 
-进程概况的峰尖触及渐变量程线时，原来颜色相同的相邻背景列可能在标线所在的几行分开。Windows 渲染器先按完整图高检查整树预算。通过检查后，若复杂列边界集中在少数水平扫描带，只在这些行分配密集的滚动相位，上下两侧分别合并相同背景列。分行前后的绘制范围和滚动位置相同。
+Charts fall back to drawing in the window scene when:
 
-### 退回逐帧重绘的条件
+- The background lets window backdrop material show through (`translucent-prefix` in diagnostic event `gpu-chart-backdrop-limit`)
+- The fill would cover an earlier dynamic primitive
+- The cache exceeds budget
 
-以下情况下，曲线回到窗口场景中绘制：
+Static content stays outside the compositor tree only when drawn after all overlapping moving primitives (chart textures, animated bars) and using only solid fills or ordinary images. Gradient fills or static content sandwiched between moving primitives also force charts back to frame-by-frame redraw. Small images moving with the curve every frame also noticeably increase CPU and GPU cost.
 
-- 背景透出窗口材质（诊断事件 `gpu-chart-backdrop-limit` 的 `translucent-prefix`）
-- 填充会覆盖先绘制的动态图元
-- 曲线之后绘制的 RGB 子像素字形没有完全落在前景的不透明纯色方框上（诊断事件 `gpu-chart-foreground-subpixel`），原因见[静态前景](#静态前景)
-- 缓存超出预算
+Whenever a window contains a vector path (`window.paint_path`), the renderer disables static-frame caching, stops handing charts to the compositor, and repaints the whole window every frame. Pages with moving charts (including the **History** page, which translates textures with `TimePlot::glide`) therefore render small charts into images via tiny-skia (`charts::sparkline_image`).
 
-静止内容只在画在所有与其重叠的移动图元（曲线纹理、动画柱条）之后、且只用纯色底色或普通图像时，才留在合成树之外。渐变底色或夹在移动图元之间的静止内容，同样让曲线退回逐帧重绘。随曲线逐帧移动的小图像也会明显增加 CPU 与 GPU 开销。
+### Static foreground
 
-窗口里只要有矢量路径（`window.paint_path`），渲染器就放弃静态画面缓存，曲线不再交给合成器，每帧整窗重绘。因此，有移动曲线的页面（包括用 `TimePlot::glide` 平移纹理的**历史**页）把小图用 tiny-skia 画成图片（`charts::sparkline_image`）。
+Text and readings in the top overview band composite with the chart foreground. When static content such as a tray-restore notice is separate from the chart band, the renderer copies its rectangle from the finished current frame into the background bitmap, preserving the final blended text and background pixels. Subsequent changes use partial background repair. This layout is used only when the rectangle avoids all moving clip rects and retained foreground and saves more area than the extra copy.
 
-### 静态前景
+Under hardware rendering, when isolating the entire foreground as a separate layer exceeds the minimum budget, the renderer also checks whether strips within the original bounds fit the budget. If both exceed budget, it stays on swap-chain rendering to avoid spinning up full compositor surfaces for a brief notice after window restore. This check uses scan results from small nearby textures.
 
-顶部概况带的文字和读数随图表前景合成。托盘恢复提示等静态内容与曲线带分离时，渲染器把其矩形从已经完成的本帧复制到背景位图，保留文字与底色最终混合的像素。后续变化沿用背景的局部修补。仅在该矩形能避开所有移动裁剪区和保留的前景、且节省的面积大于额外复制面积时采用这一布局。
+When a static tooltip coexists with charts, the renderer separates moving content from static foreground by primitive type and checks draw order across intersections. The reading dot is filtered at its subpixel position and drawn with the tooltip while curves keep using their scrolling layers. The foreground rasterizes only its visible bounds into textures aligned to 16 texels, reusing same-sized allocations. Solid fills, grayscale text, underlines, and icons use this path.
 
-硬件渲染下，整块前景独立分层的最低成本超过预算时，渲染器也检查原覆盖范围内的条带能否装入预算。两种布局均超额时沿用交换链绘制，避免窗口恢复后为短时提示额外启用整套合成表面。该检查使用近端小纹理的扫描结果。
+Under hardware rendering, a single background scan records both foreground-included and pure-background column boundaries. The renderer estimates VRAM for both layouts from actual strip widths, surface heights, group bounds, and foreground textures. When there is meaningful savings, or only the separate-foreground layout fits the budget, the foreground is placed on its own layer above the charts; otherwise it stays composited into the strips. Foreground over animated bars is always layered separately. Foreground resources count toward the compositor tree budget and are reclaimed on hide, resize, or device change.
 
-静态提示框与曲线共存时，渲染器按图元类型分离移动内容和静态前景，并检查相交区域的绘制顺序。读数圆点按亚像素位置滤波，随提示一起绘制，曲线继续使用原有的滚动图层。前景只栅格化其可见边界，纹理按 16 个纹素对齐并复用同尺寸分配。普通底色、灰阶文字、下划线和图标使用此路径。
+### Compositing under software rendering
 
-RGB 子像素字形在每个颜色通道各有一份覆盖率，前景图层的每个像素只有一个 Alpha。实色背景的窗口按系统设置使用 RGB 子像素抗锯齿，包括 `--opaque-window` 的窗口和不支持云母的系统上的窗口。这种字形的每个像素都落在前景中先绘制的不透明纯色方框上时，可留在前景图层：方框使该处的 Alpha 为 1，字形混合后的颜色与完整绘制相同。悬浮提示和菜单的文字即如此。方框边缘经过的像素和圆角所在的方形区域带抗锯齿，不在此列。
+With **Hardware acceleration** off, chart surfaces are drawn on the CPU by WARP while layers are still handed to the system compositor to move on the GPU attached to the window's display; capabilities and VRAM budget are evaluated for that GPU. If no GPU is attached to the display, rendering falls back to frame-by-frame swap-chain drawing.
 
-直接画在曲线或半透明底色上的子像素字形无法分层。图表层因此以灰阶绘制曲线之上的文字，即图框内的标注、进程概况卡片的文字和图表读数框的文字（读数框的底色半透明），完整绘制与合成帧使用同一种字形。
+Because chart surfaces live in system memory and integrated GPUs report little dedicated VRAM, the budget is at least the 48 MiB used for GPUs that report no dedicated VRAM. The CPU redraws these surfaces only when content changes (roughly once per sample) instead of repainting chart regions every frame.
 
-硬件渲染时，一次背景扫描同时记录带前景和纯背景的列边界。渲染器按实际条带宽度、图面高度、组的覆盖范围和前景纹理估算两种布局的显存。有明显节省，或仅独立前景布局能满足预算时，前景作为单独一层放到曲线上方。其余情况沿用在条带中合成前景的路径。覆盖动画柱条的前景始终单独分层。前景资源计入合成树预算，窗口隐藏、尺寸或设备变化时回收。
+Text and masks above charts are always placed in a foreground layer above the compositing group. Compositing them column-wise would split text edges into narrow columns stored at one-eighth-pixel phases, inflating process overview chart surfaces roughly tenfold and forcing the CPU to redraw them every sample. This foreground layer covers only the clip rects of charts and bars; remaining foreground composites into the background to match full repaints pixel-for-pixel, and static changes outside clip rects still update only background rectangles.
 
-### 软件渲染时的合成
+### Root visual and background bitmap
 
-关闭**硬件加速**后，曲线表面由 WARP 在 CPU 上绘制，图层仍交给系统合成器，在连接窗口所在显示器的显卡上移动；能力与显存预算按该显卡判断。没有连接显示器的显卡时，仍由交换链逐帧绘制。
+When the physical client area reaches 4,194,304 pixels, a single BGRA back buffer occupies at least 16 MiB. In that case the swap chain uses two buffers, while smaller windows use three. On resize, the renderer re-tracks valid regions per buffer according to the actual rotation count.
 
-曲线表面位于系统内存，集成显卡报告的专用显存又很少，因此预算不低于未报告显存的显卡所用的 48 MiB。CPU 只在内容变化时（约每次采样一次）重绘这些表面，不再逐帧绘制图表区域。
+Large-window chart background bitmaps track regions that differ from the static prefix. Handoffs between layers and full frames update old foreground, new charts, and changed background together. On initial setup, unknown pixel provenance, or differences covering at least half the window, the entire background is copied.
 
-曲线上方的文字与遮罩一律放入合成组上方的前景层。若按列合成，文字边缘拆出的窄列按八分之一像素存放，进程概况的曲线表面会因此增大约十倍，每次采样都要由 CPU 重绘。该前景层只覆盖曲线与柱条的裁剪区，其余部分的前景合成进背景，与完整重绘的像素一致；裁剪区外的静态变化仍只更新背景矩形。
+Full-frame repaints and layer scrolling share one root visual and background bitmap. On sample updates, hover, or while waiting for caches, the renderer switches the background and child layers in the same commit. When scrolling resumes, peaks continue from their current-frame positions. After 2 continuous seconds of full-frame presentation replacing chart layers, the next present switches back to the swap chain and frees the old chart surface pool. Active layers are freed on minimize or hide, and caches are re-evaluated after device or size changes.
 
-显示图表读数时，若静态背景与扫描区域保持不变，可沿用上一帧发起的背景扫描。圆点完全落在独立前景层内时由合成器移动。读数框跨过曲线边界时，渲染器仅将裁剪区外发生变化的部分重新混合到干净背景上。静态背景改变时重新建立图层。
+When Windows supports an independent surface factory, chart bitmaps share their own allocation pool. The pool is returned when window area shrinks to half or less of the pool's maximum viewport, when leaving a chart page, or when hiding the window. Leaving a page with moving charts also immediately frees the full-window static prefix texture, bar phase tables, and staged empty atlas pages. During handoff, the old frame stays visible and old surface releases are committed asynchronously after the new frame commits. Switching back to the swap chain during operations such as scrolling issues an extra commit as well: chart output is discarded only after that switch commit, and later frames only flip the swap chain—without the extra commit, the full-window background bitmap would hold VRAM until the next chart-layer commit.
 
-### 根节点与背景位图
+When hiding or minimizing the window—regardless of whether the last visible page used chart layers—prefix and scroll-copy textures, backup snapshots, batch constant buffers, and grown instance buffers are freed, resource bindings are cleared, and `IDXGIDevice3::Trim` is called. One second after scrolling ends, a window timer frees the full-window scroll backup even if the page has stopped repainting.
 
-物理客户区达到 4,194,304 像素时，一个 BGRA 后台缓冲区至少占 16 MiB。此时交换链使用两个缓冲区，较小的窗口使用三个。窗口尺寸变化时，渲染器按实际轮换数量重新跟踪各缓冲区的有效画面。
+## Partial repaints and display cadence
 
-大窗口的图表背景位图记录它与静态前缀存在差异的区域。图层与完整帧交接时一并更新旧前景、新曲线和已改变的背景。首次初始化、像素来源未知或差异覆盖至少半个窗口时，完整复制背景。
+The Windows renderer caches the static frame prior to the first animated primitive and reuses it via raw pixel copies, blending subsequent primitives in original order. Pages without animated primitives likewise diff against the previous frame and repaint only changed rectangles. Static snapshots retain at most 20,000 primitives and are freed when the window hides.
 
-整帧重绘和图层滚动共用一个根节点与背景位图。采样更新、悬停或等待缓存时，渲染器在同一次提交中切换背景及子图层。恢复滚动后，波峰从当前帧的位置继续移动。连续两秒由完整画面接替曲线图层时，在下一次呈现中切回交换链并释放旧图表表面池。最小化或隐藏时释放活动图层。设备或尺寸变化后重新检查缓存。
+### Static primitive diffing
 
-Windows 支持独立表面工厂时，图表位图共用自己的分配池。窗口面积缩至该池最大视口的一半或更小、离开图表页面或隐藏窗口时归还池。离开带移动曲线的页面时，还立即释放整窗静态前缀纹理、柱状相位表与暂存的空图集页。交接期间旧画面继续显示，新画面提交后再异步提交旧图面的释放。滚动等操作把画面切回交换链时同样补一次提交：图表输出在切回的那次提交之后才丢弃，此后的帧只翻转交换链，不补提交时整窗背景位图会占用显存，直到下一次图表层提交。
+New scenes diff static primitives in segments grouped by primitive kind and scene sort key `(order, texture_id)`: unchanged prefixes and suffixes within each segment are trimmed first, followed by monotonic lookahead resynchronization so inserting or removing primitives earlier in the scene does not mark unchanged sibling regions dirty. The lookahead window decays with consecutive mismatches and tightens reverse upper bounds from recent hits, keeping local insertions/deletions constant-time to resync while falling back to a linear scan for wholesale changes.
 
-隐藏或最小化窗口时，无论最后显示的页面是否启用图表层，均释放前缀与滚动复制纹理、备用快照、批次常量缓冲与扩容实例缓冲，解除资源绑定并调用 `IDXGIDevice3::Trim`。滚动结束一秒后，即使页面已停止重绘，也会由窗口计时器释放整窗滚动备份。
+Local changes clear only old and new bounds, filter batches by dirty-rect bitmasks, pre-resolve sprite views, deduplicate consecutive pipeline bindings, repaint affected primitives, and update the corresponding cached pixels. Moved or deleted content also restores its previous bounds, with dynamic curves restoring their previous-frame clip rects.
 
-## 局部重绘与显示节拍
+Identical primitives whose atlas texture was re-uploaded since the previous frame are also treated as changed, because reclaimed texture IDs are reused by the next same-sized image.
 
-Windows 渲染器缓存首个动画图元之前的静态画面，以原始像素复制复用，后续图元仍按原顺序混合绘制。没有动画图元的页面同样与上一帧比较，只重绘变化的矩形。静态快照最多保留 20,000 个图元，隐藏窗口时释放。
+A full redraw is used when:
 
-### 静态图元的比较
+- Window size or graphics device changes
+- Widespread changes occur
+- The prefix contains paths or external surfaces
+- Repairs cover more than half the window (a full redraw copies less)
 
-新场景按图元种类及场景排序键 `(order, texture_id)` 分段比较静态图元：先裁剪段内未变更的前后缀，再做单调前瞻重同步，使前方区域增删图元时不会把后方未变更的兄弟区域推入脏区。前瞻窗口随连续失配次数逐级衰减并按最近命中收紧反向上界，局部增删保持常数级重同步，整批变化则回退为线性扫描。
+Shadows participate in diffing by their blur extent (three times the blur radius beyond bounds), so light-theme card shadows no longer force full-frame repaints. During continuous widespread changes (such as scrolling a list), the full frame is no longer copied into the cache every frame.
 
-局部变化仅清除新旧边界，按脏区位掩码过滤批次、预解析精灵视图并去重连续管线绑定后重绘受影响图元，再更新对应缓存像素。移动或删除的内容同时恢复原位置，动态曲线的恢复范围包含上一帧的裁剪区。
+### Batches crossing the animation boundary
 
-图元相同、但所用图集贴图在上一帧之后重新上传时，也按变化处理：贴图回收后，下一张同尺寸图像会沿用原来的标识。
+Draw batches that span the static/animated boundary are split in original order. The animated portion repaints only when its primitives change or intersect a region being restored. Frames that change only static content (such as hover backgrounds) no longer redraw charts: changed regions repaint only with the static primitives touching them, and the cache updates only the repaired rectangles.
 
-以下情况使用完整绘制：
+Shrinking bars or translating curves still cover their full clip bounds to prevent trails; sample arrivals and window changes re-verify draw order, bounds, and resources.
 
-- 窗口尺寸或设备变化
-- 大范围变化
-- 包含路径或外部表面的前缀
-- 超过半个窗口的修补（整帧绘制的复制量更少）
+### Compositor tree updates
 
-投影按其模糊范围（边界外三倍模糊半径）参与比较，因此浅色主题的卡片投影不再使整帧重绘。连续的大范围变化（如滚动列表）期间，不再逐帧把整幅画面复制进缓存。
+The first full redraw marks the dynamic bounds of charts. When a new scene has identical static content and image resources, the compositor tree is reused and only positions update; pointer-move notifications determine repaint bounds from actual pixel changes.
 
-### 跨越动画边界的批次
+Charts scrolling at the same speed share one translation transform: each layer updates its own matrix only when its offset differs from the majority, so each scrolling frame usually updates just that single offset. When a new sample arrives and a full-redraw frame replaces the compositor tree, the tree's visuals, clips, and transforms are retained while chart bitmaps are freed in the same commit; when the next compositor tree has the same group bounds, it adopts those objects in draw order and updates only changed clips, content, offsets, and transforms. Trees containing reading dots or dynamic images are not retained. In the multi-core view with over twenty charts, each sample previously created and committed ~60 visuals and set every matrix every scrolling frame.
 
-跨越静态与动画边界的绘制批次按原顺序拆分。动画部分仅在其图元变化，或待恢复的区域与其相交时重画。悬停底色等只改静态内容的帧不再重画曲线：需要更新的区域直接用触及它的静态图元重绘，缓存只写入修补的矩形。
+A compositor tree is built when chart motion has been detected within the last 3 seconds. While hovering over a performance chart, the dot redraws every frame with the curve; when the same chart texture translates horizontally within a fixed clip rect, the renderer still reuses scrolling layers. When **Chart animations** is **Off**, charts update only with repaints on sample arrival without such motion. Previously, stationary charts still rendered offscreen foregrounds and launched a background scan on every repaint, only for the next repaint to restart before the scan finished, more than doubling the app's GPU usage during hover and icon animations.
 
-柱形收缩或曲线平移时，仍覆盖完整裁剪范围，避免残影；采样和窗口变化重新核对绘制顺序、边界和资源。
+When changes such as hover backgrounds fall outside all dynamic layer bounds, only the corresponding background rectangles of the compositor tree are updated while committing current chart positions. When a tooltip is already on its own foreground layer and both the curves and underlying background are reusable, the renderer repaints only the tooltip's old and new bounds on the foreground texture. When the background beneath a chart changes, affected charts are re-composited.
 
-### 合成树的更新
+On frames where the compositor tree displays the charts and only background rectangles update, charts are not presented from the render target and are therefore skipped, to be filled in on the next full-present frame.
 
-首次完整绘制即标记曲线的动态范围。新场景的静态内容与图像资源均相同时，沿用合成树并更新位置；鼠标移动触发的通知由实际像素变化决定重绘范围。
+### Scale transitions and phase caching
 
-同速滚动的曲线共用一个平移变换：每个图层只在自身位移与多数图层不同时才更新自己的矩阵，曲线滚动的每一帧通常只更新这一个偏移。新的采样到来、完整绘制的一帧接替合成树时，合成树的视觉对象、裁剪与变换随之保留，曲线位图在同一次提交中释放；下一棵合成树分组范围相同时，按绘制顺序接管这些对象，只设置有变化的裁剪、内容、偏移与变换。带读数或动态图像的合成树不保留。多核视图有二十多张图表，此前每次采样都要新建并提交约六十个视觉对象，滚动的每一帧还要逐张设置矩阵。
+Scale transitions animate via the height and position of existing textures. During scale transitions or when phase caches exceed budget, eligible charts can redraw within their own clip rects and update opaque surfaces in the same compositing group; process overview, details, and the **Performance** page share this path.
 
-合成树在近三秒内检测到图表移动时建立。性能图悬停时，圆点随曲线逐帧绘制；同一张曲线纹理在固定裁剪区内水平移动时，渲染器仍可复用滚动图层。**曲线动画**设为**关闭**时，曲线只在采样到达时随重绘更新，没有这种移动。此前，静止的曲线在每次重绘时也会离屏绘制前景并启动一次背景扫描，而下一次重绘又在扫描完成前重新开始。悬停和图标动效期间，应用自身的 GPU 占用因此多出一倍以上。
+Backgrounds are verified by the GPU and copied from the static cache while curves use the existing area sampling; other charts keep their own caches. Position-only updates resume after the transition; on budget fallback, same-sized local textures and surfaces are continuously reused. Both cache types share the VRAM cap, freeing non-reusable surfaces first on replacement and clearing on hide, resize, or device change. Specific budgets and pixel coverage bounds are documented in [Windows renderer patches](../../vendor/gpui-pre-windows/ARGUS-PATCHES.md).
 
-悬停底色等变化落在所有动态图层范围之外时，仅更新合成树对应的背景矩形，同时提交当前曲线位置。提示框已独立分层、曲线和其下方的背景均可复用时，渲染器在前景纹理上重绘提示原位置与新位置覆盖的区域。曲线下方的底色发生变化时，重新合成受影响的图表。
+Steady-state regions at 2x texture density use four equally weighted linear taps instead of computing general per-pixel area weights; scale transitions and texture edges continue weighting by actual coverage area. Both branches share premultiplied color and transparent-border rules.
 
-由合成树显示曲线、只更新背景矩形的帧，渲染目标中的曲线不会呈现，因此跳过绘制，留待下一幅完整呈现的画面补齐。
+### Swap-chain buffers
 
-### 量程过渡与相位缓存
+A three-buffer swap chain returns the buffer presented three commits ago, and DWM reads all pixels of a buffer when recompositing the window. Each frame therefore paints both the current frame's changes and any changes that buffer missed since it was last drawn, while `Present1` reports only the region changed since the previous present. After a non-`S_OK` present, resize, hide, or device loss, the next several frames rebuild the entire buffer.
 
-量程过渡通过已有纹理的高度和位置表现。量程过渡或相位缓存超出预算时，符合条件的曲线可在各自的裁剪区内重绘，再更新同一合成组中的不透明表面；进程概览、详情和**性能**页共用这一路径。
+### Scroll copy
 
-底色经 GPU 检查后从静态缓存复制，曲线使用原有面积采样；其他图表保留各自的缓存。过渡结束后恢复位置更新；预算回退时，持续复用同尺寸的局部纹理和表面。两类缓存共用显存上限，替换时先释放无法复用的表面，隐藏、尺寸或设备变化时清理。具体的预算与像素覆盖边界见 [Windows 渲染器补丁](../../vendor/gpui-pre-windows/ARGUS-PATCHES.md)。
+During wheel scrolling, each smooth-scroll frame lands on an integer device pixel; during page switches, the incoming page also moves by integer device pixels and stays fully opaque throughout. Scroll containers and sliding pages register their visible bounds and offsets in the scene, and the renderer retains the previous frame's image and primitives for 1 second after content moves.
 
-两倍纹理密度的稳态区域使用四个等权重线性样本，省去逐像素计算通用面积权重；缩放过渡和纹理边缘继续按实际覆盖面积配权。两个分支共用预乘颜色与透明边界规则。
+When a new frame shifts from the previous frame by integer pixels only, the renderer copies pixels within the visible bounds by that offset and inspects primitives one by one:
 
-### 交换链缓冲区
+- Primitives that moved intact are supplied by the copy.
+- Solid backgrounds that stayed stationary, have no rounded corners or borders inside the visible bounds, and sit beneath all moving content have identical color before and after the copy.
+- All other stationary primitives (including those in newly exposed regions or where old pixels were copied over them), screen-space dithered gradients, newly appearing, disappearing, or changed primitives, and newly exposed rows are repainted. Repainting covers their current bounds, original bounds outside the copy region, and where old pixels landed after copying, in at most 8 clipped passes.
 
-交换链有三个缓冲区，提交后取回的是三次提交前呈现的那一个，DWM 重新合成窗口时又会读取缓冲区的全部像素。因此每帧除本帧变化外，还补画该缓冲区上次绘制以来错过的变化，`Present1` 只报告相对上一次呈现的变化区域。提交未返回 `S_OK`、窗口尺寸变化、隐藏或设备丢失后，随后的几帧重建整个缓冲区。
+Comparison checks only each primitive's actual painted bounds: masks round outward to device pixels, so as a list moves, a truncated text mask's edge can shift by 1 pixel outside the glyphs without changing painted output and is not treated as a change.
 
-### 滚动复制
+Rectangles to repaint first merge overlapping or contained rects; if more than 64 scattered rects remain, merging down to 8 is skipped and normal drawing is used so merging itself does not take too long. If the area to repaint exceeds three-quarters of the visible bounds, or a large jump exceeds the reusable region, snapshot matching is skipped early in favor of normal drawing; horizontal table scrolling moves rows independently and also uses normal drawing. Matching reuses a `ScrollScratch` buffer and resynchronizes the scan cursor via a lazy hash index when whole rows scroll past the linear window; during scrolling, compositor chart-tree promotion and full-window prefix copies are deferred, and software rendering avoids reusing in-flight textures that would block the UI thread.
 
-滚轮滚动列表时，平滑滚动的每一帧都落在整设备像素上；切换页面时，滑入的页面同样按整设备像素移动，且全程不透明。滚动容器与滑入的页面在场景中登记显示范围和位移，渲染器在内容移动后的一秒内保留上一帧的画面及其图元。
+When a sibling view repaints while an unmoved scroll container replays from a cached view (`scene.scroll_regions` omits that container), the renderer keeps the valid `ScrollCopy` and last-seen container offset. Subsequent partial repaints (`render_whole`) restore stale regions outside the changed area (`stale \ change`) on the back buffer directly from `ScrollCopy`, avoiding discarding the backup or repainting unchanged primitives during alternating pans and scrolls.
 
-#### 选择重绘区域
+Smooth scrolling draws one final frame after the last step so elements that read scroll position during rendering (such as sticky group headers) settle into place. Output matches full repaints pixel-for-pixel; glyphs drawn by WARP sampled at different positions may differ at edges by up to 2 color levels compared to in-place repaints.
 
-新一帧只比上一帧整像素移动时，渲染器把上一帧在显示范围内的像素按位移复制过来，再逐一核对图元：
+Measured on an i5-13500HX, release build, 1240×800 client area, fixed snapshot, ~50% background load: with **Hardware acceleration** off, wheel-scrolling the process list dropped CPU usage from ~8.3–9.5 s/s to 2.7–3.6 s/s, and switching pages every 0.7 s dropped from ~3.9 s/s to 2.4 s/s. With **Hardware acceleration** on, GPU usage is unchanged, with scroll-frame GPU time dominated by fixed per-frame submit and copy overhead.
 
-- 原样移动的图元由复制得到。
-- 位置不变、圆角与边框都不在显示范围内、且位于所有移动内容之下的纯色底色，复制前后颜色相同。
-- 其余位置不变的图元（包括位于新露出区域、旧像素会被复制进来的图元）、按屏幕位置抖动的渐变、新出现、消失或内容变化的图元，以及新露出的行，都要重绘。重绘按其现在的位置、复制范围外的原位置和复制后旧像素所在的位置进行，最多分八次带裁剪绘制。
+### Background copy and region merging
 
-核对只比较图元实际绘制的范围：遮罩按设备像素向外取整，列表移动时，截断文字的遮罩边缘可能在字形之外相差一个像素，绘制结果不变，不视为变化。
+Under fractional scaling, rounding a clip rect outward can extend 1 pixel past image bounds. The background compositing shader covers the full clip rect and restores pixels outside the image from the static cache, preserving this compositing path; overlapping regions and unsupported primitives still fall back as before.
 
-需重绘的矩形先合并重叠或相互包含的部分；此后仍有超过 64 块分散的矩形时，不再继续合并为八块，直接改用常规方式绘制，避免合并本身耗时过长。需重绘的面积超过显示范围的四分之三，或高速大幅跳动超出复用范围时，提前跳过快照匹配并改用常规方式绘制；表格横向滚动时各行分别移动，同样按常规方式绘制。匹配复用 `ScrollScratch` 缓冲，并在整行滚出视口超出线性窗口时按延迟哈希索引重同步扫描游标；滚动期间延后合成器图表树提升与整窗前缀复制，软渲染下避免复用在途纹理阻塞界面线程。
+Separate chart regions are copied and submitted individually, while regions in the same row or column are merged to bound GPU command count. Unchanged glyph, shadow, and underline instances and viewport parameters remain in GPU buffers and update only on new scenes, resizes, or device changes.
 
-#### 缓存写回与局部恢复
+Grid lines are cached with the static background. Isolated chart regions can read the background directly and blend with the same coverage; overlapping regions or temporarily unavailable textures fall back to background copies and standard blending. Both paths share texture density, stroke widths, and sampling rules.
 
-列表纵向滚动时，渲染器循环使用缓存纹理中显示范围内的行。页面横向滑入时，同样按列处理。移动的像素仍复制到显示缓冲区，在缓存纹理中仅调整偏移，随后只写回新露出的区域和其他重绘部分。
+### Pixel comparison tolerances
 
-反向移动与局部重绘都沿用当前映射。内容斜向移动，或偏移尚未归零时显示范围、移动轴发生变化，都写回全部变化区域。若其中一块覆盖了整个旧显示范围，则按窗口坐标写回，下一帧即可沿新的方向复用缓存。整帧复制后偏移同样归零。
+Allowed 8-bit per-channel rounding differences for pixel comparisons are:
 
-兄弟视图重绘而未移动的滚动容器由缓存视图重放时（`scene.scroll_regions` 省略该容器），渲染器继续保留有效期内的 `ScrollCopy` 与最近见过的容器偏移。随后的局部重绘（`render_whole`）对后备目标上位于变更区外的陈旧区域（`stale \ change`）直接从 `ScrollCopy` 拷贝恢复，避免交替平移与滚动时销毁备份或重绘未变更图元。
+- **Composited chart frames**: at most 2 levels; monochrome fill interiors match pixel-for-pixel.
+- **Hovered overview cards**: charts follow the composited-frame tolerance; blank card regions match pixel-for-pixel.
+- **Other repaints**: at most 1 level.
 
-在这段保留时间内，图表或悬停行等局部变化也会更新缓存。硬件加速下的常规绘制用一次整帧复制将偏移归零。软件渲染时，若缓存与上一帧及其背景模式匹配，仅写回上次呈现以来的累计变化区域。整窗呈现、区域超过八块或总面积超过窗口的四分之三时，仍用整帧复制。
+### Compositor clock
 
-平滑滚动在最后一步之后再绘制一帧，渲染时读取滚动位置的内容（如固定在顶部的分组标题）随之到位。用[滚动复制检查](../development/performance/scenarios.md#列表滚动复制)逐像素对照完整重绘。分数缩放下，字形边缘的取样位置可能影响结果。硬件加速要求所有通道一致，WARP 允许单个通道相差两个色阶。
+Windows 11 prefers the compositor clock to drive animations, capping each wait at twice the refresh interval clamped to 36–100 ms; Windows 10 uses `DwmFlush`. If a variable-refresh-rate display idles and times out the wait, that frame skips extra sleep, and two cumulative timeouts switch to `DwmFlush`. When the display is off or occluded, only the remaining refresh interval is slept while keeping the compositor clock.
 
-测量条件为 i5-13500HX、发行构建、1240×800 客户区、固定快照，整机另有约一半负载。关闭**硬件加速**时，滚轮滚动进程列表的 CPU 占用约由 8.3–9.5 s/s 降至 2.7–3.6 s/s，每 0.7 秒切换一次页面约由 3.9 s/s 降至 2.4 s/s。开启**硬件加速**时 GPU 占用不变，滚动帧的 GPU 时间以每帧固定的提交与复制为主。
+The swap chain presents with sync interval 1 and acknowledges the current request when drawing starts so the next sync signal arriving during drawing still takes effect. See [DCompositionWaitForCompositorClock](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-dcompositionwaitforcompositorclock) and [IDXGISwapChain1::Present1](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/nf-dxgi1_2-idxgiswapchain1-present1).
 
-### 背景复制与区域合并
+## History charts
 
-分数缩放下，裁剪范围向外取整后可能比图像边界多出一个像素。背景合成着色器覆盖整个裁剪范围，图像外的像素从静态缓存恢复，因此保留该合成路径；区域重叠与不支持的图元仍按原条件回退。
+History charts are drawn as step curves, while live charts on other pages continue to use monotone cubic Bézier curves.
 
-分离的图表区域分别复制和提交，同一行或列的区域合并，以控制 GPU 命令数量。未变化的字形、阴影、下划线实例及视口参数保留在 GPU 缓冲区中；新场景、窗口尺寸或设备变化会更新相应数据。
+### Following latest
 
-网格随静态背景缓存。独立的曲线区域可直接读取背景，并按相同的覆盖率混合；区域重叠或纹理暂不可用时，改用背景复制和常规混合。两条路径共用纹理密度、线宽和采样规则。
+While following the latest readings, windows up to 6 hours query newly added readings after every sample, and longer windows query once a minute. Series queries and point-in-time queries each allow at most one in-flight request: samples arriving in the meantime trigger an immediate follow-up once the reply arrives, and stale replies are discarded before issuing the current query.
 
-### 像素对照的容差
+The right edge of the window trails the current time by two sampling intervals plus 250 ms—matching live charts—so the latest reading is already drawn before the window edge reaches its timestamp. Querying on an exact 1-second cadence would skip early-arriving samples, and trailing by only 1 second would let the curve tip periodically detach from the window edge for about a second.
 
-像素对照时，8 位通道允许的舍入差如下：
+While following the latest readings, merged buckets are drawn only through the last completed bucket. Because the in-progress bucket's average changes with every sample, drawing it would make the rightmost segment bounce up and down. Each newly completed bucket animates left-to-right over 450 ms, easing from the previous bucket's value to the new value; at most one bucket (~3–4 px) stays blank at the right edge.
 
-- **曲线合成帧**：最多两个色阶；单色图的填充内部逐像素一致。
-- **悬停的概况卡片**：曲线沿用曲线合成帧的容差，卡片空白区域逐像素一致。
-- **其他重绘**：最多一个色阶。
+When the latest reading has not updated for more than 10 seconds (recording off or sampling paused), the window edge advances in whole seconds. Advancing by milliseconds would change the curve tip on every draw, re-rasterizing the texture as soon as each build finished and repainting continuously.
 
-### 合成器时钟
+### Moving with the clock
 
-Windows 11 优先用合成器时钟驱动动画，单次等待上限取两倍刷新间隔并限制在 36–100 ms；Windows 10 使用 `DwmFlush`。可变刷新率显示器空闲使等待超时后，当帧不再额外休眠，累计两次超时即改用 `DwmFlush`。显示器关闭或遮挡时仅补足剩余刷新间隔，保留合成器时钟。
+When the window is 15 minutes or shorter, **Interface animations** is on, and **Chart animations** is not **Off**, the window moves continuously with the clock. The curve texture is rasterized for the window of the latest reading and re-rasterized once per second as new readings arrive. In **Smooth** and **Balanced** modes, intermediate frames only shift the painted texture to the current time (`Window::update_painted_bounds`) without re-layout. Time tick lines are drawn into the same texture and move with the curve.
 
-交换链按一个显示周期提交，绘制开始时确认当前请求，让绘制期间到达的下一次同步信号继续生效。见[合成器时钟](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-dcompositionwaitforcompositorclock)和 [Present1 同步间隔](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_2/nf-dxgi1_2-idxgiswapchain1-present1)。
+Time labels, unrecorded gaps, selection ranges, and cursors are drawn with the chart card: the card repaints independently using the sub-millisecond window while the rest of the page replays. When the window moves slowly, the card repaints every quarter device pixel (glyphs are positioned to quarter pixels); when moving faster, roughly 30 times per second at up to one device pixel per repaint. **Power saving** mode repaints the card only on whole device pixels.
 
-## 历史曲线
+Time labels draw text directly at their timestamps without layout rounding. Selections, pinned cursors, and unrecorded gaps lay out on the device pixel at or before their position and translate by the remaining fractional pixel; borders, text, and icons stay on integer pixels.
 
-历史曲线按阶梯绘制，其他页面的实时曲线仍以单调三次贝塞尔曲线连接。
+In a development build at 1240×800 client size, 165 Hz, and a 5-minute window, presented frame rate rose from ~6 fps (per-pixel redraw) to ~150 fps; the card repaints ~16 times per second, costing the UI thread ~5–15 ms/s more than per-pixel redraw.
 
-### 跟随最新
+Moving curves are translated by the Windows compositor, and moving labels update only the compositor tree's background rectangles. To enable this, chart cards use an opaque chart background and process-table sparklines rasterize into images at device resolution. Allowing window backdrop to show behind curves prevents building a compositor tree, and vector paths on the page disable static-frame caching—either would force full-window repaints and copies to the compositor every frame.
 
-跟随最新时，6 小时以内的窗口在每次采样后查询新增的读数，更长的窗口每分钟查询一次。序列查询和时刻查询各自最多有一个在途请求：其间到达的采样在回复后立即补查，过期回复丢弃后补发当前查询。
+Under the same conditions, busiest GPU engine usage dropped from ~2.5% to ~0.3% (~0.1% on the **Performance** page), and process memory dropped by ~15–20 MiB.
 
-窗口末端比当前时刻晚两个采样间隔加 250 ms，与实时曲线相同，最新读数在窗口边缘到达它的时刻之前已经绘制。按恰好 1 秒的节拍查询会跳过提前到达的采样；窗口末端只晚 1 秒时，曲线末端会间歇离开窗口边缘约一秒。
+### Switching to the History page
 
-跟随最新时，合并的时间段只画到已结束的一段。正在累积的一段的平均值随每次读数变化，若绘制出来，最新一段会上下跳动。每结束一段，用 450 ms 从左向右画出，数值由前一段缓动到新值；窗口右端至多空出一段，约 3–4 px。
+When switching to the **History** page, the window and navigator start directly at their target positions rather than easing from where they were left (or initial defaults on first visit): easing would sweep the timeline across the entire intervening span during the 250 ms slide-in.
 
-最新读数超过 10 秒未更新时（记录关闭或采样暂停），窗口末端按整秒移动。按毫秒移动时，曲线末端每次绘制都不同，纹理每落成一次就重绘一次，图表持续重绘。
+Hovering over the **History** tab starts the query early, so the page usually has curves and readings from its first frame.
 
-### 随时钟移动
+During the slide-in, query results and command completions wait until the slide finishes before repainting the whole page; when a curve texture finishes, only the chart card repaints, and charts pause texture translation to move with the page. Previously, every full-page paint (~15 ms in a development build) stalled the first few frames of the slide-in.
 
-窗口不超过 15 分钟、**界面动画**开启且**曲线动画**不是**关闭**时，窗口随时钟连续移动。曲线纹理按最新读数所在的窗口绘制，随新读数每秒重绘一次。流畅与均衡模式下，各帧只把已绘制的纹理移到当前时刻（`Window::update_painted_bounds`），不重新排版。时间刻度线画进同一纹理，与曲线一起移动。
+### Time-range and Y-axis transitions
 
-时间标签、选区和光标随图表卡片绘制：卡片按精确到毫秒以下的窗口单独重绘，页面其余部分重放。窗口移动较慢时，每四分之一个设备像素重绘一次（字形按四分之一像素定位）；较快时约每秒 30 次，每次至多一个设备像素。省电模式只按设备像素重绘卡片。
+When changing the time range, the window stays in place until readings for the new range arrive, waiting at most 500 ms; readings prefetched when opening the dropdown or cached when switching back need no wait.
 
-时间标签直接按时刻绘制文字，不经布局取整。选区与固定的游标先排在不超过其位置的设备像素上，再按剩余的小数像素平移绘制；边框、文字与图标仍落在整像素上。无记录区间画进曲线纹理（见下节）。
+Window width changes by a constant factor per frame (ease-in-out, 250–420 ms, longer for larger ratios), anchored at the timestamp shared by both windows (the latest reading when following). The old range's curve keeps its original texture and the new range's curve rasterizes once for the new window; both move, scale, and cross-fade by timestamp. When narrowing the window, the new curve covers only the trailing portion and fades in proportionally to its coverage.
 
-开发构建、1240×800 客户区、165 Hz、5 分钟窗口时，呈现帧率由逐像素重绘的约 6 帧/秒升至约 150 帧/秒；卡片约每秒重绘 16 次，界面线程比逐像素重绘多约 5–15 ms/s。
+Y-axis grid lines, labels, and the navigator cross-fade between old and new sets in the same way.
 
-移动的曲线由 Windows 合成器平移，标签移动时只更新合成树的背景矩形。为此，图表卡片使用不透明的图表底色，进程表的趋势小图按设备分辨率绘制成图片。曲线背后透出窗口材质时，渲染器不建立合成树；页面中的矢量路径又使它放弃静态画面缓存。两者都会让每一帧整窗重绘并复制给合成器。
+Re-rasterizing the texture every frame for the zooming window lagged one to two frames behind in the background, leaving the old texture too short to cover the new window with intermittent blanks on the left and blocky stretching at large ratios.
 
-同样条件下，GPU 最忙引擎占用由约 2.5% 降至约 0.3%（**性能**页约 0.1%），进程内存约少 15–20 MiB。
+When the Y-axis maximum changes due to data, the bounds ease to the new values over 420 ms, curves re-rasterize for the easing bounds, grid lines and labels shift accordingly, and old ticks fade out while new ticks fade in. Easing uses geometric interpolation—matching live-chart scale transitions—anchored at the value that sits at the same height in both ranges (usually zero).
 
-### 移动窗口中的无记录区间
+### Steps and gaps
 
-无记录区间的斜纹与名称在窗口移动时画进曲线纹理，位于时间刻度线之上、曲线之下（`charts::Hatch`）。由页面绘制时，它们在曲线之下随每次卡片重绘移动：渲染器为窄的区间反复重新扫描并重装合成树，为宽的区间估算的显存超出额度、每帧放弃合成。范围切换时淡出的区间与不移动的窗口仍由页面绘制。
+Each point's value stays horizontal across the interval it covers (one sample to the next, or a merged bucket's span) and steps vertically at the start of the next point. Corners are rounded with a radius up to 2.5 px, or half the edge length for edges shorter than twice the radius.
 
-斜纹按页面图案的着色器公式在设备像素中心取值（设备像素、45°、每 7 px 一条），超采样的纹理里组成一个设备像素的几个纹素取同一值；按各纹素中心取值时，纹素平均后线芯淡约五分之一。随纹理按小数像素平移时，斜纹与刻度线一样经过插值，线芯比静止时略淡。
+At gaps, the preceding point extends to the start of the unrecorded gap and the resumed point starts at the end of the gap. Hover lookups match the drawn steps (`Points::index_at`): the space between two points belongs to the earlier point, and unrecorded gaps have no point.
 
-名称由 DirectWrite 按界面字体与灰阶抗锯齿排成设备分辨率的图片贴入纹理，基线落在整设备像素上，并报告给辅助技术。纹理整体移动，名称因此不再停在区间可见部分的中央：不超过绘图区一半宽的区间，名称在区间中央；更宽的区间，名称在区间终点之前四分之一绘图区处。
+Step breaks across unrecorded gaps are sorted by gap start and located via binary search over prefix maximum end times (`Points::gaps_across`) instead of linear scanning. For a 3-day range with 600 points and 300 gaps, per-frame chart card construction in a development build dropped from 40–55 ms to 2–4 ms.
 
-quick 构建、1684×1102 客户区、125% 缩放、5 分钟窗口中有一段 20–50 秒的区间时，合成树约每秒安装一次，与没有区间时相同；改动前每帧因估算超出额度被拒。与没有区间的实例并排运行 60 秒，进程 CPU 时间多约 5–15 ms/s（改动前多 50–60 ms/s），GPU 3D 占用约 0.2%，与没有区间时相同（改动前约 1%）。
+### Hover and selection
 
-### 切换到历史页
+The hover vertical rule stays on the pointer's device pixel rather than translating with the curve. On every card repaint, the timestamp is recomputed from the pointer position and the dot is drawn on the rule at the step value for that timestamp. While following the latest readings, the curve glides beneath the stationary pointer and the dot, reading, and tooltip update with at most one card-repaint lag behind the texture.
 
-切换到**历史**页时，窗口与轨道直接位于目标位置，不从上次离开时（首次为初始值）的位置缓动：缓动会让时间轴在滑入的 250 ms 里扫过其间的全部时间。
+Positioning the rule and dot by data point would make them drift with the curve and then snap back to the pointer on the next point, appearing to jitter.
 
-指针移到**历史**标签上时即开始查询，页面通常从第一帧起就带有曲线和读数。
+The hover tooltip has a fixed width, truncates long names with an ellipsis, and lists the top 5 processes at that timestamp. Fewer processes leave blank lines, and the previous timestamp's list stays visible until the new ranking arrives. Moving or leaving with the pointer, or receiving a point-in-time ranking, refreshes only the chart card.
 
-滑入期间，查询结果和命令完成要等滑入结束才绘制整页；曲线纹理就绪时只重绘图表卡片，图表也暂停平移纹理，随页面移动。此前每次整页绘制（开发构建约 15 ms）都让滑入的前几帧停住。
+Clicking and keyboard navigation select on-screen data points, and Esc clears selection. History continues recording while live updates are paused.
 
-### 时间范围与纵轴的过渡
+## Rate scales
 
-切换时间范围时，窗口先停在原处，等新范围的读数到达后再缩放。等待至多 500 ms；打开下拉列表时预读的读数、切回时暂存的读数无需等待。
+Disk and network chart Y-axes choose the smallest step that covers the peak of the current time window. The **Processes** page overview, **Performance** page main charts and network sidebar previews, and history charts share the same rule; disk sidebar active-time charts stay at 0–100%. Scale transitions follow **Chart animations**.
 
-窗口宽度按相同倍率逐帧变化（缓进缓出，250–420 ms，倍率越大越长），以两个窗口的公共时刻（跟随时为最新读数）为不动点。原范围的曲线保持为原窗口绘制的纹理，新范围的曲线只为新窗口绘制一次，两者都按时刻随窗口移动、缩放并交叉淡化。窗口变窄时，新曲线只覆盖窗口末端，按覆盖的比例淡入。
+Each rate steps up from its minimum tier as follows:
 
-纵轴刻度线与刻度值在新旧两组之间淡入淡出，导航条同样处理。
+- **Disk transfer rate**: 100 KB/s, 200 KB/s, 500 KB/s, 1 MB/s, 10 MB/s, 50 MB/s, 100 MB/s, 200 MB/s, 500 MB/s, 1 GB/s, 10 GB/s, …
+- **Network throughput (bits)**: 100 Kbps, 500 Kbps, 1 Mbps, 5 Mbps, 10 Mbps, 50 Mbps, 100 Mbps, 500 Mbps, 1 Gbps, 5 Gbps, …
+- **Network throughput (bytes)**: 100 KB/s, 500 KB/s, 1 MB/s, 5 MB/s, 10 MB/s, 50 MB/s, 100 MB/s, 500 MB/s, 1 GB/s, 5 GB/s, …
 
-逐帧按缩放中的窗口重绘纹理时，后台绘制落后一到两帧，旧纹理不足以覆盖新窗口，左侧间歇空白；倍率大时，纹理还会被拉伸成色块。
+From MB/s upward, disk tiers use 1, 10, 50, 100, 200, and 500 per unit magnitude; from Mbps or MB/s upward, network tiers use 1, 5, 10, 50, 100, and 500 before advancing to the next unit.
 
-纵轴上限因数据变化而改变时，上下限以 420 ms 缓动到新值，曲线按缓动中的范围重绘，刻度线与刻度值随之移动，旧刻度淡出、新刻度淡入。缓动按几何插值，与实时曲线的上限过渡相同，以两个范围在同一高度的值为不动点，通常为零。
-
-### 阶梯与断开
-
-每个点的值在其覆盖的时段内保持水平（一次采样到下一次采样，合并的时间段为其跨度），到下一个点开始处竖直变化。转角按不超过 2.5 px 的半径倒圆，短于两倍半径的边按其一半倒圆。
-
-断开处，前一点的值延续到无记录区间的起点，恢复后的点从区间终点开始。悬停读取的点与绘制的阶梯一致（`Points::index_at`）：两点之间的空隙归前一点，无记录区间内没有点。
-
-阶梯在无记录区间处的断开按区间起点排序，以各前缀的最晚终点二分查找（`Points::gaps_across`），不逐个比对。3 天范围、600 个点、300 个区间时，开发构建中每帧构建图表卡片由 40–55 ms 降至 2–4 ms。
-
-### 悬停与选择
-
-悬停竖线停在指针所在的设备像素上，不随曲线平移。卡片每次重绘都按指针位置重新换算时刻，圆点画在竖线上，取该时刻所在阶梯的值。跟随最新时，曲线从静止的指针下方移过，圆点、读数与提示随之变化，比纹理至多晚一次卡片重绘。
-
-竖线与圆点按数据点定位时，它们随曲线平移，到下一个点又跳回指针处，看起来在抖动。
-
-悬停提示宽度固定，过长的名称以省略号截断，列出该时刻占用最高的 5 个进程。进程较少时保留空行，新时刻的进程送达前保留上一时刻的列表。指针移动、离开或收到对应时刻的进程排名时，只刷新图表卡片。
-
-单击与键盘导航选择屏内数据点，Esc 取消选择。实时刷新暂停期间仍记录历史。
-
-## 速率量程
-
-磁盘与网络的曲线纵轴选择覆盖当前时间窗峰值的最小档位。**进程**页概况、**性能**页大图及网络侧栏预览、历史曲线共用同一规则；磁盘侧栏的活动率图保持 0–100%。量程变化沿用**曲线动画**的过渡设置。
-
-各类速率从最小档位起依次取以下档位：
-
-- **磁盘传输速率**：100 KB/s、200 KB/s、500 KB/s、1 MB/s、10 MB/s、50 MB/s、100 MB/s、200 MB/s、500 MB/s、1 GB/s、10 GB/s……
-- **网络吞吐量（比特）**：100 Kbps、500 Kbps、1 Mbps、5 Mbps、10 Mbps、50 Mbps、100 Mbps、500 Mbps、1 Gbps、5 Gbps……
-- **网络吞吐量（字节）**：100 KB/s、500 KB/s、1 MB/s、5 MB/s、10 MB/s、50 MB/s、100 MB/s、500 MB/s、1 GB/s、5 GB/s……
-
-磁盘从 MB/s 起，每级单位采用 1、10、50、100、200、500；网络从 Mbps 或 MB/s 起，每级单位采用 1、5、10、50、100、500，随后进入更大的单位。
-
-网络切换单位时保留这组数字档位，按实际吞吐量重新选档；数据换算仍按每字节 8 比特计算。字节单位按**字节单位**设置进位（默认 1024，**十进制 SI** 为 1000），档位数字不变；比特单位始终按 1000 进位。功耗等其他动态量程继续使用整数或整十数上限。
+Switching network units keeps these numeric tiers and re-selects the tier for the actual throughput; conversion remains 8 bits per byte. Byte units scale according to **Byte units** (1024 by default, 1000 for **Decimal SI**) without changing the tier numbers; bit units always scale by 1000. Other dynamic scales such as power continue to use integer or round-ten ceilings.

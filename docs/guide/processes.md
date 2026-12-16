@@ -1,544 +1,480 @@
-# 进程页
+# Processes
 
-进程页列出正在运行的进程，可结束进程或整个进程树、按屏幕窗口定位进程、控制前台窗口、设置优先级与效率模式、暂停与恢复进程，以及创建内存转储文件与调试；选中多项后可批量操作。本页说明视图、分组、列、详细信息面板与各项操作。
+The Processes page lists running processes and lets you end individual processes or entire process trees, locate processes by picking a window on screen, control foreground windows, adjust priority and efficiency mode, suspend and resume processes, and create memory dumps or attach a debugger; selecting multiple items enables batch actions. This page explains the views, grouping, columns, details pane, and available actions.
 
-各列读数的统计方法见[统计口径](metrics.md)。
+For how each column's readings are calculated, see [Metrics](metrics.md).
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/processes-dark.png">
-<img src="../images/guide/processes-light.png" alt="进程页的进程树视图：展开的 Windows 资源管理器下列出画图、计算器、Microsoft Edge 等子进程；选中 Microsoft Edge 后，右侧的详细信息面板显示它的 CPU 与内存曲线、PID、父进程、用户、完整性与优先级">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/processes-en-dark.png">
+<img src="../../docs/images/guide/processes-en-light.png" alt="Processes page in Tree view: expanded Windows Explorer lists child processes including Paint, Calculator, and Microsoft Edge; with Microsoft Edge selected, the Details pane on the right displays its CPU and memory curves, PID, parent process, user, integrity level, and priority">
 </picture>
 
-## 三种视图
+## Three Views
 
-进程页提供三种视图，在页面栏中切换：**按应用**把同一程序的多个进程合并为一行，**进程树**按父子关系排列，**列表**平铺全部进程。CPU、内存、I/O、GPU 等列可排序，三种视图均支持搜索。
+The Processes page provides three views switched from the page bar: **Apps** merges multiple processes of the same program into one row, **Tree** arranges processes by parent-child hierarchy, and **List** shows a flat list of all processes. Columns such as CPU, Memory, I/O, and GPU are sortable, and search works in all three views.
 
-即使选择**始终显示**，进程页也会为表头、分组标题和至少一行进程保留空间。剩余高度不足时，概况带临时收起。放大窗口后，概况带按原设置恢复。
+Even when the overview band is set to **Always show**, the Processes page reserves space for the table header, a group header, and at least one process row. If remaining height is insufficient, the overview band temporarily collapses and restores automatically when the window grows.
 
-常规页面栏给表格留下的空间不足一行进程时，进程页使用紧凑页面栏。进程视图、系统进程筛选和详情窗格操作移到**更多操作 → 进程**菜单。窗口变大后，这些控件回到页面栏。
+Short and narrow windows switch to a compact page bar, and also do so whenever the regular page bar would leave less than one row of height for the table. The view switcher, system-process filter, and details-pane controls move into **More actions → Processes**, and return to the page bar once the window is larger.
 
-### 按应用
+### Apps
 
-按应用视图与系统任务管理器一样合并进程：
+The **Apps** view groups processes by executable path, so programs with the same filename in different folders appear separately. WebView2 child processes launched by other apps are grouped by host and runtime instance; expand a group to inspect renderer, GPU, network, and other roles, or search by host name.
 
-- 应用包（MSIX）程序按应用合并：以该应用身份运行的辅助进程（如终端的控制台主机、应用内的 WebView2）归入同一行，同一应用包内的不同应用分别显示。应用包的 Runtime Broker 与应用包自带的 Windows 服务在该包仅有一个应用运行时归入该应用。
-- 其他应用启动的 WebView2 进程按运行时实例分别显示为一行，展开可查看渲染、GPU、网络等角色，也可按宿主名称搜索。
-- 其余程序按启动关系合并：由同名进程启动的进程归入启动者所在的行（不论安装位置），如浏览器的渲染与 GPU 进程；分别启动的实例各占一行，启动者已退出的进程也单独成行。应用包程序启动的同名进程即使未以应用身份运行，也归入该应用。
+Service hosts (`svchost.exe`) display the services they host. For other processes whose host is not recognized, check parent-child relationships in **Tree** view.
 
-服务主机（`svchost.exe`）显示其承载的服务。其他未识别宿主的进程，可在进程树中查看父子关系。
+### Tree
 
-拥有任务栏窗口的应用可展开查看窗口行，单进程应用同样可展开；多进程应用组先列出窗口行，再列出子进程。窗口行仅显示应用图标与窗口标题（无标题时显示应用名称），CPU、内存、PID 等数值列留空，且始终按标题排序，不受列表排序列影响。单进程应用的展开状态随该进程保留，进程退出后清除。
+**Tree** view collapses all branches by default. To expand or collapse an individual branch:
 
-搜索同样匹配窗口标题：匹配时列出所属应用并展开显示该窗口，应用组仅一并列出拥有该窗口的进程。窗口行不代表进程，选中时详细信息面板显示本机配置；进程树、列表视图与历史页不显示窗口行。窗口行的操作见[窗口行](#窗口行)。
+- Click the arrow to the left of a parent process, or double-click the parent process.
+- Press ← or →.
+- Choose **Expand** or **Collapse** from the context menu.
 
-### 进程树
+Right-click any column header (Name, CPU, and so on) to choose **Expand all** or **Collapse all**.
 
-进程树默认折叠全部分支。调整单个分支的方式如下：
+Expanded states are kept for the current session and reset to collapsed on restart; newly appearing branches start collapsed. While searching, ancestors of matching processes expand automatically and manual collapsing is temporarily disabled; clearing the search restores the previous expanded state.
 
-- 单击父进程左侧的箭头，或双击父进程。
-- 按左右方向键。
-- 在右键菜单中选择**展开**或**折叠**。
+### Selecting Processes
 
-在进程表的列标题（名称、CPU 等）上单击右键，可选择**展开所有**或**折叠所有**。
+Click an app or process in the list to select it, and click it again to deselect it. Double-clicking only expands or collapses rows with children—namely app groups and parent processes in Tree view.
 
-展开状态在当前运行期间保留，重启后重新折叠，新出现的分支默认折叠。搜索时自动展开匹配进程的父级，并暂时停用折叠操作；清除搜索后恢复原来的展开状态。
+When you click an already-selected parent or group row, Argus waits for the system double-click interval before deselecting it. Double-clicking to expand or collapse keeps the row selected so the Details pane does not collapse or switch back to This PC.
 
-### 选中进程
+## Multi-Select and Batch Actions
 
-单击列表中的行即可选中，再次单击取消选中。双击含有子项的行（可展开的应用与进程树中的父进程）展开或折叠子项；双击窗口行将该窗口置于前台。窗口行不参与多选，Ctrl 单击、Shift 选择与 Ctrl+A 均跳过窗口行。
+You can select multiple apps or processes at once to end them, change their priority, or copy their information in one step. Multi-select works in all three views; category headers are excluded from selection.
 
-在已选中的可展开行上单击时，Argus 等待系统的双击间隔过后再取消选中。双击展开或折叠期间保持选中，详细信息面板不收起，也不切换为本机配置。
+### Selecting Multiple Items
 
-## 多选与批量操作
+Select multiple items as follows:
 
-进程页可同时选中多个应用或进程，一次结束、更改优先级或复制。三种视图均可多选，分组标题与窗口行不计入选择。
+- Ctrl+click: Add or remove the clicked item from the selection.
+- Shift+click: Select all items between the last clicked item and the clicked item; hold Ctrl at the same time to add that range to the existing selection.
+- Shift+↑ or Shift+↓: Extend the selection continuously from the last clicked item; PageUp, PageDown, Home, and End also work with Shift.
+- Ctrl+A: Select all visible items in the list.
 
-### 选择多项
+Clicking an item without Ctrl or Shift, or pressing arrow keys alone, returns to single selection; press Esc to clear selection. While holding Ctrl to add items, updates pause automatically and resume when you release Ctrl; see [Pausing updates](README.md#pausing-updates).
 
-选择多项的方式如下：
+Items hidden by searching, collapsing, or process exit are automatically removed from the selection so batch actions only affect items visibly highlighted in the list.
 
-- 按住 Ctrl 单击：加选或取消选择该项。
-- 按住 Shift 单击：选择从上次单击的项到该项之间的全部项；同时按住 Ctrl 时，在已选的项之外再加选这一段。
-- Shift+↑ 或 Shift+↓：从上次单击的项起连续选择，也可配合 PageUp、PageDown、Home 与 End。
-- Ctrl+A：选择列表中显示的全部项。
+### Batch Actions
 
-不按 Ctrl 或 Shift 单击某一项，或只按方向键时，回到单选；按 Esc 取消选择。按住 Ctrl 加选期间刷新暂停，松开后恢复，见[暂停刷新](README.md#暂停刷新)。
+Right-click any selected item to apply actions to the entire selection:
 
-搜索、折叠或进程退出后，不再显示的项随之取消选择：批量操作只作用于列表中标示为选中的项。
+- **End N selected processes**: Ends all selected processes after confirmation; Delete or Alt+E also works, and Shift+Delete skips confirmation.
+- **Set priority**, **I/O priority**, **Memory priority**, and **Efficiency mode**: If all selected processes share the same value, that value is checked in the menu. Setting **Realtime** asks for confirmation first.
+- **Suspend process** and **Resume process**: Apply to the running and suspended processes in the selection respectively; see [Suspending and resuming processes](#suspending-and-resuming-processes).
+- **Copy**: Name, image name, PID, image path, or details, one item per line; right-clicking on a specific column also offers copying that column's displayed value for each selected item.
 
-### 批量操作
+Selecting an app group targets every process in that group; if both a group and its member processes are selected, each process is counted once. End process tree, Create memory dump file, Debug, Add rule, and Watch process are available only for a single process; Window actions are available only for a single process with a taskbar window (or an app group containing a single windowed process).
 
-在任一选中项上单击右键，菜单作用于全部选中项：
+Right-clicking an unselected item selects only that item and opens its context menu.
 
-- **结束所选的 N 个进程**：确认后结束；也可按 Delete 或 Alt+E，按 Shift+Delete 跳过确认。在**设置 → 语言与外观**中关闭**结束进程前确认**后，结束进程与进程树均不再询问。
-- **设置优先级**、**I/O 优先级**、**内存优先级**与**效率模式**：所有选中进程的取值相同时，菜单中勾选该值。设为实时前先确认。
-- **暂停进程**与**恢复进程**：分别作用于选中项中仍在运行与已暂停的进程，见[暂停与恢复进程](#暂停与恢复进程)。
-- **复制**：名称、映像名称、PID、映像路径或详细信息，每项一行；在某一列上单击右键时，另可复制各项在该列显示的内容。
+## Name Display and Grouping
 
-选中应用组时，操作作用于该组的全部进程；同时选中应用组与组内的进程时，每个进程只计一次。结束进程树、创建内存转储文件、调试、添加规则与观察进程只对单个进程提供。窗口操作对窗口行、单个拥有任务栏窗口的进程，以及仅含一个窗口进程的应用组提供。
+In all three views, the **Name** column prefers the app name or file description with the executable filename as secondary text, while the **Image name** column always shows the executable filename. When an app group is expanded, child processes keep their executable filenames so members are easy to distinguish.
 
-在未选中的项上单击右键，只选中该项并打开它的菜单。
+Packaged apps (MSIX) display their app name in the Windows display language just like Windows Task Manager (for example, "Terminal"). Helper processes started by packaged apps (such as Console Host or background task hosts) keep their own descriptions.
 
-## 名称显示与分组
+### Apps, Background Processes, and Windows Processes
 
-三种视图的**名称**列优先显示应用名称或文件描述，次级文字为可执行文件名；**映像名称**列始终显示可执行文件名。应用分组展开后，子进程保留可执行文件名，便于区分成员。
+When sorted by Name, the Apps and List views divide processes into three categories:
 
-应用包（MSIX）程序与系统任务管理器一样显示应用名称，例如“终端”，名称使用 Windows 显示语言。应用包启动的辅助进程（如控制台主机、后台任务宿主）仍显示各自的描述。应用分组以应用自身的进程命名，应用包的服务或 Runtime Broker 先于应用启动时也是如此；其他分组以最早启动的进程命名。
+- **Apps**: Programs that own a taskbar window.
+- **Background processes**: Other programs that are neither Apps nor Windows processes.
+- **Windows processes**: Remaining processes in system directories with Windows component version metadata, plus kernel system processes.
 
-### 应用、后台进程与 Windows 进程
+Each category header shows its item count and resource totals; click the header to collapse or expand it. The count reflects top-level visible entries under the current filter (expanding child rows does not increase the count), and empty categories are hidden.
 
-按名称排序时，按应用与列表视图按系统任务管理器的规则把进程分为三组：
+Sorting by numeric columns such as CPU or Memory uses a global sort across all processes so the heaviest consumers always appear at the top. Grouping is for readability only—always verify a process's purpose before ending it.
 
-- **应用**：拥有任务栏窗口的程序，以及开始菜单列出、被 Windows 挂起后窗口移出任务栏的应用包程序（如最小化后的设置）。
-- **后台进程**：不属于应用与 Windows 进程的其他程序，包括 Runtime Broker、WMI Provider Host 等多数 Windows 组件。
-- **Windows 进程**：关键系统进程（结束后系统随即停止）、系统内核进程，以及系统任务管理器固定列为 Windows 进程的系统程序，如 `svchost.exe`、`csrss.exe`、`dwm.exe`、`conhost.exe` 与 `explorer.exe`。
+### Collapsing Groups
 
-按应用视图中，一行内任一进程属于应用时，整行归入**应用**；除归入该行的 WebView2 进程外，全部进程均为 Windows 进程时，整行归入 **Windows 进程**。关键系统进程须打开进程才能识别：以普通权限运行时，当前账户无法打开的关键进程（如 `LsaIso.exe`）归入后台进程。
+Category collapse states are preserved across restarts. Pressing ← on a top-level item moves focus to its category header.
 
-三种视图中，应用的图标下方均以蓝色短线标示，与任务栏上运行中的程序相同。按其他列排序或在进程树视图中不分组时，也可据此识别应用。应用分组展开后，仅拥有任务栏窗口的进程带此标示，窗口行不带；被 Windows 挂起的应用包程序的短线颜色较浅。指针悬停在图标上可查看该应用的任务栏窗口数。
+During search, all matching items are shown and categories cannot be collapsed; clearing the search restores previous collapse states. Jumping to a process from Services, Connections, or another page automatically expands its category.
 
-可选的**类型**列按同样的规则显示每行所属的分类，文字前的圆点与分类标题同色；按此列升序排列时依次为应用、后台进程与 Windows 进程。
+### Group Colors and Indicators
 
-**隐藏系统进程**按 Windows 组件识别，范围大于 **Windows 进程**分组，见[隐藏系统进程](#隐藏系统进程)。
+Categories and user groups are color-coded: **Apps** is blue, **Background processes** is rose, **Windows processes** and **System** are slate gray, and non-System user groups cycle through teal, lime, and indigo. Group headers carry a matching light tint, category headers show a color bar on the left, the count badge and trailing rule use the same color, and user headers color their avatar accordingly.
 
-分组标题显示数量和该组的资源合计，单击标题可折叠或展开该组。标题的数量统计当前筛选下的顶层条目，展开子进程不增加数量；没有匹配项的分组不显示。
+While scrolling, the current group's header stays pinned below the table header with its count and totals until the next group's header pushes it out; when grouping by user, the user header and category header stack together. Clicking a pinned header collapses that group as well.
 
-按 CPU、内存等数值排序时保持全局排序，便于查找占用最高的进程。分组只便于浏览，结束进程前仍需确认其用途。
+Thin color segments along the outer edge of the scrollbar mark each group's position and span, with the group at the top of the viewport shaded darker. While scrolling, a pill beside the scrollbar thumb shows the current group and position (such as `Windows processes 23 / 56`, or `User · Category` when grouped by user), fading out 1 second after scrolling stops.
 
-### 分组的折叠
+## Sorting Rules
 
-分组标题的折叠状态在重启后保留。在进程列表中按 ←，可从顶层的条目移到所属分组的标题。
+When sorting by Name, Chinese locales sort Chinese characters by pinyin before Latin letters, while English locales sort Latin letters first; embedded numbers compare numerically, ignoring case and diacritics. Text columns on the Services, Startup, and Connections pages follow the same rules.
 
-搜索时各组显示全部匹配项，暂不能折叠；清除搜索后恢复原来的折叠状态。从服务页或连接页等位置转到某个进程时，其所在的分组随之展开。
+Clearing the active sort column returns the process list to ascending Name order.
 
-### 分组的颜色与位置
+## Sorting Paused
 
-各分类与用户分组以颜色区分：**应用**为蓝色，**后台进程**为玫红色，**Windows 进程**与**系统**分组为石板灰，**系统**以外的用户分组依次为青绿、黄绿和蓝紫色。分组标题带同色的浅色底色，分类标题前有同色色块，数量徽标与标题右侧的细线也使用该颜色；用户标题的头像使用该颜色。
+While the pointer rests over the process list, or while a context menu or confirmation dialog is open, row positions stay frozen while resource readings continue updating. Expanding or collapsing groups or child processes inserts the revealed rows under their parent without shifting other rows. Newly started processes appear immediately after the peer entry that precedes them in the current sort order, without intruding between another app's processes or another process's children. When a process changes category (for example, opens its first window) or when user grouping turns on, it moves under its proper category or user. Moving the pointer away or closing the menu or dialog resumes sorting.
 
-滚动列表时，当前分组的标题固定在表头下方，显示该组的数量与合计，下一组的标题到达时将其推出；按用户分组时，用户标题与分类标题上下叠放。单击固定的标题同样可折叠该组。
+Whenever row order diverges from the active sort, the sort column's arrow changes to an accent-colored pause icon. When caused by hovering, the status bar also shows "Sorting paused" with a tooltip explanation.
 
-列表滚动条外侧以对应颜色的细线标出各组的位置与长度，列表顶部所在分组的颜色较深。滚动时，滚动条滑块旁显示当前分组与所在位置，例如“Windows 进程 23 / 56”，按用户分组时为“用户名 · 分类”；停止滚动 1 秒后淡出。
+Disabling **Pause sorting while hovering** in **Settings → Language and appearance** lets rows re-sort live as readings change, though row order still stays frozen while a context menu or confirmation dialog is open.
 
-## 排序规则
+## Search and Filtering
 
-按名称排序时，中文界面将汉字名称按拼音排在拉丁字母之前，英文界面拉丁字母在前；名称中的数字按数值比较，不区分大小写与重音。服务、启动与连接页的文字列按同样的规则排序。
+When the process list, a button, or empty space on the Processes page has focus, typing letters or digits appends directly to the search box. Press ↓ to return to the list, or Esc to clear the search and return to your previous position.
 
-取消当前的排序列后，进程列表按名称升序排列。
+With an IME (such as Chinese input), composition starts on the first keystroke and filters the list once text is committed; Enter, arrow keys, and Esc during composition are handled by the IME.
 
-## 排序暂停
+While the list is filtered, the table border, header, and search box highlight in the accent color, and a funnel icon appears before the process count in the Name column header with a tooltip. Starting a filter triggers a single border glow pulse, respecting **Interface animations**.
 
-指针停在进程列表上，或右键菜单、确认框打开时，行位置保持固定，资源读数继续刷新。此时展开或折叠分组与子进程，展开的行显示在所属条目之下，其余行位置不变。期间新出现的进程排在同一层级中按当前排序位于其前的条目之后，不插入其他应用的进程或其他进程的子进程之间。进程改换分类（如首次显示窗口）或列表开始按用户分组时，各进程显示在所属的分类或用户之下。移开指针或关闭菜单、确认框后，列表恢复排序。
+## Hiding System Processes
 
-行序因此与当前排序不同时，排序列表头的箭头变为强调色的暂停图标。由指针悬停引起时，状态栏另显示“排序已暂停”，悬停可查看说明。
+The Processes page bar provides a **Hide system processes** button (off by default, highlighted in the accent color when active). The button shows an icon only, with a tooltip on hover. The Connections page has its own toggle saved separately; on Processes, it applies to Apps, Tree, and List views alike.
 
-在**设置 → 语言与外观**中关闭**指针悬停时暂停排序**后，列表随读数实时排序；右键菜单或确认框打开时，仍保持行位置。
+Hiding affects only the displayed list—the overview band, data collection, history, and rules continue tracking all processes. When enabled on Processes, the count above the Name header displays as `607 processes (27 hidden)`, showing total processes first and hidden count in parentheses.
 
-## 搜索与筛选
+Hiding a parent process still allows its remaining non-hidden child processes to appear. Navigating to a hidden process from Services, Connections, or another entry point automatically turns off **Hide system processes** on the Processes page so the target is visible.
 
-进程页的列表、按钮或空白区域获得焦点时，直接键入字母或数字，文字会追加到搜索框。按 ↓ 回到列表，按 Esc 清除搜索并回到原位置。
+Hiding rules live in **Settings → Language and appearance → System process hiding rules** and are shared between Processes and Connections. Default rules identify Windows system components while keeping Explorer, Command Prompt, Console Host, and PowerShell visible: `explorer.exe`, `cmd.exe`, `conhost.exe`, `openconsole.exe`, `powershell.exe`, and `pwsh.exe`.
 
-使用中文输入法时，从第一个按键开始组字，选定文字后才筛选列表；组字期间的 Enter、方向键和 Esc 由输入法处理。
+Both the **Always show** and **Also hide** lists can be edited by executable filename (case-insensitive), with **Always show** taking precedence. Click **Save** to apply and persist changes, including after restoring default rules.
 
-列表处于筛选状态时，外框、表头与搜索框以强调色标示，名称列表头的进程数前显示漏斗图标，指针悬停时显示说明。开始筛选时，外框以一次光圈提示，随**界面动画**设置。
+## Grouping by User
 
-## 隐藏系统进程
+The Processes page can group processes at the outermost level by signed-in user via **Settings → Language and appearance → Group processes by user**:
 
-进程页的页面栏提供**隐藏系统进程**按钮，默认关闭，开启时以强调色标记。按钮仅显示图标，悬停可查看操作说明。连接页的页面栏也有该按钮，两个页面分别保存开关；在进程页，它对按应用、进程树和列表三种视图均适用。
+- **Automatic** (default): Groups only when multiple users are signed in simultaneously, including disconnected sessions that have not signed out.
+- **Always group** and **Never group**: Lock grouping on or off.
 
-隐藏仅影响列表，系统概况、采集、历史记录与规则继续保留完整数据。进程页开启隐藏后，名称列表头中、列名上方的进程数显示为“607 个进程 (27 个隐藏)”的形式：前者为全部进程数，括号内为被隐藏的进程数。
+When a user signs in or out, the list updates on the next sample without restarting.
 
-隐藏父进程后，其余子进程仍可显示。从服务或连接等入口定位被隐藏的进程时，会自动关闭进程页的隐藏开关，以显示目标。
+### User Group Assignment
 
-隐藏规则位于**设置 → 语言与外观 → 系统进程隐藏规则**，进程页与连接页共用。默认规则识别 Windows 系统组件，但保留资源管理器、命令提示符、控制台与 PowerShell。保留的程序为 `explorer.exe`、`cmd.exe`、`conhost.exe`、`openconsole.exe`、`powershell.exe` 与 `pwsh.exe`。
+Each user gets a group: the current session's user appears first, other users follow alphabetically, and **System** comes last; user group order does not change with column sorting.
 
-**始终显示**与**额外隐藏**两份名单可以编辑，按程序文件名匹配，不区分大小写；**始终显示**优先。单击**保存**后，修改生效并持久保存；恢复默认规则后同样需要保存。
+Processes belong to the signed-in user of their session, merging multiple sessions of the same user into one group; if two accounts share a username, they display as `DOMAIN\User`. Sessions without a signed-in user—such as Session 0 for system services and the sign-in screen—are grouped under **System**.
 
-## 按用户分组
+Each user header displays the username, process count, and column resource totals; if all of a user's sessions are disconnected, it is labeled "Disconnected". Click a user header to collapse or expand it; collapse states are saved.
 
-进程页可在最外层按登录用户分组，由**设置 → 语言与外观 → 按用户分组进程**控制：
+### Display Inside User Groups
 
-- **自动**（默认）：仅在多个用户同时登录时分组，已断开连接但未注销的会话计入。
-- **始终分组**与**不分组**：固定为所选状态。
+Inside each user group, display works just as without user grouping: all three views, the three categories when sorted by Name, column sorting, search, and **Hide system processes** apply within each group.
 
-有用户登录或注销后，列表随下一次采样更新，无需重启。
+**Tree** view connects parent and child processes only within the same user group; processes whose parent belongs to another group appear at the top level of their own group. When two users run the same program, **Apps** view shows one row per user inside their respective groups, and the Details pane counts only that user's processes, resources, and curves.
 
-### 用户组的划分
+Collapsing a category (such as **Windows processes**) applies across all user groups at once. Searching displays all matching items and hides user groups with no matches.
 
-每个用户一组：当前会话的用户在前，其余用户按名称排列，最后是**系统**；各组的先后不随列排序变化。
+### Managing and Signing Out Users
 
-进程归入其所在会话的登录用户，同一用户的多个会话合为一组；两个用户名称相同时，显示为“域\用户名”。无用户登录的会话归入**系统**，包括系统服务所在的会话 0 和停在登录界面的会话。
+Right-clicking a user group header offers two actions in addition to collapse/expand, matching the **Users** tab of Windows Task Manager:
 
-分组行显示用户名、进程数与各列的资源合计；用户的全部会话均已断开时，标注“已断开连接”。单击分组行可折叠或展开，折叠状态随配置保存。
-
-### 组内的显示
-
-组内的显示与不分组时相同：三种视图、按名称排序时的三类分组、列排序、搜索和**隐藏系统进程**都在各组内部生效。
-
-进程树只连接同一组内的父子进程，父进程属于其他组的进程列在本组的顶层。同一程序由两个用户运行时，按应用视图在各自组内各占一行，详细信息面板的进程数、资源与曲线只统计该用户的进程。
-
-折叠某一类（如 **Windows 进程**）对所有用户组同时生效。搜索时显示全部匹配项，没有匹配项的用户组不显示。
-
-### 管理与注销用户
-
-在用户的分组行上单击右键，除折叠或展开外还有两项，与任务管理器的**用户**页相同：
-
-- **管理用户账户**：打开控制面板的用户账户页面。
-- **注销**：确认后结束该用户的全部会话。
+- **Manage user accounts**: Opens Control Panel's User Accounts page.
+- **Sign out**: Ends all sessions for that user after confirmation.
 
 > [!CAUTION]
-> 注销前先保存数据：注销会关闭该用户会话中运行的程序，未保存的数据可能丢失。
+> Save your work before signing out: signing out closes programs running in that user's sessions and unsaved data may be lost.
 
-注销当前用户与从**开始**菜单注销相同，程序仍可提示保存，Argus 随会话一同退出。注销其他用户需要管理员权限，仅在以管理员身份运行的 Argus 中可用，否则该项不可选，并标注“需要管理员权限”。**系统**分组只能折叠或展开。
+Signing out the current user behaves like signing out from the **Start** menu—programs can prompt to save and Argus exits with the session. Signing out another user requires administrator permissions and is available only when Argus runs as administrator; otherwise it is disabled and labeled "Requires administrator". The **System** group can only be collapsed or expanded.
 
-## 选择进程列
+## Choosing Process Columns
 
-在进程列表的表头上单击右键，打开列菜单。菜单上方的各项作用于指针所在的列：升序或降序排序、隐藏该列（名称列除外），以及**自动调整此列宽度**。菜单下方是**选择列**、**自动宽度**、**全宽**和**恢复默认列**。
+Right-click the process table header to open the column menu. The upper section acts on the clicked column: sort ascending or descending, hide the column (except Name), and **Auto-size this column**. The lower section offers **Select columns**, **Auto-fit width**, **Full width**, and **Restore default columns**.
 
-显示或隐藏其他列的步骤：
+To show or hide other columns:
 
-1. 在表头上单击右键。
-2. 单击**选择列**。
-3. 在对话框中选择要显示的列，单击**确定**。
+1. Right-click the table header.
+2. Click **Select columns**.
+3. Choose the columns to display in the dialog and click **OK**.
 
-### 选择列对话框
+### Select Columns Dialog
 
-对话框左侧按分类分组列出属性及说明。可按分类筛选，也可按列名或说明搜索；分类标题旁的**全选**与**清空**作用于该分类当前列出的属性。
+The left side lists properties and descriptions grouped by category. You can filter by category or search by column name or description; **Select all** and **Clear** beside a category header apply to the currently listed properties in that category.
 
-右侧的**显示顺序**按表格顺序列出已选的列。拖动某一项时，该项浮起并跟随指针，其余项实时让位；指针悬停时可上移、下移或移除。
+The **Display order** list on the right shows selected columns in table order. Drag an item to reorder it (it lifts under the pointer while other items make room), or hover to move it up, move it down, or remove it.
 
-单击**确定**后应用并保存修改，单击**取消**或按 Esc 保留原设置。名称列固定显示在最前。所选列在按应用、进程树、列表三种视图间共享，并在重启后保留。
+Click **OK** to apply and save changes, or **Cancel** / Esc to keep previous settings. The **Name** column stays fixed at the front. Selected columns are shared across Apps, Tree, and List views and preserved across restarts.
 
-### 列顺序
+### Column Order
 
-拖动表头可调整列顺序，名称列固定在最左侧。拖动时整列跟随指针，越过相邻列的中线即与之交换位置，其余列平滑让位；松开后，该列滑入新位置。
+Drag column headers directly in the table to reorder them; the **Name** column stays pinned on the far left. While dragging, the entire column follows the pointer, swapping as soon as it crosses a neighbor's midpoint while other columns slide aside smoothly; on release, the column glides into place.
 
-列顺序会保存，暂时隐藏后重新选中的列回到原位置。动画遵循**界面动画**设置，关闭时直接换位。
+Column order is saved, and temporarily hidden columns return to their saved position when re-enabled. Transitions follow the **Interface animations** setting and snap immediately when animations are off.
 
-## 列宽
+## Column Widths
 
-**自动宽度**默认开启：按列标题、汇总数值、各行内容和字号分配宽度，各列仅取内容所需的宽度，剩余空间留在表格右侧。
+**Auto-fit width** is enabled by default: widths are computed from headers, summary totals, row contents, and font size so each column takes only the space it needs, leaving any extra width on the right edge of the table.
 
-列宽变化时平滑过渡，遵循**界面动画**设置。调整窗口大小时，列宽直接跟随；更改字号或界面语言时，列宽重新计算。
+Width changes animate smoothly according to **Interface animations**. Resizing the window updates widths directly; changing font size or display language recalculates widths.
 
-### 数值列与文本列
+### Numeric and Text Columns
 
-数值列（百分比、内存、速率等）及其汇总值按该格式常见的最大值预留宽度，首次显示即接近最终宽度，读数变化不改变列宽。这些列只增不减，按 8 px 递增。
+Numeric columns (percentages, memory, rates, and so on) and their summaries reserve width for typical maximum values in their format, so they start near their final width and do not jitter as values change. They grow only, in 8 px increments.
 
-文本列（名称、路径、描述等）按全部进程测量，折叠的分组与搜索未显示的进程同样计入；滚动到其他行、展开或折叠分组以及搜索时，列宽不变。窗口标题不参与自动列宽测量，过长的标题以省略号截断，以免撑宽名称列。
+Text columns (Name, Image path, Description, and so on) are measured across all processes, including collapsed groups and rows hidden by search, so scrolling, expanding/collapsing groups, or searching never shifts column widths.
 
-表格宽度不足时，文本列取多数进程完整显示所需的宽度（至少 95% 的行），明显过长的少数内容以省略号截断，悬停可查看全文。宽度充裕时，文本列逐步加宽至完整显示全部内容。文本列在内容变短超过一档时才收窄，避免列宽反复变化。
+When table width is tight, text columns size to fit most processes completely (at least 95% of rows), truncating unusually long outliers with an ellipsis (hover to read the full text). When width is plentiful, text columns expand to fit all content completely. Text columns narrow only after content shrinks by more than one step to avoid oscillation.
 
-名称列中，映像名称先于进程名称截断；效率模式、已暂停、资源泄漏与固定标记紧随文字显示。
+In the **Name** column, the executable filename truncates before the process name; efficiency mode, suspended, resource leak, and pin badges stay right after the text.
 
-### 手动调整宽度
+### Manual Column Resizing
 
-指针移到表头的列边界上时显示强调色竖线，停留片刻后提示“拖动调整宽度，双击自动调整”。拖动时竖线延伸到列表底部，经过的表头不显示悬停效果与说明。
+Hovering over a header column divider displays an accent vertical line and, after a brief pause, the tooltip "Drag to resize; double-click to auto-fit". While dragging, the line extends to the bottom of the list and headers do not show hover highlights or tooltips.
 
-**自动宽度**开启时，拖动列边界只改变这一列：该列此后保持拖动后的宽度，不再随内容变化。右侧各列随之平移，其余列的宽度不受这次拖动影响，仍随内容自动调整。
+With **Auto-fit width** on, dragging a column divider pins only that column to the dragged width so it stops resizing with content. Columns to its right shift accordingly, while all other columns continue auto-fitting.
 
-双击拖动过的列的边界，或在表头菜单中选择**自动调整此列宽度**，该列恢复自动宽度。未拖动过的列已是自动宽度，菜单中的这一项不可选。
+Double-click a manually resized column's divider, or choose **Auto-size this column** from the header menu, to return it to auto-fit. Columns already using auto-fit disable that menu item.
 
-关闭**自动宽度**后，各列都使用手动宽度，拖动列边界即保存新的宽度。此时双击列边界或选择**自动调整此列宽度**，该列按表头与当前列出的各行调整为完整显示内容的宽度。
+When **Auto-fit width** is off, all columns use manual widths and dragging saves the new width immediately. Double-clicking a divider or choosing **Auto-size this column** sizes that column to fit its header and currently listed rows completely.
 
-列恢复自动宽度或按内容调整宽度时，整列以强调色标出，并随宽度过渡淡出。
+When a column returns to auto-fit or fits to content, the entire column flashes an accent highlight that fades out with the width transition.
 
-开启或关闭**自动宽度**时，列宽按以下规则变化：
+Toggling **Auto-fit width** follows these rules:
 
-- 首次关闭时，或选择**恢复默认列**后再关闭时，各列保持关闭前显示的宽度，并保存为手动宽度。
-- 重新开启时，所有列恢复自动宽度，包括此前拖动过的列；已保存的手动宽度保留。
-- 之后再次关闭时，各列恢复已保存的手动宽度，而不是关闭前显示的宽度。
+- Turning it off for the first time, or after **Restore default columns**, keeps the currently displayed widths and saves them as manual widths.
+- Turning it back on returns all columns—including previously dragged ones—to auto-fit, while keeping saved manual widths intact.
+- Turning it off again later restores the saved manual widths rather than the widths displayed just before toggling.
 
-### 全宽与横向滚动
+### Full Width and Horizontal Scrolling
 
-**全宽**默认关闭，在自动宽度开启时可用：名称列延伸至表格右侧，不留空白；名称列被拖动过宽度时，保持该宽度。
+**Full width** is off by default and available while Auto-fit width is on: it stretches the **Name** column to fill the table with no trailing gap, unless Name has been manually resized.
 
-空间不足时可横向滚动查看所选列，名称列保持固定。横向滚轮、Shift+滚轮和单击滚动条轨道均支持滚动动画，遵循**界面动画**设置。
+When columns exceed available width, scroll horizontally while keeping the **Name** column pinned on the left. Horizontal wheel, Shift+wheel, and clicking the scrollbar track animate smoothly according to **Interface animations**.
 
-**恢复默认列**同时恢复列的初始选择、顺序、自动宽度与全宽。
+**Restore default columns** resets column selection, order, Auto-fit width, and Full width together.
 
-## 可选列
+## Optional Columns
 
-**选择列**对话框按分类列出可选的列：
+The **Select columns** dialog organizes optional columns by category:
 
-- **基本信息**：父进程 ID、映像名称与路径、类型、描述、公司、文件版本、架构、是否已提升、命令行、会话、启动时间、运行时长、子进程数、进程状态、电源使用情况及其趋势、线程峰值。
-- **CPU**：CPU 累计时间、内核态与用户态 CPU 占用、上下文切换次数、优先级。
-- **内存**：工作集及峰值、共享工作集、提交大小及峰值、虚拟地址空间及峰值、分页池与非分页池、缺页与硬缺页次数、内存优先级。
-- **磁盘与 I/O**：磁盘读写的累计字节与请求次数，I/O 读写与其他操作的累计字节与次数，I/O 优先级。
-- **网络**：网络收发。
-- **GPU**：GPU 引擎及显存用量。
+- **General**: Parent PID, Image name, Image path, Description, Company, File version, Architecture, Elevated, Command line, Session ID, Start time, Run time, Child processes, Status, Power usage and Power usage trend, Peak threads.
+- **CPU**: Total CPU time, Kernel CPU and User CPU usage, Context switches, Priority.
+- **Memory**: Working set and peak, Shared working set, Commit size and peak, Virtual size and peak, Paged pool and Non-paged pool, Page faults and Hard faults, Memory priority.
+- **Disk & I/O**: Total disk read/write bytes and request counts, Total I/O read/write/other bytes and operation counts, I/O priority.
+- **Network**: Network send and receive.
+- **GPU**: GPU engine and GPU memory usage.
 
-次数类列另有每秒次数。内核态与用户态 CPU 按本次刷新间隔内两者的 CPU 时间之比，拆分 **CPU** 列的占用；上下文切换次数只计进程现有的线程。
+Counter columns also have per-second rate variants. Kernel CPU and User CPU split the **CPU** column proportionally by kernel and user CPU time within the refresh interval; context switches count only currently live threads of the process.
 
-### 应用分组的汇总
+### App Group Aggregation
 
-应用分组汇总当前的资源计数，以及累计时间、I/O 字节与次数。虚拟地址空间、各项峰值、运行时长与子进程数按单进程显示，可展开应用分组查看。
+App groups sum current resource counts as well as total CPU time, I/O bytes, and operation counts. Virtual size, peak values, run time, and child process count apply to individual processes—expand the app group to view them.
 
-PID、启动时间、优先级和状态等实例属性只在单进程行显示；路径、公司等文字在成员一致时显示共同值。峰值、地址范围和累计计数使用普通底色。
+Per-instance properties such as PID, Start time, Priority, and Status appear only on single-process rows; text fields such as Image path and Company show the shared value when all members match. Peaks, address-space ranges, and cumulative totals use neutral cell backgrounds.
 
-虚拟地址空间包含预留和已提交的地址范围，浏览器等程序可能预留数 TB；当前的私有提交用量见**提交大小**列。
+Virtual size includes both reserved and committed address space, so browsers and similar programs may reserve several terabytes; check **Commit size** for actual private committed memory.
 
-### 电源使用情况
+### Power Usage
 
-**基本信息**分类中的**电源使用情况**与**电源使用情况趋势**对应系统任务管理器的同名列，以非常低、低、中、高、非常高五级表示估算的耗电水平，单元格底色随等级加深。
+**Power usage** and **Power usage trend** in the **General** category correspond to the same-named columns in Windows Task Manager, rating estimated power draw across five levels—Very low, Low, Moderate, High, and Very high—with progressively deeper cell shading.
 
-**电源使用情况**为当前采样间隔的水平。**电源使用情况趋势**为最近约两分钟的平均水平，进程出现或 Argus 启动约 10 秒后显示。
+**Power usage** reflects the current sampling interval. **Power usage trend** reflects the average over roughly the last two minutes and appears about 10 seconds after the process or Argus starts.
 
-应用分组按成员估算值之和分级。排序按显示的等级进行，同级按名称排列。估算方法见[电源使用情况的估算方法](metrics.md#电源使用情况的估算方法)。
+App groups are rated by the sum of their members' estimates. Sorting orders by displayed level and breaks ties by name. For the estimation formula, see [Power usage estimation](metrics.md#power-usage-estimation).
 
-## 详细信息面板
+## Details Pane
 
-详细信息面板默认常驻在列表右侧：选中某一行时显示其详细信息，未选中时显示本机配置。
+The **Details pane** is docked on the right side of the process list by default: it shows details for the selected row, or **This PC** hardware configuration when nothing is selected.
 
-### 面板的显示状态
+### Pane Visibility Modes
 
-页面栏中的面板按钮有三种状态，单击依次切换，右键可直接选择：
+The Details pane button in the page bar cycles through three modes on click, or lets you pick directly on right-click:
 
-| 状态 | 按钮 | 面板 |
+| Mode | Button | Pane behavior |
 | --- | --- | --- |
-| **始终显示** | 面板图标，强调色 | 常驻列表右侧，未选中时显示本机配置 |
-| **选中进程时显示** | 右栏带箭头的面板图标，强调色 | 单击进程即滑出；再次单击该行或单击面板右上角的关闭按钮取消选中后，滑回隐藏 |
-| **隐藏** | 面板图标 | 不显示；按 Enter 或从其他位置查看某个进程的详细信息时，仅在该进程保持选中期间显示，选中其他进程或取消选中后滑回隐藏，按钮状态不变 |
+| **Always show** | Pane icon, accent color | Docked on the right; shows This PC when nothing is selected |
+| **Show when a process is selected** | Pane icon with right arrow, accent color | Slides open when a process is clicked; slides closed when deselected or closed via the top-right close button |
+| **Hide** | Pane icon | Hidden; pressing Enter or opening a process's details from another page switches to **Always show** |
 
-所选状态在重启后保留。拖动面板左缘可调整宽度，双击左缘恢复默认宽度。
+The chosen mode is preserved across restarts. Drag the pane's left edge to resize it, or double-click the left edge to restore the default width.
 
-### 本机配置
+### This PC
 
-未选中进程时，面板显示本机配置：处理器、内存、存储、网络、显卡与电池。单击某一项，可转到**性能**页的对应设备。
+When no process is selected, the pane shows **This PC**: processor, memory, storage, network, graphics, and battery. Click any hardware item to jump to that device on the **Performance** page.
 
-**本机配置**标题右侧的显示／隐藏按钮仅隐藏硬件列表，保留面板的操作提示，并记住显示状态；它不影响选中进程后查看详细信息。单击**操作提示**标题可收起或展开提示内容，收起后仅保留标题行，展开状态同样在重启后保留。
+The show/hide toggle beside the **This PC** heading hides only the hardware list while keeping the tips section and remembering its state; it does not affect viewing process details when a process is selected. Click the **Tips** heading to collapse or expand tips (also preserved across restarts).
 
-单击**复制配置为文字**可复制当前的硬件配置，列表隐藏时仍可复制。提交 GitHub 读数异常报告时，可把相关配置粘贴到**相关硬件**栏目；功能建议中的对应栏目为**参考与补充**。
+Click **Copy specs as text** to copy the current hardware specifications even when the list is hidden. When submitting a GitHub inaccurate-reading report, paste this into **Related hardware** (or **References & notes** in feature requests).
 
-### 单个进程的详细信息
+### Single Process Details
 
-选中单个进程时，详细信息面板依次列出以下各节：
+Selecting a single process displays these sections in order:
 
-- **进程**：PID、父进程、子进程数、启动时间、运行时长、用户、完整性、架构、优先级、I/O 与内存优先级、效率模式、是否已暂停、会话。
-- **资源**：CPU 的内核态与用户态部分、每秒上下文切换、专用工作集、工作集、共享工作集、提交大小、虚拟地址空间、分页池与非分页池、每秒缺页及其中的硬缺页。其后为磁盘读写及每秒请求次数，I/O 及读取、写入与其他 I/O 的速率和每秒次数，GPU 与显存、网络、电源使用情况及其趋势、线程与句柄。工作集、提交大小、虚拟地址空间与线程数后附带峰值。
-- **累计**：CPU 时间及其用户态与内核态部分、上下文切换、缺页次数及其中的硬缺页，磁盘读写与 I/O 读取、写入、其他 I/O 的字节及次数。
+- **Process**: PID, parent process, child processes, start time, run time, user, integrity level, architecture, priority, I/O and memory priority, efficiency mode, suspended state, and session.
+- **Resources**: Kernel and user CPU portions, context switches/s, private working set, working set, shared working set, commit size, virtual size, paged and non-paged pool, page faults/s and hard faults/s; followed by disk read/write rates and requests/s, I/O total/read/write/other rates and ops/s, GPU and GPU memory, network, power usage and trend, threads, and handles. Working set, commit size, virtual size, and threads include their peaks.
+- **Totals**: Total CPU time (user and kernel), context switches, page faults and hard faults, and cumulative bytes and counts for disk read/write and I/O read/write/other.
 
-最后三节为**文件位置**、**命令行**与**文件版本**。这些读数与进程列表的可选列一致，含义见**选择列**对话框中各列的说明；磁盘读数暂缺时，悬停可查看原因。
+The final three sections are **File location**, **Command line**, and **File version**. All readings match the optional process columns described in **Select columns**; when disk readings are temporarily unavailable, hover to see the reason.
 
-用户、完整性与产品名称来自选中时的单独查询；以右键菜单选中进程时，同样查询。
+User, integrity level, and product name are queried on demand when a process is selected (including via right-click).
 
-### 应用组的详细信息
+### App Group Details
 
-选中应用组时，详细信息面板显示以下内容：
+Selecting an app group displays:
 
-- 该组的 CPU 与内存曲线
-- 资源合计（峰值、虚拟地址空间、子进程数与运行时长仅针对单进程，不显示）
-- 最早启动时间
-- 累计读数之和
-- 按 CPU 排序的成员与文件位置
+- CPU and memory curves for the group
+- Combined resource totals (per-process fields such as peaks, virtual size, child count, and run time are omitted)
+- Earliest start time
+- Summed cumulative totals
+- Member processes sorted by CPU, plus file location
 
-单击成员可查看单进程详情。对应用组执行的结束、优先级和效率模式操作，作用于该组的全部成员进程，包括搜索时未列出的成员。其他行的进程（如同一程序分别启动的实例、该应用启动的 WebView2 进程），以及按用户分组时其他用户的进程，不受影响。
+Click a member to inspect that individual process. Ending, changing priority, or toggling efficiency mode on an app group affects every member process of that group—including members hidden by search—without affecting same-named programs at different paths, other WebView2 runtime instances, or other users' processes when grouped by user.
 
-### 多项的详细信息
+### Multi-Selection Details
 
-[选中多项](#多选与批量操作)时，详细信息面板显示所选的项数与进程数、CPU 与内存的合计、所选项目，以及资源与累计读数之和。所选项目按 CPU 排列，单击其中一项只选中该项。
+When [multiple items are selected](#multi-select-and-batch-actions), the Details pane shows the count of selected items and processes, combined CPU and memory totals, the selected items sorted by CPU (click one to select it alone), and summed resource and cumulative totals.
 
-面板底部的**全部结束**结束全部所选进程，操作前确认。右上角的复制按钮复制各项的详细信息，关闭按钮取消选择。
+**End all** at the bottom terminates all selected processes after confirmation. The top-right copy button copies details for every selected item, and the close button clears selection.
 
-## 进程检查
+## Copying
 
-![进程检查的句柄页，深色主题，使用示例数据](../images/guide/process-inspector-handles-dark.png)
+The copy button in the top-right corner of the Details pane (Ctrl+Shift+C) copies all listed pane contents as structured text grouped into sections such as `[Process]` and `[Resources]`, omitting unavailable fields.
 
-在单个进程的右键菜单中选择**进程检查**，或单击详细信息面板中的检查按钮，打开四个只读页签：
+When the process list has focus, Ctrl+C copies the selected item's name as shown in the Name column. With multiple items selected, names are placed one per line, and Ctrl+Shift+C separates each item's details with a blank line. If text is selected inside the Details pane or elsewhere, both shortcuts copy the highlighted text instead.
 
-- **句柄**：句柄值、对象类型、对象名称与访问掩码。
-- **文件**：当前打开的磁盘类型文件句柄，包括目录句柄；显示路径、句柄值和访问掩码。NT 路径可转换时显示盘符或网络路径，否则保留原路径。
-- **DLL / 模块**：已加载模块的基址、映像大小与完整路径。
-- **线程**：TID、起始地址、优先级、NT 状态码、等待原因码、累计 CPU 时间与上下文切换次数。
+In a process's context menu, the **Copy** submenu copies Name, Image name, PID, Image path, Command line, or Details. Right-clicking on a specific column also offers **Copy "Column"** (for example, **Copy "CPU"**) to copy that cell's displayed text. If any selected process exits while the menu is open, **Details** copies only items still visibly selected; if none remain, nothing is copied, the clipboard is untouched, and a notification states that the process instance information is no longer valid.
 
-打开或切换页签时读取一次。页签右侧的**刷新**图标可重新读取，**复制**图标导出当前页的全部结果；悬停图标可查看说明。表格支持调整列宽、方向键选择行与滚动，长文本悬停可查看完整内容。数字采用区域格式和等宽字形。底部显示当前条目数，窄窗口下可横向滚动查看全部列。
+Lists on the Services, Startup, and Connections pages support the same copying shortcuts:
 
-刷新保留当前页签的手调列宽。结果更新或切换页签时清除选中行，可用方向键重新选择。
+- Ctrl+C copies the text in the Name column.
+- Ctrl+Shift+C or **Copy details** in the context menu copies each visible column as `Column: value`, skipping blank or unavailable cells.
+- Right-clicking on a column also offers **Copy "Column"**.
 
-线程 CPU 时间为累计毫秒，等待原因仅在线程处于等待状态时有意义；起始地址不解析为符号或调用栈。模块列表不包含仅作为数据文件加载的 DLL，也不包含已经卸载的模块。
+## Query Delay and Faded Readings
 
-文件页签单独按需扫描 File 对象并确认磁盘类型，管道和字符设备不查询名称。每个句柄一行，同一文件有多个句柄时会出现多行。打开文件不代表独占锁定，也不保证列出所有内存映射文件或已加载模块；模块信息见 DLL 页签。
+If a process query takes longer than usual, the table keeps the last valid readings (hover for update status) and dims readings older than 10 seconds. Once fresh data arrives, values update automatically without double-counting held values in curves or history. System-wide and device readings continue updating independently.
 
-![进程检查的文件页，使用示例数据](../images/guide/process-inspector-files-dark.png)
+On systems supporting lightweight process enumeration, the process list updates independently: even when full counter queries are slow, new processes appear and exited processes disappear promptly. New processes show "—" until their counters arrive, preserving selection when populated. Other systems fall back automatically to full snapshots.
 
-## 进程检查的复制结果与读取限制
+End task, priority, and efficiency mode actions remain disabled until a process's identity is confirmed.
 
-复制文本首行为 JSON 查询元数据，包含目标实例、查询类型、完整性标志和结构化错误；后续为制表符分隔的表头与数据。含控制字符或以引号开头的字段使用 JSON 字符串转义，名称中的换行和制表符不会拆分记录。
+## Disk Read and Write Columns
 
-![进程检查的线程页，浅色主题，使用示例数据](../images/guide/process-inspector-threads-light.png)
+**Disk read** and **Disk write** show each process's disk read and write rates separately, while **I/O** also includes network and device I/O. For how these counters are attributed, see [Disk read and write attribution](metrics.md#disk-read-and-write-attribution).
 
-检查以当前权限运行，不自动提权或安装服务。目标已退出、PID 被复用或权限不足时显示读取状态。句柄可能在检查期间关闭或复用；已解析行的类型、名称与访问掩码来自同一保留的复制句柄，各行不保证属于同一时刻。无法核对或读取的元数据保持缺失，未命名对象显示为空。
+Windows 11 24H2 and later prefer standard process queries; earlier versions collect per-process disk data via the privileged service or administrator permissions. Cumulative disk bytes, request counts, and requests/s come from the same source. Privileged service versions 0.6.0 and earlier do not report request counts—click **Update service** in **Settings → Permissions → Privileged service** to enable them.
 
-类型或名称读取失败会将报告标为不完整，与成功读取的未命名对象区分。快照中已识别的 Job 条目仅显示快照信息，不复制句柄解析名称，并标记不完整；无法识别 Job 类型时，不解析整个句柄表。其他条目的短暂复制仍会持有对象引用，快照检查与复制之间也可能发生句柄复用，不能保证目标对象的原始释放时刻完全不受影响。
+Idle processes show "0" and unavailable readings show "—" (hover for the reason). Table headers and app groups sum available readings and show "—" only when all readings are unavailable.
 
-模块路径或映像大小读取失败时，保留已取得的条目，并将报告标为不完整。
+## GPU Column
 
-查询预算为 10 秒、最多返回 20,000 条记录，超时或达到限制时保留已取得的部分结果并明确提示。句柄名称查询阻塞时跳过该项并继续，最多重启辅助进程七次。关闭窗口后不继续周期查询。
+The **GPU** column shows the percentage of time a process uses its busiest GPU engine; hover to see which engine, such as `GPU 0 - 3D`. App groups show their busiest aggregated engine; see [GPU metrics](metrics.md#gpu-metrics).
 
-## 复制
+Dedicated and shared GPU memory reflect Windows-reported per-process resident usage, with unavailable readings shown as "—".
 
-详细信息面板右上角的复制按钮（Ctrl+Shift+C）把面板所列内容复制为文字，按“【进程】”“【资源】”等小节分段，暂无读数的项目不复制。
+The GPU column tracks only GPUs listed on the Performance page. When no GPU is detected (such as a VM with only the Microsoft Basic Render Driver), the GPU column is hidden while keeping its selection state so it returns if a GPU appears.
 
-进程页的列表获得焦点时，按 Ctrl+C 复制选中项的名称，与名称列显示的一致。选中多项时，名称每项一行，Ctrl+Shift+C 复制的各项详细信息之间空一行。面板或其他位置有选中的文字时，这两组快捷键改为复制所选文字。
+## Network Column
 
-进程的右键菜单中，**复制**子菜单可复制名称、映像名称、PID、映像路径、命令行或详细信息。在某一列上单击右键时，菜单另有**复制“列名”**，复制该行在这一列显示的内容，例如在 CPU 列上为**复制“CPU”**。菜单打开期间有所选进程退出时，**详细信息**仅复制列表中仍显示为选中的项；没有这样的项时不复制，剪贴板保留原有内容，并提示进程实例信息已失效。
+When Argus runs as administrator, or when the privileged service is enabled with ETW available, the process table includes a **Network** column showing combined bytes sent and received per second per process (hover for separate send and receive rates).
 
-服务、启动与连接页的列表同样支持复制：
+When network collection is temporarily unavailable, the Network column is hidden while preserving its selection state. For rate units, see [Network rate units](metrics.md#network-rate-units).
 
-- Ctrl+C 复制名称列显示的名称。
-- Ctrl+Shift+C 或右键菜单的**复制详细信息**，以 `列名: 内容` 的格式逐行复制该行显示的各列，空白与暂无读数的列除外。
-- 在某一列上单击右键时，同样可**复制“列名”**。
-
-## 查询延迟与读数淡化
-
-进程查询耗时较长时，表格保留最近一次有效读数，悬停可查看更新状态；超过 10 秒的读数淡化显示。新读数到达后自动更新，等待期间保留的数值不重复计入曲线和历史统计。整机和设备读数继续独立更新。
-
-支持轻量进程枚举的系统独立更新进程名单。完整计数查询较慢时，新进程仍可出现，已退出的进程仍会移除；新进程的计数取得前显示“—”，取得后补齐并保留选择。其他系统自动使用完整快照更新名单。
-
-进程身份尚未确认时，结束进程、优先级及效率模式操作暂不可用。
-
-## 磁盘读写列
-
-**磁盘读取**和**磁盘写入**两列分别显示进程的磁盘读写速率；**I/O** 列还计入网络及设备访问。两列的计数方式与归属见[磁盘读写计数的归属](metrics.md#磁盘读写计数的归属)。
-
-Windows 11 24H2 及以上优先使用普通进程查询，其他系统可使用特权服务或管理员权限采集。磁盘的累计字节、读写请求次数及每秒次数来自同一来源。0.6.0 及更早版本的特权服务不提供请求次数，在**设置 → 权限 → 特权服务**中单击**更新服务**后显示。
-
-空闲时显示“0”，暂缺读数时显示“—”，悬停可查看原因。表头及应用分组汇总已有的读数，全部缺测时显示“—”。
-
-## GPU 列
-
-**GPU** 列是该进程在最忙的 GPU 引擎上占用的时间比例，悬停可查看是哪个引擎，例如“GPU 0 - 3D”。应用分组显示汇总后最忙的引擎，汇总方法见[GPU 统计口径](metrics.md#gpu-统计口径)。
-
-专用和共享 GPU 内存使用 Windows 报告的进程驻留用量，缺失的读数显示“—”。
-
-GPU 列只统计性能页列出的显卡。未检测到显卡时（例如仅有 Microsoft 基本呈现驱动程序的虚拟机），隐藏 GPU 列，并保留选择以便恢复。
-
-## 网络列
-
-以管理员身份运行 Argus，或启用特权服务且 ETW 可用时，进程表多出**网络**列，显示每个进程每秒发送和接收的数据量；悬停可分别查看发送和接收。
-
-网络采集暂不可用时，隐藏网络列，并保留选择以便恢复。速率的单位见[网络速率的单位](metrics.md#网络速率的单位)。
-
-## 优先级与效率模式
+## Priority and Efficiency Mode
 
 > [!IMPORTANT]
-> 更改系统进程和其他用户的进程，需要启用[特权服务](settings/permissions.md#特权服务)，或以管理员身份运行 Argus。
+> Modifying system processes or processes owned by other users requires enabling the [Privileged service](settings/permissions.md#privileged-service) or running Argus as administrator.
 
-在进程或按应用视图的应用组上单击右键，菜单提供以下各项：
+Right-click a process or an app group in Apps view for these options:
 
-- **设置优先级**：实时、高、高于正常、正常、低于正常、低。设为实时前先确认；以标准权限运行时，Windows 会把实时降为高，Argus 会提示。
-- **I/O 优先级**：非常低、低、正常。降低后，该进程的磁盘读写排在其他进程之后，适合后台压缩、索引、同步或下载占满磁盘时让前台程序保持流畅。高与关键两档由 Windows 保留，不能设置。
-- **内存优先级**：非常低、低、中、低于正常、正常。内存紧张时，Windows 先回收优先级低的进程的内存页，适合不常用的后台程序。
-- **效率模式**：与系统任务管理器相同，让 Windows 优先把进程安排到能效核和低频率上运行，并把优先级降为低；关闭后恢复正常优先级。处于效率模式的进程，名称后有一个叶子标记。
-- **暂停进程**与**恢复进程**：见[暂停与恢复进程](#暂停与恢复进程)。
-- **添加规则**：为该程序建立一条规则，以后它每次启动都自动套用，见[规则](settings/rules.md)。
+- **Set priority**: **Realtime**, **High**, **Above normal**, **Normal**, **Below normal**, and **Low**. Setting Realtime asks for confirmation; with standard permissions, Windows downgrades Realtime to High and Argus notifies you.
+- **I/O priority**: **Very low**, **Low**, and **Normal**. Lowering I/O priority schedules a process's disk reads and writes behind other programs, keeping the desktop responsive during heavy background archiving, indexing, syncing, or downloads. High and Critical are reserved by Windows and cannot be set.
+- **Memory priority**: **Very low**, **Low**, **Medium**, **Below normal**, and **Normal**. Under memory pressure, Windows reclaims pages from lower-priority processes first, making it useful for seldom-used background programs.
+- **Efficiency mode**: Matches Windows Task Manager, steering Windows to schedule the process on efficiency cores and lower clocks while lowering priority to Low; turning it off restores Normal priority. Processes in Efficiency mode display a leaf badge after their name.
+- **Suspend process** and **Resume process**: See [Suspending and resuming processes](#suspending-and-resuming-processes).
+- **Add rule**: Creates a rule for the program so these settings apply automatically whenever it launches; see [Rules](settings/rules.md).
 
-I/O 优先级与内存优先级的当前取值也可在 **I/O 优先级**、**内存优先级**两列中查看，按级别排序。
+Current I/O and memory priorities can also be inspected and sorted in the **I/O priority** and **Memory priority** columns.
 
-## 暂停与恢复进程
+## Suspending and Resuming Processes
 
 > [!WARNING]
-> 暂停前确认该程序可以中断：被暂停程序的窗口会停止响应，网络连接可能超时，带反作弊或自我保护的程序可能出错。
+> Confirm that a program can safely pause before suspending it: suspended windows stop responding, network connections may time out, and programs with anti-cheat or self-protection may fail.
 
-**暂停进程**暂停进程的全部线程，直到恢复，适合临时让出长时间运行的渲染、编码或编译任务。暂停前，Argus 会先确认。系统关键进程、桌面窗口管理器（`dwm.exe`）、Argus 自身及其特权服务不能暂停。
+**Suspend process** freezes all threads of a process until resumed, useful for temporarily pausing long renders, encodes, or builds. Argus asks for confirmation before suspending. Critical system processes, Desktop Window Manager (`dwm.exe`), Argus itself, and its privileged service cannot be suspended.
 
-**暂停进程**只作用于仍在运行的进程，**恢复进程**只作用于已暂停的进程；应用在暂停后又启动了新进程时，菜单同时提供两项。Windows 在后台挂起的应用包（例如最小化的“计算器”）同样显示为“已暂停”，由 Windows 自行恢复，菜单不提供这两项。
+**Suspend process** applies only to running processes and **Resume process** only to suspended processes; if an app launches a new process while suspended, the menu offers both actions. Packaged apps suspended in the background by Windows (such as a minimized Calculator) also show as "Suspended" and are resumed by Windows itself, so these two items are omitted.
 
-执行时按进程当前的线程状态处理：已暂停的进程不会再次暂停；恢复撤销一次暂停，程序或调试器自行暂停的线程保持暂停。其他工具多次叠加暂停的进程，恢复后仍可能处于暂停状态，可再次恢复。
+Actions respect current thread states: already-suspended processes are not suspended a second time, and resuming undoes one suspend level without resuming threads paused by the program itself or a debugger. Processes suspended multiple times by external tools may require resuming more than once.
 
-## 打开文件位置
+## Open File Location
 
-**打开文件位置**打开文件所在的文件夹并选中该文件，默认使用资源管理器。
+**Open file location** opens the folder containing the executable and selects the file, using Windows Explorer by default.
 
-将其他文件管理器设为打开文件夹的默认程序时（例如 Directory Opus 的替换资源管理器功能），改在该文件管理器中打开。能否同时选中该文件取决于文件管理器，不能选中时仅打开所在文件夹。登记的文件管理器已卸载或无法读取时，仍使用资源管理器。
+If another file manager is registered as the default folder handler (such as Directory Opus with Explorer replacement), Argus opens it there instead. Whether the file is pre-selected depends on the file manager; if not supported, the folder opens without selection. If the registered file manager was uninstalled or cannot be read, Argus falls back to Explorer.
 
-Argus 以管理员身份运行时，文件管理器以普通权限打开。
+When Argus runs as administrator, the file manager still launches with standard permissions.
 
-## 窗口操作
+## Window Actions
 
-进程页支持通过右键菜单控制前台窗口，也可从页面栏准星按钮拾取屏幕窗口以定位所属进程。
+The Processes page can control foreground windows via the context menu and locate the owning process of any window on screen using the crosshair picker.
 
-### 右键窗口菜单
+### Window Context Menu
 
-在拥有任务栏窗口的前台进程上单击右键，菜单提供**窗口**子菜单。按应用视图中，仅由一个成员进程持有窗口的应用组同样提供该项；后台进程、Windows 系统进程及包含多个独立窗口进程的应用组隐藏此项。
+Right-clicking a foreground process that owns a taskbar window reveals the **Window** submenu. In Apps view, an app group with exactly one windowed member process also shows it; background processes, Windows system processes, and app groups with multiple independent windowed processes hide it.
 
-**窗口**子菜单包含以下操作，与窗口当前状态一致的项不可选：
+The **Window** submenu provides these actions (items matching the window's current state are disabled):
 
-- **置于前台**：激活该窗口并移到前台；窗口处于最小化状态时先将其还原。
-- **还原**：将最小化或最大化的窗口恢复为普通大小。
-- **最小化**：将窗口最小化到任务栏。
-- **最大化**：将窗口最大化。
-- **关闭**：向窗口发送关闭消息，未保存内容时程序仍可提示保存。
+- **Bring to front**: Activates the window and brings it to the foreground, restoring it first if minimized.
+- **Restore**: Restores a minimized or maximized window to normal size.
+- **Minimize**: Minimizes the window to the taskbar.
+- **Maximize**: Maximizes the window.
+- **Close**: Sends a close message so the program can prompt to save unsaved work.
 
-窗口操作以 Argus 自身的权限执行。目标进程以管理员身份运行时，需以管理员身份运行 Argus 才能还原、最小化、最大化或关闭其窗口。
+Window actions run with Argus's own permissions. Controlling an elevated process's window (restore, minimize, maximize, or close) requires running Argus as administrator.
 
-### 窗口行
+### Finding a Window's Process
 
-在按应用视图的窗口行上单击右键，菜单仅提供以下操作，与窗口当前状态一致的项不可选：
+To the left of **More actions** at the top right of the page bar is a crosshair button (**Find window's process**), available on every page.
 
-- **置于前台**（Enter）：激活该窗口并移到前台；最小化时先还原。
-- **还原**：将最小化或最大化的窗口恢复为普通大小。
-- **最小化**：将窗口最小化到任务栏。
-- **最大化**：将窗口最大化。
-- **关闭窗口**：向该窗口发送关闭消息，未保存内容时程序仍可提示保存。
-- **复制标题**（Ctrl+C）：复制该窗口的标题。
+Press and drag the crosshair onto any window on screen: Argus temporarily drops behind other windows so it does not obstruct the target, and highlights the window under the pointer. Releasing the left mouse button switches to **Processes**, clears any active search, expands the target's group or parent, and selects the owning process. If the target is a hidden system process, **Hide system processes** turns off automatically. Press Esc or right-click while dragging to cancel.
 
-在窗口行上双击或按 Enter 将该窗口置于前台，按 Ctrl+C 与 Ctrl+Shift+C 均复制其标题。窗口行不代表进程，在窗口行上按 Delete 或 Alt+E 不会结束任何进程。
+Packaged app (MSIX) windows and unresponsive windows resolve to their actual application process rather than a host or Desktop Window Manager.
 
-### 拾取窗口定位进程
+## Memory Dumps and Debugging
 
-页面栏右上角**更多操作**按钮左侧设有准星按钮（**拾取窗口定位进程**），在任意页面均可使用。
+Right-clicking a single process offers **Create memory dump file** and **Debug**. In Apps view, expand an app group first to right-click an individual process.
 
-按住准星按钮并向任意屏幕窗口拖动时，Argus 暂时退到其他窗口后方，避免遮挡桌面上的目标窗口，并以高亮边框标出指针下方的窗口范围。松开鼠标左键后，自动切换到**进程**页，清除搜索条件，展开所属分组或父进程并选中对应进程。目标为已隐藏的系统进程时，一并关闭**隐藏系统进程**。拖动期间按 Esc 或单击右键可取消拾取。
+### Creating a Memory Dump File
 
-打包应用（MSIX）窗口与停止响应的窗口均解析为实际所属的应用进程，而非宿主或桌面窗口管理器。
+Like Windows Task Manager, **Create memory dump file** writes the process's full memory, threads, and modules to the temporary folder (`%TEMP%`). The file is named after the image name plus `.DMP`, or `Name (2).DMP`, `Name (3).DMP`, and so on if a file already exists.
 
-## 内存转储与调试
+Argus snapshots the process first and writes from the snapshot so the process pauses only briefly; if snapshotting is unavailable, it dumps directly while keeping the process paused during the write. Snapshot-based dumps also include handles and their types (without handle names).
 
-在单个进程上单击右键，菜单提供**创建内存转储文件**与**调试**。按应用视图中的应用组需先展开，再右键其中的进程。
+A notification tracks progress and displays the final path on completion, with **Open file location** to highlight the dump file; see [Open file location](#open-file-location). Dumps of large processes can reach several gigabytes and take seconds to minutes.
 
-### 创建内存转储文件
+Local Security Authority (`lsass.exe`) holds sign-in credentials and reading its memory triggers security alerts, so dumping it is disabled.
 
-与系统任务管理器相同，**创建内存转储文件**把进程的全部内存、线程与模块写入临时文件夹（`%TEMP%`）。文件名为映像名称加 `.DMP`，已有同名文件时依次为 `名称 (2).DMP`、`名称 (3).DMP`。
+### Debugging
 
-Argus 先为进程拍摄快照，再从快照写入文件，进程仅在拍摄快照时短暂暂停；无法拍摄快照时直接转储，写入期间进程保持暂停。从快照写入的转储另列出句柄及其类型，不含句柄名称。
-
-写入期间显示通知，完成后通知给出文件路径，单击**打开文件位置**可在文件夹中选中该文件，见[打开文件位置](#打开文件位置)。大型进程的转储文件可达数 GB，写入需要数秒到数分钟。
-
-本地安全机构（`lsass.exe`）存有登录凭据，安全软件会把读取其内存视为窃取凭据，因此不提供此项。
-
-### 调试
-
-系统登记了即时调试器时，菜单出现**调试**，例如安装 Visual Studio，或以 `windbg -I` 注册 WinDbg 之后。即时调试器登记在注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug` 的 `Debugger` 值中。
+**Debug** appears in the context menu when a just-in-time debugger is registered on the system (for example, after installing Visual Studio or registering WinDbg with `windbg -I`). The debugger is read from the `Debugger` value under `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug`.
 
 > [!CAUTION]
-> 调试前先保存该程序中的数据：调试期间进程可能暂停，结束调试时进程可能随之退出，未保存的数据会丢失。
+> Save the program's work before debugging: the process may pause during debugging and exit when debugging ends, losing unsaved data.
 
-确认后，Argus 启动该调试器并附加到进程。系统关键进程、桌面窗口管理器（`dwm.exe`）与 Argus 的特权服务不能调试。
+After confirmation, Argus launches the registered debugger attached to the process. Critical system processes, Desktop Window Manager (`dwm.exe`), and Argus's privileged service cannot be debugged.
 
-### 所需的权限
+### Required Permissions
 
-两项均以 Argus 自身的权限执行，不经特权服务：
+Both actions execute with Argus's own permissions and do not go through the privileged service:
 
-- 以标准权限运行时（包括启用了特权服务），只能转储或调试当前账户中未以管理员身份运行的进程。
-- 以管理员身份运行时，还可转储其他用户的进程、系统服务的进程和以管理员身份运行的进程。
-- 受保护的进程即使以管理员身份运行也无法转储或调试，例如 `csrss.exe`、Microsoft Defender 的进程，以及承载 AppIDSvc 等服务的部分 `svchost.exe`。
+- With standard permissions (even with the privileged service enabled), you can only dump or debug non-elevated processes in the current account.
+- Running as administrator also allows dumping or debugging other users' processes, system service processes, and elevated processes.
+- Protected processes cannot be dumped or debugged even as administrator, including `csrss.exe`, Microsoft Defender processes, and certain `svchost.exe` instances hosting services like AppIDSvc.
 
-## 资源泄漏提示
+## Resource Leak Alerts
 
-Argus 每 30 秒记录一次各进程的句柄数、存活子进程数与处理器时间，保留最近 60 分钟，据此标出三类可能的泄漏：
+Every 30 seconds, Argus records each process's handle count, live child process count, and CPU time for the last 60 minutes to flag three potential leaks:
 
-- **句柄泄漏**：进程持有 10 万个以上句柄（System 进程除外），或观察满 10 分钟后句柄数的低点持续上升，增加至少 1,000 个且不少于起始值的一半。打开大量窗口等一次性跳增不计入。
-- **子进程累积**：进程的存活子进程数在观察期间持续上升，新增至少 10 个且当前至少 15 个。
-- **残留进程**：同一程序有 5 个以上进程的父进程已退出，且至少 10 分钟未使用处理器。拥有任务栏窗口的进程与 Windows 组件不计入。
+- **Handle leak**: A process holds over 100,000 handles (excluding the System process), or after 10 minutes of observation its handle floor keeps climbing by at least 1,000 handles and at least 50% of its starting value. One-time spikes such as opening many windows do not trigger it.
+- **Child process buildup**: A process's live child count climbs steadily during observation, gaining at least 10 children and currently holding at least 15.
+- **Leftover processes**: More than 5 processes of the same program have an exited parent and have used no CPU for at least 10 minutes. Processes with taskbar windows and Windows components are excluded.
 
-检测从 Argus 启动时开始，依据增长判断的两类至少需要观察 10 分钟。
+Detection starts when Argus launches; the two growth-based checks require at least 10 minutes of observation.
 
-### 标记与说明
+### Badges and Explanations
 
-有发现时，名称列表头的进程数后出现琥珀色标记与发现数量。单击标记列出各项，选择一项即在列表中定位该进程。
+When an issue is detected, an amber badge with the alert count appears beside the process count in the Name header. Click the badge to list all flagged processes and jump directly to any of them.
 
-相关进程的名称后显示“句柄泄漏”“子进程累积”或“残留进程”标签，悬停可查看依据；句柄泄漏进程的句柄数同样以琥珀色显示。选中这类进程后，详细信息面板顶部说明依据、近期的数量变化与处理建议。
+Flagged processes show a "Handle leak", "Child buildup", or "Leftover" tag after their name (hover for evidence), and handle-leak processes also highlight their handle count in amber. Selecting a flagged process displays the evidence, recent trend, and suggested actions at the top of the Details pane.
 
-### 忽略提示
+### Ignoring Alerts
 
-单击详细信息面板中的**忽略此程序**后，不再提示该程序，按程序路径匹配；随后的通知中可撤销。在**设置 → 语言与外观 → 资源泄漏提示**中，可关闭全部提示或恢复已忽略的程序。
+Click **Ignore this program** in the Details pane to stop alerting on that program (matched by executable path); the resulting toast lets you undo. In **Settings → Language and appearance → Resource leak alerts**, you can turn off all alerts or restore ignored programs.

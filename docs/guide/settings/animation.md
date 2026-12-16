@@ -1,61 +1,58 @@
-# 动画
+# Animations
 
-本页说明设置页**动画**分组的设置项：窗口过渡动画、界面动画、曲线动画、硬件加速与渲染 GPU 的默认值和作用。
+This page describes the settings in the **Animations** section on the Settings page: defaults and effects of window transitions, interface animations, chart animations, hardware acceleration, and rendering GPU.
 
-本分组的设置项如下：
+This section contains the following settings:
 
-| 设置项 | 默认值 | 作用 |
+| Setting | Default | Effect |
 | --- | --- | --- |
-| 窗口过渡动画 | 跟随 Windows 的**动画效果**设置 | 窗口显示、隐藏、最小化与还原时的淡入淡出 |
-| 界面动画 | 跟随 Windows 的**动画效果**设置 | 页面与对话框过渡、选中标记滑动、点阵动画与图标动效 |
-| 曲线动画 | 流畅；Windows 关闭了动画效果时为关闭 | 曲线的动画档位：流畅、均衡、省电、关闭 |
-| 硬件加速 | 开启 | 由 GPU 绘制界面，关闭后改由 CPU 绘制 |
-| 渲染 GPU | 自动 | 指定硬件加速使用的 GPU |
+| Window transitions | Follows Windows **Animation effects** | Fade when showing, hiding, minimizing, or restoring the window |
+| Interface animations | Follows Windows **Animation effects** | Page and dialog transitions, sliding selection marker, dot-matrix animations, and icon motion |
+| Chart animations | Smooth; Off when Windows Animation effects are off | Chart animation preset: Smooth, Balanced, Power saving, or Off |
+| Hardware acceleration | On | Draws the interface on the GPU; when off, falls back to CPU rendering |
+| Rendering GPU | Automatic | Chooses which GPU draws the interface when hardware acceleration is on |
 
-三项动画设置互相独立，修改后立即生效并保存；**硬件加速**与**渲染 GPU** 不改变动画设置。
+The three animation settings are independent, take effect immediately, and save automatically. **Hardware acceleration** and **Rendering GPU** do not alter the animation settings.
 
-## 窗口过渡动画与界面动画
+## Window transitions and interface animations
 
-**窗口过渡动画**控制 Argus 窗口显示、隐藏、最小化与还原时的淡入淡出。最大化与从最大化还原始终使用 Windows 的窗口动画。关闭后，由 Windows 或其他窗口管理软件处理窗口过渡。
+**Window transitions** controls the fade animation when showing, hiding, minimizing, or restoring the Argus window. Maximizing and restoring from maximized always use Windows' own window animation. When turned off, Windows or third-party window managers handle window transitions.
 
-使用其他软件管理窗口动画时，可关闭**窗口过渡动画**，保留界面与曲线动画。
+If you use another tool to manage window animations, turn off **Window transitions** while keeping interface and chart animations enabled.
 
-**界面动画**控制页面与对话框过渡、选中标记滑动、设置项随功能开关展开与收起、关于页与引导中的点阵动画，以及图标的动效：
+**Interface animations** controls page and dialog transitions, the sliding selection marker, dot-matrix animations on the About page and welcome guide, and icon motion:
 
-- 指针移到按钮、导航项或设置分组上时，其图标播放一次短动效，如齿轮转动、下载箭头下移。
-- 按钮换用另一图标时，例如暂停与继续，新图标弹入。
+- Hovering over a button, navigation item, or settings section plays a brief icon motion, such as a turning gear or moving download arrow.
+- When a button switches icons, such as pause and resume, the new icon springs in.
 
-## 曲线动画
+## Chart animations
 
-**曲线动画**分为流畅、均衡、省电、关闭四档。图表上限变化时的过渡与上限标签的淡入也随此设置，关闭时直接切换。各档的区别与开销见[曲线动画](../../design/charts.md)。
+**Chart animations** offers four presets: Smooth, Balanced, Power saving, and Off. Scale-ceiling transitions and ceiling label fades also follow this setting, switching immediately when turned off. For differences and overhead across presets, see [Chart animations](../../design/charts.md).
 
-## 硬件加速
+## Hardware acceleration
 
-检测到驱动为 Argus 启用了 NVIDIA Smooth Motion（AI 插帧）时，Argus 会先在独立进程中测试所选显卡。测试通过后，窗口使用实色背景，继续由 NVIDIA 显卡绘制。驱动决定是否生成中间帧。
+When **Hardware acceleration** is on, the GPU draws the interface. Turning it off switches drawing to the CPU (using Windows' built-in WARP software renderer) so Argus no longer uses the GPU; CPU usage increases accordingly, and lowering **Chart animations** can help offset it. Switching takes effect immediately without restarting.
 
-测试失败或超时时，Argus 会尝试其他可用显卡，最后使用 CPU 绘制。Argus 保留原有的渲染设置，整个过程无需更改 NVIDIA App 设置。
+Turning off hardware acceleration is useful in the following cases:
 
-若上次启动在界面绘制期间异常中断，Argus 下次启动时会临时使用 CPU 绘制界面，保留已保存的硬件加速和渲染 GPU 设置。再次启动时恢复原设置。
+- The Argus interface stutters when the GPU is under full load.
+- You want to avoid Argus using the GPU during gaming, rendering, or training workloads.
 
-**硬件加速**开启时由 GPU 绘制界面。关闭后，Windows 自带的软件渲染器 WARP 使用 CPU 绘制界面，包括托盘悬停卡片与快捷面板。切换后立即生效，无需重新启动。
+When the window is minimized or hidden in the tray, interface drawing stops and neither rendering path incurs drawing overhead; **Hardware acceleration** affects only the cost while the window is visible.
 
-GPU 满载时，如 Argus 界面卡顿，或需为游戏、渲染、训练等任务减少界面绘制对 GPU 的占用，可尝试关闭硬件加速。软件渲染通常会增加 CPU 占用，可同时调低**曲线动画**。
+When off, Windows still composites the window to the screen and handles chart scrolling, so the CPU mainly redraws charts on each sample. The tray hover card and quick panel are also drawn by the CPU.
 
-Windows 仍负责把窗口画面合成到屏幕上，因此使用软件渲染时仍可能看到 GPU 占用。滚动的曲线也可由 Windows 合成，CPU 主要在采样更新时重绘曲线。
+Computers without an available GPU always render on the CPU, and this switch has no effect.
 
-两种模式下，主窗口最小化或隐藏到托盘时都停止绘制。已开启的桌面监控和任务栏监控继续更新。
+## Rendering GPU
 
-未检测到可用 GPU 的电脑始终由 CPU 绘制，此开关不改变绘制方式。
+On computers with multiple GPUs (such as hybrid-graphics laptops or multi-GPU desktops), **Rendering GPU** selects which GPU draws the interface. Switching takes effect immediately without restarting.
 
-## 渲染 GPU
+Argus re-enumerates currently available GPUs when you open the Settings page or expand the GPU dropdown, so GPUs connected while Argus is running can be selected right away.
 
-装有多块显卡的电脑（如混合显卡笔记本或多显卡台式机）可通过**渲染 GPU** 指定绘制界面的显卡。切换后立即生效，无需重新启动。关闭**硬件加速**时此项收起，所选显卡保留，重新开启后恢复。
+The options behave as follows:
 
-进入设置页或重新展开显卡列表时，Argus 会重新列出当前可用的显卡。运行期间接入的显卡可在此时选用。
+- **Automatic**: Follows Windows' adapter order and system graphics settings.
+- **Specific GPU**: Pins interface rendering to the chosen GPU regardless of adapter order changes after sleep/wake or connecting and disconnecting external displays.
 
-各选项的行为如下：
-
-- **自动**：跟随 Windows 的适配器顺序与系统图形设置。
-- **指定显卡**：固定使用所选显卡绘制界面，不受休眠唤醒或外接显示器插拔导致的默认顺序变化影响。
-
-混合显卡笔记本上指定集成显卡可避免界面绘制占用独立显卡；指定独立显卡可在外接独显直连显示器等场景下保持固定显卡绘制。所选显卡已断开或不可用时，列表显示“不可用”，并自动换用其他可用显卡。关闭**硬件加速**期间此设置暂不生效，所选显卡仍会保留，重新开启后恢复使用。
+On hybrid-graphics laptops, picking the integrated GPU keeps interface rendering off the discrete GPU; picking the discrete GPU keeps rendering pinned when driving a display wired directly to the discrete GPU. If the selected GPU is disconnected or unavailable, the list shows "(unavailable)" and Argus automatically falls back to another available GPU. While **Hardware acceleration** is off, this setting does not take effect, but the selected GPU is kept and resumes once hardware acceleration is turned back on.

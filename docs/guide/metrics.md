@@ -1,56 +1,56 @@
-# 统计口径
+# Metrics
 
-本页说明部分读数的统计口径：内存、GPU、进程磁盘读写与电源使用情况如何计算，以及网络速率的单位。界面中的用法见[进程页](processes.md)与[性能页](performance.md)。
+This page explains how key readings are calculated: Memory, GPU, per-process disk reads and writes, power usage estimation, and network rate units. For how these appear in the interface, see [Processes](processes.md) and [Performance](performance.md).
 
-## 内存统计口径
+## Memory Metrics
 
-概况带、进程表头与进程行的**内存**采用不同的口径。在概况带的内存数值、进程表头的**内存**和分类标题的内存合计上悬停，可看到对应口径的说明：
+The overview band, the process table header, and individual process rows use different definitions for **Memory**. Hover over the overview band memory value, the process table **Memory** header, or a category header's memory total to view the definition used there:
 
-| 位置 | 统计含义 |
+| Location | Definition |
 | --- | --- |
-| 概况带的已用内存 | 整机总物理内存减去可用内存，包含使用中与已修改的部分 |
-| 进程表头的内存百分比 | 上述整机占用占总物理内存的比例 |
-| 进程行、应用组及分类标题的内存数值 | 专用工作集，即进程独占且驻留在物理内存中的部分；组与分类按该口径合计 |
+| Overview band memory in use | Total physical memory minus available memory, including both In use and Modified pages |
+| Process header memory percentage | System-wide memory in use above as a percentage of total physical memory |
+| Process rows, app groups, and category headers | Private working set—physical memory exclusively used by and resident for that process; groups and categories sum this value |
 
-分类标题合计各进程的专用工作集，例如 **Windows 进程**统计该分类内进程的专用工作集。整机占用还涉及共享驻留页、内核与驱动、页表、使用中的系统缓存和已修改页等。
+Category headers sum the private working sets of their member processes (for example, **Windows processes** sums the private working sets of processes in that category). System-wide memory usage also includes shared resident pages, kernel and driver allocations, page tables, active system cache, and modified pages.
 
-完整工作集包含共享页，直接累加会重复计算进程间共享的部分。
+Full working sets include shared pages, so summing them directly would double-count memory shared across processes.
 
-备用内存计入“可用”。查看系统各类内存的占用，应使用**性能 → 内存**中的组成数据，见[内存](performance.md#内存)。各类内存的采集来源见[硬件数据](hardware-data.md)。
+Standby memory counts toward "Available". To inspect all system memory categories, use the composition bar in **Performance → Memory**; see [Memory](performance.md#memory). For collection sources, see [Hardware data](hardware-data.md).
 
-## GPU 统计口径
+## GPU Metrics
 
-进程的 GPU 占用取最忙的单个引擎。应用组及分类标题先按适配器、物理 GPU 和引擎节点的完整身份汇总进程的贡献，再取最忙的节点。不同显卡或引擎节点分别计算，同名引擎按各自的节点区分。
+A process's GPU usage is its utilization on its busiest single engine. App groups and category headers first sum process contributions by full engine identity (adapter, physical GPU, and engine node) and then take the busiest node. Different GPUs and engine nodes are calculated separately, and same-named engines are distinguished by their node.
 
-集成显卡使用的系统内存计入共享 GPU 内存，仅固件预留给显卡的部分计入专用 GPU 内存。共享资源可归属于多个进程，整张显卡的物理用量见[性能页](performance.md#gpu)。
+System memory used by an integrated GPU counts as shared GPU memory; only memory reserved by firmware for the GPU counts as dedicated GPU memory. Shared resources can be attributed to multiple processes; check [Performance](performance.md#gpu) for total physical GPU usage.
 
-整体占用以 Windows 引擎计时为基础，不低于有效的进程引擎读数；NVIDIA 显卡另用 NVML 核心利用率补充计算负载。NVML 补充不改写原生引擎曲线。性能页显示本次的来源，概况带的 GPU 数字也可悬停查看来源。
+Overall GPU utilization is based on Windows engine timing and is never lower than valid per-process engine readings; on NVIDIA GPUs, NVML core utilization supplements compute workloads without overwriting native engine curves. The Performance page displays the active source, and hovering the GPU figure in the overview band also shows its source.
 
-与其他工具比较时，须同时核对适配器、引擎和采样窗口，分别对照视频、3D 与计算负载的对应指标。
+When comparing against other tools, verify the adapter, engine, and sampling window, comparing video, 3D, and compute metrics separately.
 
-## 磁盘读写计数的归属
+## Disk Read and Write Attribution
 
-进程的**磁盘读取**和**磁盘写入**取自 Windows 为每个进程累计的磁盘字节数，与磁盘实际的读写存在以下差异：
+Per-process **Disk read** and **Disk write** use the per-process disk byte counters accumulated by Windows, which differ from physical disk activity in several ways:
 
-- 由文件缓存直接提供的读取不计入。
-- 经缓存的写入在程序写入时即计入，由系统稍后写到磁盘，因此进程的写入速率可在短时间内高于磁盘的实际速率。
-- Windows 记录的读取字节数可能集中在一次采样内增加，大量读取的进程可在个别采样中显示超过磁盘性能上限的速率。采样间隔越短越明显，启动后最初几次采样的间隔可短至约 0.3 秒。
+- Reads served directly from the file cache are not counted.
+- Cached writes are counted immediately when the program writes, even though Windows flushes them to disk later, so a process's write rate can briefly exceed the physical disk's actual write speed.
+- Windows may report bursts of read bytes within a single sample, allowing heavy readers to spike above the physical disk's peak throughput on individual samples. This is more noticeable at shorter refresh intervals, and the first few samples after startup can be as short as ~0.3 seconds.
 
-这组计数按发起读写的进程归属：
+Counters are attributed to the process that initiated the I/O:
 
-- 经缓存写入的数据由系统写到磁盘时，不再计入其他进程。写入后很快删除的临时文件、在缓存中被反复覆盖的数据，会使程序的累计写入高于实际写到磁盘的量。
-- 缓存未命中时，系统为顺序读取所做的预读计入发起读取的程序。
-- 通过内存映射写入的数据在刷新时，计入调用刷新的程序。
-- 文件系统元数据与日志（如 NTFS 日志、MFT、USN 变更日志）等不由程序直接发起的磁盘读写计入 System 进程，因此 System 的磁盘写入请求数可远多于它自身的写入操作数。系统长时间运行、文件频繁变化时，它的累计读写可达数百 GB。
+- When Windows later flushes cached writes to disk, they are not counted again under another process. Temporary files deleted quickly or data repeatedly overwritten in cache can make a program's cumulative writes exceed actual bytes written to disk.
+- On cache misses, sequential read-ahead performed by Windows is attributed to the process that initiated the read.
+- Data written via memory-mapped files is attributed to the process that calls flush.
+- Disk I/O not directly initiated by an application—such as filesystem metadata and journals (NTFS log, MFT, USN change journal)—is attributed to the System process, which is why System's disk write request count can far exceed its own write operations and accumulate hundreds of gigabytes over long uptime with frequent file changes.
 
-Windows 搜索索引器（`SearchIndexer.exe`）在索引位置内的文件频繁变化时，持续读写自己的索引数据库，累计量同样可观。可在**索引选项**中排除频繁写入、无需搜索的文件夹。
+Windows Search Indexer (`SearchIndexer.exe`) also accumulates significant reads and writes to its index database whenever indexed folders change frequently. Exclude rapidly changing folders that do not need search indexing in **Indexing Options**.
 
-## 电源使用情况的估算方法
+## Power Usage Estimation
 
-**电源使用情况**与**电源使用情况趋势**两列按进程的 CPU、GPU 与磁盘活动估算耗电水平。Windows 未公开这两列的计算方法，Argus 自行估算，权重与分级见[电源使用情况](../architecture/core/process.md#电源使用情况)中的 `power.rs`。
+**Power usage** and **Power usage trend** estimate power draw from each process's CPU, GPU, and disk activity. Because Windows does not document its exact formula for these columns, Argus computes its own estimate; weights and thresholds are documented under `power.rs` in [Power usage](../architecture/core/process.md#power-usage).
 
-估算的等级表示相对水平，不是实际功耗，可能与系统任务管理器的显示不同。
+Estimated levels represent relative consumption rather than measured wattage and may differ from Windows Task Manager.
 
-## 网络速率的单位
+## Network Rate Units
 
-网络速率默认以字节每秒显示（KB/s、MB/s），与磁盘一致；可在**设置 → 数据与历史**中改为比特每秒（Kbps、Mbps），与网卡的链路速度、宽带套餐一致。概况带、进程表、详细信息面板和历史页随之切换，性能页的网络视图总是同时显示两种。
+Network rates default to bytes per second (KB/s, MB/s) to match disk speeds, and can be switched to bits per second (Kbps, Mbps) in **Settings → Data and history** to match adapter link speeds and ISP plans. The overview band, process table, Details pane, and History page follow this setting, while the Network view on the Performance page always displays both.

@@ -1,103 +1,99 @@
-# 数据与历史
+# Data and history
 
-本页说明设置页**数据与历史**分组的设置项：刷新间隔、隐藏时释放内存、字节与速率单位，以及历史记录的内容、保留上限、精度与保存位置。
+This page describes the settings in the **Data and history** section on the Settings page: refresh rates, freeing memory when hidden, byte and network speed units, and history recording contents, retention limits, detail of older records, and storage location.
 
-本分组的设置项如下：
+This section contains the following settings:
 
-| 设置项 | 取值 | 作用 |
+| Setting | Values | Effect |
 | --- | --- | --- |
-| 刷新频率 | 每 0.5、1（默认）、2 或 5 秒 | 前台的采样间隔 |
-| 最小化时的刷新间隔 | 每 0.5、1、2、5（默认）、10 或 30 秒 | 窗口最小化后的采样间隔 |
-| 隐藏时释放内存 | 1、10（默认）或 30 分钟后，或从不 | 窗口隐藏较久后释放界面缓存并归还未使用的内存 |
-| 字节单位 | 传统风格（默认）、二进制 IEC、十进制 SI | 以字节计的数值采用的单位 |
-| 网络速率单位 | 字节每秒（默认）、比特每秒 | 网络速率的单位 |
-| 记录历史 | 开启（默认）、关闭 | 记录资源占用的历史 |
-| 记录内容 | 各类读数分别开关，默认全部开启 | 历史记录包含的读数与进程 |
-| 保留上限 | 时间默认 30 天，空间默认 2 GB | 历史记录保留的时长与空间 |
-| 较早记录的精度 | 保留全部 5 秒记录，或 7 天（默认）、30 天后合并 | 较早的记录是否合并为每分钟一帧 |
-| 保存位置 | 默认 `%LOCALAPPDATA%\dev.argus.taskmanager\history` | 历史记录保存的文件夹 |
+| Refresh rate | Every 0.5, 1 (default), 2, or 5 s | Foreground sampling interval |
+| Refresh rate while minimized | Every 0.5, 1, 2, 5 (default), 10, or 30 s | Sampling interval while the window is minimized |
+| Free memory when hidden | After 1, 10 (default), or 30 min, or Never | Releases UI caches and returns unused memory after the window stays hidden |
+| Byte units | Traditional (default), Binary IEC, Decimal SI | Unit system used for byte-based values |
+| Network speed unit | Bytes per second (default), bits per second | Unit used for network rates |
+| Record history | On (default), Off | Records resource usage history |
+| What to record | Individual toggles per reading category, all on by default | Readings and processes included in history |
+| Retention limits | Time: 30 days (default); Space: 2 GB (default) | Maximum duration and disk space kept for history |
+| Detail of older records | Keep all 5-second records, or merge after 7 days (default) or 30 days | Whether older records are merged into one frame per minute |
+| Location | Default `%LOCALAPPDATA%\dev.argus.taskmanager\history` | Folder where history records are stored |
 
-## 刷新间隔
+## Refresh intervals
 
-**刷新频率**的间隔越短，读数更新越频繁，采样开销也越高。状态栏的刷新控件可切换间隔或暂停界面刷新；暂停期间，历史与规则每 5 秒采样一次。
+A shorter **Refresh rate** updates readings more frequently at higher sampling cost. The refresh control in the status bar can switch intervals or pause UI updates; while paused, history and rules continue sampling every 5 seconds.
 
-**最小化时的刷新间隔**用于窗口最小化后。窗口最小化时界面停止绘制，只保留采样。间隔越长后台开销越低，但规则对新启动程序的生效最多延后一个间隔；长于 5 秒时，历史记录也随之变稀。
+**Refresh rate while minimized** applies when the window is minimized. While minimized, the interface stops drawing and only sampling continues. Longer intervals reduce background cost, though rules can take up to one interval to apply to newly started programs, and intervals above 5 seconds record history more sparsely.
 
-桌面监控或任务栏监控显示期间按**刷新频率**采样，**最小化时的刷新间隔**不生效。其中任一开启、且此项与**刷新频率**不同时，下拉框变淡（仍可选择，监控关闭后生效），说明下方展开一行，注明开启的监控与实际的采样间隔。
+While the desktop monitor or taskbar monitor is shown, sampling follows **Refresh rate**, and **Refresh rate while minimized** does not apply. When either monitor is active and this interval differs from **Refresh rate**, the dropdown appears dimmed (still selectable, taking effect once the monitors are turned off), and a note beneath the description states which monitor is active and the actual sampling interval.
 
-### 缩短间隔时的确认
+### Confirmation for shorter intervals
 
-最小化时与后台常驻时的刷新间隔改为短于 5 秒时，Argus 先弹出确认，说明将以该间隔在后台采样全部进程与硬件数据，CPU 占用与耗电随之增加，使用电池时更为明显。取消则保持原来的间隔。
+Changing either the minimized or tray refresh rate below 5 seconds opens a confirmation dialog explaining that Argus will sample all processes and hardware data at that interval in the background, increasing CPU usage and power draw—especially on battery. Canceling keeps the previous interval.
 
-后台常驻时的刷新间隔位于[组件页](../resident-mode.md#组件页)，规则相同。首次启动引导不提供这两项。
+**Refresh rate in the tray** is located on the [Components page](../resident-mode.md#components-page) and follows the same rules. Neither background interval is shown in the welcome guide.
 
-### 间隔放宽的提示
+### Notice when the interval was relaxed
 
-窗口从最小化或托盘回到前台时，如果这段时间的刷新间隔比前台的**刷新频率**长，右下角会提示一次刷新间隔的变化，例如“最小化期间，刷新间隔由 1 秒放宽至 5 秒”。
+When the window returns to the foreground from minimized or tray state, if the background refresh interval was longer than the foreground **Refresh rate**, Argus shows a one-time notice in the bottom-right corner stating the relaxed interval (for example, refreshing every 5 s instead of every 1 s while minimized).
 
-提示中的**调整间隔**打开对应的设置项：最小化时的间隔在本页，后台常驻时的间隔在组件页。**不再提醒**只关闭这一种提示，最小化与后台常驻的提示分别设置。
+Clicking **Adjust** in the notice opens the corresponding setting: the minimized interval on this page, or the tray interval on the Components page. **Don't remind me** disables only that notice; the minimized and tray notices are controlled separately.
 
-以下情况不提示：
+No notice is shown in the following situations:
 
-- 窗口只离开片刻，还不到一个前台刷新周期。
-- 回到前台时正显示首次启动引导、更新对话框或确认框。
-- 更新后首次显示窗口，此时显示新版本的更新内容。
+- The window was away for less than one foreground refresh interval.
+- The welcome guide or a confirmation dialog is open when returning to the foreground.
+- The window is opening for the first time after an upgrade, when What's new is shown instead.
 
-## 隐藏时释放内存
+## Free memory when hidden
 
-窗口最小化或隐藏到托盘时先释放渲染器缓存并收缩已解码图标；达到所选时长后，Argus 进一步释放图表图像、剩余解码图标、组件预览与闲置托盘浮层，并将未使用的内存归还 Windows。选**从不**则保留这部分缓存。采样、历史记录和规则照常运行，再次显示窗口时重绘图表。
+When the window is minimized or hidden in the tray, Argus immediately releases renderer caches and shrinks decoded icons. After staying hidden for the selected duration, Argus further releases chart images, remaining decoded icons, component previews, and idle tray popups, returning unused memory to Windows. Choosing **Never** keeps these caches. Sampling, history recording, and rules keep running normally, and charts redraw when the window reopens.
 
-## 字节与速率单位
+## Byte and speed units
 
-**字节单位**决定内存、存储容量与传输速率等以字节计的数值采用的单位，整个应用统一切换：
+**Byte units** determines the units used for memory, storage capacity, transfer rates, and other byte-based amounts across the entire app:
 
-- **传统风格**：1 MB = 1024 KB，与 Windows 的写法一致。
-- **二进制 IEC**：1 MiB = 1024 KiB。
-- **十进制 SI**：1 MB = 1000 KB，与硬盘标称容量一致；字节速率乘以 8 即为比特速率。
+- **Traditional**: `1 MB = 1024 KB`, matching Windows conventions.
+- **Binary IEC**: `1 MiB = 1024 KiB`.
+- **Decimal SI**: `1 MB = 1000 KB`, matching drive manufacturer ratings; multiplying a byte rate by 8 gives the exact bit rate.
 
-十进制下，按 1024 计的数值显示为十进制的实际值，例如 16 GiB 内存显示为 17.2 GB，保留上限的 2 GB 显示为 2.1 GB；扇区与簇的大小显示为字节数，例如 4096 B。比特速率始终按 1000 进位。
+Under Decimal SI, values sized in powers of 1024 are shown as their true decimal equivalents—for example, 16 GiB of memory displays as 17.2 GB, and a 2 GB retention limit displays as 2.1 GB; sector and cluster sizes display in bytes, such as 4096 B. Bit rates always count in multiples of 1000.
 
-**网络速率单位**可选字节每秒（MB/s，与磁盘一致）或比特每秒（Mbps，与网卡的链路速度、宽带套餐一致），整个应用统一切换。性能页的网络视图总是同时显示两种。
+**Network speed unit** switches between bytes per second (MB/s, matching disk speeds) and bits per second (Mbps, matching network link speeds and broadband plans) across the entire app. The Network view on the Performance page always displays both.
 
-## 历史记录的内容
+## History recording contents
 
-**记录历史**开启时，每 5 秒记录处理器、内存、磁盘、网络、显卡与电池读数，以及当时占用最高的进程。后台采样间隔长于 5 秒时，按该间隔记录。关闭记录后，**记录内容**收起；已有数据仍按保留上限删除、按较早记录的精度合并，因此保留上限、精度与保存位置照常显示。历史的查看见[历史页](../README.md#历史)。
+When **Record history** is on, Argus records CPU, memory, disk, network, GPU, and battery readings along with the busiest processes every 5 seconds. When the background sampling interval exceeds 5 seconds, history records at that interval. Turning recording off leaves existing data to expire under the retention limits. For viewing history, see [History](../README.md#history).
 
-**记录内容**中，系统总量始终记录。以下读数可分别关闭：处理器附加读数、传感器、内存细分、系统计数、每块磁盘、每个网络适配器、每块显卡、电池细分，以及进程的磁盘、网络与显存读数。
+Under **What to record**, system totals are always recorded. The following categories can be turned off individually: Processor extras, Sensors, Memory details, System counts, Each disk, Each network adapter, Each GPU, Battery details, and per-process disk, network, and GPU memory readings.
 
-需要特权服务的项目标出盾牌，服务可用后开始记录。每帧记录的进程可选约 20 个（默认）、约 40 个或全部活跃进程。卡片底部给出按当前选择连续运行一天的估计大小。
+Items that require the privileged service display a shield badge and begin recording once the service is available. **Processes per frame** can be set to About 20 (default), About 40, or All active processes. The bottom of the card estimates the size of a full day of continuous recording with the current selection.
 
-## 保留上限与精度
+## Retention limits and detail
 
-**保留上限**分为两项：
+**Retention limits** has two independent limits:
 
-- **时间**：7、14、30（默认）、90、180 天、1 年或不限。
-- **空间**：256 MB、512 MB、1 GB、2 GB（默认）、5 GB、10 GB 或不限。
+- **Time**: 7, 14, 30 (default), 90, 180 days, 1 year, or No limit.
+- **Space**: 256 MB, 512 MB, 1 GB, 2 GB (default), 5 GB, 10 GB, or No limit.
 
-两项都设置时，先达到的上限生效；超出时按日期从早到晚删除，当天的记录始终保留。缩小上限前先确认。两项都不限时历史会持续增长，卡片以红字提示。
+When both are set, whichever limit is reached first applies; excess records are deleted oldest days first, while the current day's records are always kept. Lowering a limit requires confirmation. If both are set to No limit, history grows indefinitely and the card warns in red text.
 
 > [!CAUTION]
-> 较早的记录合并后，无法恢复 5 秒明细。
+> Once older records are merged, the original 5-second detail cannot be recovered.
 
-**较早记录的精度**可选保留全部 5 秒记录，或在 7 天、30 天后合并为每分钟一帧。合并后保留每分钟的平均值、最高值与占用最高的进程，约为原大小的四分之一，记录全部活跃进程时约为五分之二。改为更早合并前先确认。
+**Detail of older records** can keep all 5-second records, or merge them into one frame per minute after 7 days or 30 days. Merged days retain each minute's average, peak, and busiest processes at roughly one eighth of the original size. Moving to an earlier merge threshold requires confirmation.
 
-## 保存位置
+## Location
 
-历史记录默认保存在 `%LOCALAPPDATA%\dev.argus.taskmanager\history`，设置页显示实际保存路径。**打开**在文件资源管理器中打开该文件夹。
+History is stored by default in `%LOCALAPPDATA%\dev.argus.taskmanager\history`, and the Settings page shows the active path. **Open** opens that folder in File Explorer.
 
-单击**更改**，可直接使用空文件夹或带有 `.argus-history` 标记的文件夹。所选文件夹已有其他内容时，使用其中的 `Argus History` 子文件夹；同名子文件夹已有内容且缺少标记时，需另选位置。
+Click **Change…** to pick an empty folder or an existing folder containing the `.argus-history` marker. If the chosen folder already contains other files, Argus uses an `Argus History` subfolder inside it; if that subfolder already contains files without the marker, choose another location.
 
-以管理员身份运行时，所选文件夹还须允许当前账户以普通权限写入：保存位置在两种权限之间共用，以普通权限启动后同样写入这里。Program Files 下等仅管理员可写的文件夹因此不可选。
+When changing the location, you can choose whether to move existing records and process observations along with it; otherwise recording starts afresh in the new location. Moving follows these rules:
 
-更改时可选择是否一并移动现有记录与进程观察，不移动则在新位置重新开始记录。移动遵循以下规则：
+- The old and new locations cannot contain each other.
+- Recording pauses during the move, and each day's records must move intact.
+- If the destination already contains records for the same date or an observation with the same name, the original location is kept.
+- Original files are cleaned up only after the destination copy is ready and the new setting is saved.
 
-- 新旧位置不能互相包含。
-- 移动期间暂停记录，同一日期的记录须完整迁入。
-- 目标目录已有同日记录或同名观察时，保留原位置。
-- 目标副本就绪且新设置保存成功后，才清理原文件。原位置中无法删除的文件保留为副本，完成提示给出文件数量与所在位置，可手动删除。
+When using a custom location, **Restore default** moves back to the default folder.
 
-使用其他位置时，**恢复默认**移回默认文件夹。
-
-历史记录持续无法写入保存位置时（如拒绝访问、磁盘已满），右下角提示历史记录未能保存，单击**更改保存位置**转到本项；本项同时注明原因，恢复写入后消失。
-
-**已保存的历史**显示历史记录占用的空间、最早的一条记录，以及系统读数、进程与观察记录各占的空间。**清除**会在确认后删除全部历史记录。
+**Saved history** displays the space used by history, the date of the earliest record, and the breakdown across System readings, Processes, and Observations. **Clear** deletes all history records after confirmation.

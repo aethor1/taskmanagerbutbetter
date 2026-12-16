@@ -1,118 +1,114 @@
-# 管理员启动
+# Administrator Startup
 
-本页说明**管理员运行**的实现：受保护的启动通道与计划任务、权限交接与失败处理、设置与维护，以及从 0.5 及更早版本的迁移。用户侧的说明见[管理员运行](../guide/settings/permissions.md#管理员运行)。
+This page explains how **Run as administrator** works: the protected launch channel and scheduled task, permission handoff and failure handling, settings and maintenance, and migration from version 0.5 and earlier. For user-facing instructions, see [Run as Administrator](../guide/settings/permissions.md#run-as-administrator).
 
-**管理员运行**默认关闭。具有管理员身份的当前 Windows 账户经一次 UAC 确认后，可建立启动授权。特权服务、PawnIO 和系统任务管理器替换分别授权。持久的管理员启动任务仅供发布构建使用。
+**Run as administrator** is off by default. A Windows account with administrator identity can establish launch authorization after a single UAC confirmation. The privileged service, PawnIO, and Task Manager replacement are each authorized separately. Persistent administrator startup tasks are available in release builds only.
 
-## 启动通道
+## Launch Channel
 
-启动通道由运行目录中的程序与记录、绑定账户的计划任务组成。管理员启动不依赖特权服务是否运行，也不随服务卸载而取消。
+The launch channel consists of executables and records in the runtime directory plus a scheduled task bound to the account. Administrator startup does not depend on whether the privileged service is running and is not revoked when the service is uninstalled.
 
-### 运行目录
+### Runtime Directory
 
-`argus-service::admin` 管理受保护目录中的 `Program Files\Argus Privileged\runtime\<应用标识>\<账户 SID>`，见[特权服务的受保护目录](privileged-service.md#受保护目录)。目录中有稳定的 `argus-launcher.exe`、界面程序 `argus-admin.exe`、普通启动记录 `launch.json` 和管理员授权记录 `grant.json`，普通账户不能替换这些文件。
+`argus-service::admin` manages `Program Files\Argus Privileged\runtime\<AppID>\<Account SID>` inside the protected directory; see [Protected Directory](privileged-service.md#protected-directory). The directory holds the stable `argus-launcher.exe`, the UI executable `argus-admin.exe`, the standard launch record `launch.json`, and the administrator grant record `grant.json`. Standard accounts cannot replace these files.
 
-界面程序的文件名固定，计划任务的动作因此不随更新改变。更新时界面程序若正在运行，原文件以 `argus-admin.old.exe` 让位，退出后由下一次维护删除。启动器同理，正在运行时原文件以 `argus-launcher.old.exe` 让位。
+Because the UI executable uses a fixed filename, the scheduled task action does not change across updates. If the UI executable is running during an update, the existing file steps aside as `argus-admin.old.exe` and is deleted on the next maintenance pass after it exits. The launcher follows the same pattern, stepping aside as `argus-launcher.old.exe` when running.
 
-界面程序、启动器、图标与两份记录先写成临时文件，再改名到位。安全软件可能在数秒内持续检查刚写入 Program Files、体积达数十 MB 的程序，因此改名遇到访问被拒或共享冲突时最多重试十秒，长于特权服务[运行中程序的替换](privileged-service.md#运行中程序的替换)的一秒。仍被拒绝时，诊断日志记录失败的步骤与文件，并通过 Restart Manager 列出占用该文件的进程映像名，以及目标文件的属性。安全软件的文件系统过滤驱动不会出现在该列表中。
+The UI executable, launcher, icon, and both records are written to temporary files first and then renamed into place. Because security software can scan a newly written multi-tens-of-megabytes executable in Program Files for several seconds, renames that hit access denied or sharing violations are retried for up to 10 seconds—longer than the 1-second window used for [Replacing Running Executables](privileged-service.md#replacing-running-executables) in the privileged service. If the rename is still denied, the diagnostic log records the failing step and file, lists image names of processes holding the file via Restart Manager, and logs the target file attributes. Security software filesystem filter drivers do not appear in that list.
 
-写入、落盘或改名失败时删除本次创建的临时文件。因异常中断或旧版本留下的已知格式临时文件，由后续维护、关闭授权与卸载按文件名清理。
+### Scheduled Task
 
-### 计划任务
+The scheduled task is bound to the current account and runs with `InteractiveToken` and `HighestAvailable`; see [Security Contexts for Running Tasks](https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks). The launcher specifies the interactive session through `RunEx`; see [IRegisteredTask::RunEx](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/nf-taskschd-iregisteredtask-runex).
 
-计划任务绑定当前账户，以 `InteractiveToken` 和 `HighestAvailable` 运行，见[任务安全上下文](https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks)。启动器通过 `RunEx` 指定交互会话，见[RunEx 的会话与参数](https://learn.microsoft.com/en-us/windows/win32/api/taskschd/nf-taskschd-iregisteredtask-runex)。
+The account has read and execute permissions on the task, while Administrators and SYSTEM can modify it. The task action points to the protected Argus executable, and helper arguments encode only window visibility, update flags, and the Task Manager readiness handshake.
 
-账户有权读取和执行任务，管理员与 SYSTEM 可修改。任务动作指向受保护的 Argus 程序，助手参数仅编码窗口显隐、更新标记和任务管理器就绪握手。
+The launch task uses priority 4 so the launch helper runs at normal CPU, I/O, and memory priorities, matching an interactive application launch. For the numeric mapping, see [Task Scheduler Priority Element](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-priority-settingstype-element).
 
-启动任务采用优先级 1，使启动助手以 `HIGH_PRIORITY_CLASS` 及普通 I/O 与内存优先级运行，避免满载时启动受阻；校验仍兼容既有优先级 4 任务。数值映射见 [Task Scheduler 的 Priority 定义](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-priority-settingstype-element)。
+Although the scheduled task normalizes the user SID to an account name, verification is still performed by user SID. If a bare account name collides with a computer or domain object of the same name, it is re-resolved using the domain-qualified account name returned by the lookup and verified to be a user account.
 
-计划任务将用户 SID 规范化为账户名后，校验仍按用户 SID 进行。裸账户名命中同名计算机或域对象时，使用查询返回的域限定账户名重新解析，并确认结果为用户账户。
+### Registration and Verification Diagnostics
 
-仅当账户名解析返回 `ERROR_NONE_MAPPED`（1332）时，从已注册任务的 XML 读取主体的 `UserId`。该值须为唯一且规范的用户 SID，并与授权账户的 SID 完全一致。其他解析错误仍按原错误码返回，已解析出的不同账户仍会被拒绝。
+The authorization helper initializes COM security before resolving Shell folders, using Packet Privacy and Impersonate in line with the [Task Scheduler Initialization Example](https://learn.microsoft.com/en-us/windows/win32/taskschd/time-trigger-example--c---).
 
-### 注册与校验的诊断
+When registration fails, the helper appends read-only diagnostics while preserving the original registration error code and omitting task XML, arguments, and account names:
 
-授权助手在解析 Shell 文件夹之前初始化 COM 安全，采用 Packet Privacy 与 Impersonate，符合[任务计划程序初始化示例](https://learn.microsoft.com/en-us/windows/win32/taskschd/time-trigger-example--c---)。
+- HRESULTs for XML validation and existing-task lookup
+- Task state and supported schema version
+- COM initialization result, elevation state, and session
+- Whether the caller identity matches
+- Directly involved executable paths, with the account SID directory redacted as `<SID>`
 
-注册失败时，助手补充以下只读诊断，保留原注册错误码，不记录任务 XML、参数或账户名：
+When a task's cache entry or task file is missing, looking up the task by name fails even though the name remains occupied, causing re-registration to fail with `ERROR_FILE_NOT_FOUND`. When registration fails and no existing task is found, the helper deletes the leftover registration under that name and retries once, without risking loss of a working task. If it still fails, the Settings page explains that Task Scheduler could not create the startup task and that security software task protection may be blocking it, while writing the raw error code only to the diagnostic log.
 
-- XML 校验与现有任务查询的 HRESULT
-- 任务状态与支持的架构版本
-- COM 初始化结果、提升状态与会话
-- 调用者身份是否匹配
-- 直接参与操作的程序路径，其中以账户 SID 命名的目录记为 `<SID>`
+Verification failures on an existing task record the specific stage: enabled state, account SID, logon type, run level, action count, executable path, or arguments. Failures reading properties or resolving accounts preserve the raw error code, while verification mismatches return `ERROR_INVALID_DATA (13)`. Logs record only the failing stage and error code, never account names, SIDs, task XML, or action arguments.
 
-任务的缓存条目或任务文件丢失后，按名称查不到该任务，名称却仍被占用，同名注册通常以 `ERROR_FILE_NOT_FOUND` 失败。因此，注册失败且查不到任务时，先删除该名称的残留注册再重试一次，此时删除不会丢失可用的任务。仍失败时，设置页提示任务计划程序未能创建启动任务、可能受到安全软件的计划任务防护，原错误码只写入诊断日志。
+### Sign-In Startup and Shortcuts
 
-已有任务的校验失败按启用状态、账户 SID、登录类型、运行级别、动作数量、程序路径和参数分别记录阶段。读取属性或解析账户失败时保留原始错误码，校验不匹配仍返回 `ERROR_INVALID_DATA (13)`。日志仅记录失败阶段与错误码，不记录账户名、SID、任务 XML 或动作参数。
+Sign-in startup continues to use the existing `Run` entry and the Windows **Startup Apps** toggle, with the target updated to the stable launcher plus `--hidden`. Normal shortcuts and pinned icons follow the same strategy, and the window's AppUserModelID remains the application identifier.
 
-### 登录启动与快捷方式
+System Task Manager replacement first creates a standard-permission entry point, which routes through administrator authorization before creating the single-instance lock and main window. The resident shortcut brings up the already running administrator instance.
 
-登录启动仍使用现有的 Run 项和 Windows 的**启动应用**开关，目标改为稳定启动器并带 `--hidden`。普通快捷方式和固定图标使用同一策略，窗口的 AppUserModelID 保持应用标识。
+Once the authorized task and records are committed, shortcut migration failures leave the active authorization intact; inaccessible Desktop or Start Menu folders are recorded in the diagnostic log by step.
 
-系统任务管理器替换先创建普通权限入口，该入口在创建单实例与主窗口之前按管理员授权路由。常驻快捷键显示已经运行的管理员实例。
+## Permission Handoff and Failure Handling
 
-授权任务和记录提交后，快捷方式迁移失败保留已生效的授权；不可用的桌面或开始菜单目录按具体步骤记录到诊断日志。
+Launch requests use a randomly named event and bounded data. The helper verifies the requester's PID, creation time, account, session, and integrity level, and rejects restricted tokens. After the original process confirms and exits, the helper starts the UI at the target privilege level.
 
-## 权限切换与失败处理
+When a standard-permission window is already running, the administrator copy requests handoff via a single-instance message. The receiver verifies the sender's administrator token, account, session, creation time, and protected executable path before exiting. The new process acquires the single-instance lock, then loads settings, starts sampling and history recording, and creates the window. If an administrator window is already running, only show and readiness requests are forwarded.
 
-启动请求使用随机名称事件和有界数据。助手核对请求者的 PID、创建时间、账户、会话和完整性级别，拒绝受限令牌。原进程确认并退出后，助手启动目标权限的界面。
+Startup is confirmed after the first frame is painted. If preparation fails, the original UI remains open; if launching the target fails, the newly started process is cleaned up and the standard-permission UI is restored. If automatic startup detects a broken task, Settings prompts to repair it by re-requesting authorization. Launches originating from Task Manager replacement can fall back to Windows Task Manager.
 
-已有普通窗口时，管理员副本通过单实例消息提出交接。接收方核对进程的管理员令牌、账户、会话、创建时间和受保护的程序路径后退出。新进程取得单实例锁，再读取设置、启动采样与历史记录并创建窗口。已有管理员窗口时只传递显示和就绪请求。
+## Settings, Onboarding, and Maintenance
 
-首帧绘制后确认启动成功。准备失败时保留原界面，目标启动失败时清理本次启动的进程并恢复普通权限界面。自动启动发现任务失效时在设置中提示修复，修复操作重新申请授权。由任务管理器替换启动时可回退到 Windows 任务管理器。
+Revoking authorization shares `install.lock` in the runtime directory with enabling and post-install maintenance. If another operation holds the lock, revocation reports failure so the user can retry later.
 
-## 设置、引导与维护
+### Settings and Onboarding
 
-关闭授权与开启、安装后维护共用运行目录中的 `install.lock`。其他操作持有该锁时，关闭授权报告失败，可稍后重试。
+Settings displays authorization state and current process permissions separately. Whether authorization exists is determined by the scheduled task, so authorization can still be turned off even if the runtime directory or grant record is damaged. When the account has no runtime directory, Task Scheduler is not contacted; when no grant record exists, an unavailable Task Scheduler is not shown as an error. Authorization and switching failures return unlocalized structured `AdminError` values from `argus-service::admin`, which are translated into UI messages at the host boundary in `src-gpui/src/errors.rs`.
 
-### 设置与引导
+When a privilege switch is needed, Argus restarts after preparation completes in Settings. Authorization granted during onboarding is saved first, and the switch takes place after onboarding finishes or is skipped and its completion state is saved.
 
-设置分别显示授权状态和当前进程权限。授权是否存在以计划任务为准，运行目录或授权记录异常时仍可关闭授权。账户没有运行目录时不连接任务计划程序；没有授权记录时，任务计划程序不可用不显示为错误。授权与切换失败由 `argus-service::admin` 返回无本地化的结构化 `AdminError`，在宿主边界 `src-gpui/src/errors.rs` 译为界面文案。
+### Turning Off Authorization
 
-需要切换权限时，在设置中的准备完成后重启。引导中的授权先保存，在完成或跳过引导并保存引导状态后切换。
+Revocation pins each real directory level in sequence and rejects directory links without relying on directory ownership or ACLs. The lock file is opened directly as itself. If an administrator cannot open the lock file, or if the lock file has been replaced by a reparse point or hard link, the directory has been modified externally: revocation does not proceed past the lock and never opens the link target.
 
-### 关闭授权
+Revocation deletes the scheduled task first, then cleans up the grant record and old UI copies while keeping the executable referenced by the standard launch record; if that record is untrusted, all copies are kept. Sign-in startup preferences, settings, and history are preserved. If preparing the standard-permission window fails, revocation still takes effect, and the current window stays open with a prompt to exit and reopen.
 
-关闭授权逐级固定真实目录并拒绝目录链接，不依赖目录的所有者与 ACL。锁文件只打开其本身。管理员无法打开锁文件，或锁文件被替换为重解析点、硬链接时，说明目录已被外部修改：关闭授权不经该锁继续，也不打开链接的目标。
+Administrator accounts without a split token (such as when UAC is disabled) have no standard token to switch to. After revoking authorization on such accounts, Argus keeps the account's default permissions without waiting for the standard-permission launch helper, and the UI continues to show the current process's actual permissions.
 
-关闭授权先删除计划任务，再清理授权记录和旧的界面副本，保留普通启动记录指向的程序；该记录不可信时，保留全部副本。登录启动偏好、设置和历史均保留。普通权限窗口准备失败时，撤销仍生效，当前窗口保留并提示退出后重新打开。
+### Post-Install Maintenance and Uninstallation
 
-关闭 UAC 等没有分离令牌的管理员账户，没有可切换的普通令牌。这类账户撤销授权后保留账户默认权限，不等待普通权限启动助手；界面仍显示当前进程的实际权限。
+The post-install hook updates existing protected records and task actions without adding authorization for other accounts.
 
-### 安装后维护与卸载
+Uninstallation closes UI copies first, enumerates and revokes tasks in Task Scheduler matching the current application identifier and valid account SIDs, and then removes administrator startup files; tasks can be revoked even if the runtime directory is missing.
 
-安装后钩子更新已有受保护记录和任务动作，不为其他账户新增授权。
+Cleanup uses a dedicated deletion path: it pins each real directory level, rejects directory links and concurrent replacements, deletes only known filenames, ignores grant contents, and never modifies owners or ACLs. Files still in use leave a failure state that can be retried once released; unknown files are preserved, and directories are never deleted recursively.
 
-卸载先结束界面副本，从任务计划程序枚举并撤销当前应用标识和有效账户 SID 对应的任务，再删除管理员启动文件；运行目录缺失也可撤销任务。
+The shared `runtime` directory is removed once empty, and the protected directory is removed if that leaves it empty; deletion failures do not block uninstallation. The 0.5 and earlier `Argus Runtime` directory is cleaned up under the same rules. The standard launcher and task action paths do not depend on the portable build's original location.
 
-清理使用独立的删除路径：逐级固定真实目录，拒绝目录链接及并发替换，仅按已知文件名删除程序、记录与带 GUID 的临时文件，不使用其中的授权内容，也不修改所有者或 ACL。文件仍被占用时保留失败状态，释放后可重试；未知文件保留，不递归处理目录。
+### Updating Protected Copies
 
-各应用标识共用的 `runtime` 为空时随后删除，受保护目录因此变空时也删除，删除失败不影响卸载。0.5 及更早版本的 `Argus Runtime` 按同样规则清理。普通启动器与任务动作的程序路径不依赖免安装版原位置。
+When manually updating a portable build, turn off **Run as administrator** and exit first, replace the files, and re-enable it from the new version. If a newer version detects an older protected copy, it starts with standard permissions and updates the protected copy after user authorization.
 
-### 受保护副本的更新
+Rebuilds with the same version number are detected by binary content comparison. Comparison results are cached by file path, size, and modification time and re-evaluated when the source executable changes.
 
-手动更新免安装版时，先关闭**管理员运行**并退出，替换文件，再从新版重新开启。发现受保护副本较旧时，新版以普通权限启动，在用户授权后更新受保护副本。
+## Migration from 0.5 and Earlier
 
-同一版本号的重建按程序内容识别。比较结果按文件路径、大小和修改时间缓存，源程序更换后重新比较。
+Version 0.5 and earlier placed account directories under `Program Files\Argus Runtime\<AppID>\<Account SID>` and named the UI executable `argus-admin-<GUID>.exe`. When the new directory has no records, newer versions continue reading the legacy directory for status, launcher, shortcut, and single-instance handoff verification; new records are written only to the new directory.
 
-## 从 0.5 及更早版本迁移
+The post-install hook `--argus-admin-refresh` runs maintenance for every account with records, as does enabling or repairing authorization. Migration proceeds in this order:
 
-0.5 及更早版本把账户目录放在 `Program Files\Argus Runtime\<应用标识>\<账户 SID>`，界面程序名为 `argus-admin-<GUID>.exe`。新版在新目录没有记录时照常读取旧目录，用于状态、启动器、快捷方式与单实例交接的副本核对；记录只写入新目录。
+1. Create the account directory under `runtime` and write `argus-admin.exe`, the launcher, the icon, and the pending grant record.
+2. Update the scheduled task to launch `argus-admin.exe` in the new directory, write `launch.json`, and then commit `grant.json`.
+   - If any step fails, the task is reverted to the previous executable, the newly written `launch.json` is deleted, and records remain in the legacy directory. The new UI executable is kept because an unflushed task registration on disk may still reference it.
+   - If `grant.json` exists in the legacy directory but not in the new one (migration interrupted before committing the grant), the legacy directory is still read so power loss cannot lose authorization, and the next maintenance pass migrates again. Turning off authorization deletes `grant.json` from both locations.
+3. Call `RegFlushKey` on `HKLM\SOFTWARE` to flush the entire hive—including `Schedule\TaskCache` task registrations—to disk; if flushing fails, the legacy directory is kept until the next maintenance pass. Task files stored by Task Scheduler under `System32\Tasks` are not flushed by Argus.
+4. When the account running maintenance is the authorized account itself, update entries pointing to the legacy launcher so they point to the new launcher, preserving names, arguments, and the **Startup Apps** toggle state.
+   - Covered entries include shortcuts on the Desktop, Start Menu, and Taskbar pinned items pointing to the legacy launcher (with `--argus-launch <AppID>`), plus the current user's `Run` sign-in entry pointing to the legacy launcher.
+   - Once all entries are repointed, known files and empty directories in the legacy directory are deleted by filename; if any entry cannot be updated, the forwarding launcher is kept per step 5.
+5. When the installer runs under another administrator account or SYSTEM, it cannot modify the authorized account's shortcuts or sign-in entry. In this case, the legacy directory keeps only the updated launcher, icon, and an empty `install.lock`. This forwarding launcher reads records from the new directory so old shortcuts and sign-in startup keep working. If the legacy directory's owner or permissions are no longer trusted, nothing is written and it is left untouched.
+   - The next time the authorized account opens Argus, it repoints its own shortcuts and sign-in entry to the new launcher in the background without requiring administrator permission.
+   - `--argus-close-copies` closes only the administrator copies belonging to the account running the installer. If an older copy belonging to the authorized account is still running during an upgrade, it keeps the single-instance lock: opening Argus continues showing its window until it exits, and entries are repointed on the next launch after it exits.
+   - The legacy directory is deleted the next time the authorized account enables, disables, or repairs **Run as administrator**, or when Argus is uninstalled; when turning off authorization, task deletion is flushed to disk before deleting the legacy directory.
 
-安装后钩子 `--argus-admin-refresh` 对每个有记录的账户执行维护，开启或修复授权时也一样。迁移按以下顺序进行：
-
-1. 在 `runtime` 下建立账户目录，写入 `argus-admin.exe`、启动器、图标和待提交的授权记录。
-2. 计划任务改为启动新目录的 `argus-admin.exe`，写入 `launch.json`，再提交 `grant.json`。
-   - 任一步失败时，任务改回原来的程序，新目录中写下的 `launch.json` 删除，记录仍在旧目录。新的界面程序保留，因为未写入磁盘的任务注册可能仍指向它。
-   - 旧目录有 `grant.json` 而新目录没有时（迁移在提交授权之前中断），仍读取旧目录，授权不会因断电丢失，下一次维护重新迁移。关闭授权同时删除两处的 `grant.json`。
-3. 对 `HKLM\SOFTWARE` 调用 `RegFlushKey`，把整个配置单元连同其中 `Schedule\TaskCache` 的任务注册写入磁盘；写入失败时，旧目录保留到下一次维护。任务计划程序另存于 `System32\Tasks` 的任务文件不由 Argus 写盘。
-4. 执行维护的账户就是授权账户时，该账户指向旧启动器的入口改指新启动器，保留名称、参数和**启动应用**中的开关状态。
-   - 入口包括桌面、开始菜单、任务栏固定项中指向旧启动器（参数为 `--argus-launch <应用标识>`）的快捷方式，以及当前用户 `Run` 中指向旧启动器的登录启动项。
-   - 全部改指成功后，按文件名删除旧目录中的已知文件和空目录；有一项改不了时，按第 5 步保留转发启动器。
-5. 安装程序以其他管理员账户或 SYSTEM 运行时，改不了授权账户自己的快捷方式和登录启动项。此时旧目录只保留换成新版的启动器、图标和空的 `install.lock`，转发启动器读取新目录的记录，旧快捷方式与登录启动照常可用。旧目录的所有者或权限不再可信时不写入，旧目录保持原样。
-   - 授权账户下次打开 Argus 时，在后台把自己的快捷方式和登录启动项改指新启动器，无需管理员授权。
-   - `--argus-close-copies` 只关闭执行安装的账户自己的管理员副本。升级时授权账户仍在运行的旧版副本保留单实例锁：旧版副本退出之前，打开 Argus 仍显示它的窗口；入口在它退出后的下一次打开时改指。
-   - 授权账户下一次开启、关闭或修复管理员运行时，或卸载 Argus 时，旧目录随之删除；关闭授权时先把任务的删除写入磁盘，再删除旧目录。
-
-桌面、开始菜单和任务栏固定项以外、指向旧启动器的快捷方式不会改写，旧目录删除后失效，需要重新创建。
+Shortcuts pointing to the legacy launcher outside the Desktop, Start Menu, and Taskbar pinned items are not rewritten; they stop working once the legacy directory is removed and must be recreated.

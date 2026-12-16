@@ -1,75 +1,71 @@
-# 服务与启动项
+# Services and Startup
 
-服务页列出 Windows 服务，可启动、停止服务并修改启动类型；启动页列出登录时启动的程序，可启用或禁用。本页还说明两页的列宽与删除操作。
+The Services page lists Windows services so you can start or stop them and change their startup types. The Startup page lists programs that run at sign-in so you can enable or disable them. This page also covers column widths and deleting items on both pages.
 
-两页的条目可添加备注或置顶，见[备注与置顶](README.md#备注与置顶)；列表的复制方式见[复制](processes.md#复制)，文字列的排序规则见[排序规则](processes.md#排序规则)。
+Items on both pages support notes and pinning; see [Notes and pinning](README.md#notes-and-pinning). For copying list rows, see [Copying](processes.md#copying); for text-column sorting rules, see [Sorting rules](processes.md#sorting-rules).
 
-## 服务页
+## Services Page
 
-启动、停止与重新启动所选服务的按钮位于[页面栏](README.md#页面栏)。服务主机进程承载了哪些服务，可在进程页查看，见[按应用](processes.md#按应用)。
-
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/services-dark.png">
-<img src="../images/guide/services-light.png" alt="服务页：列出各服务的显示名称、服务名称、PID、状态、启动类型与描述，页面栏右侧是启动、停止与重新启动按钮，底部显示正在运行 12 个，共 15 个服务">
-</picture>
-
-### 按首字母定位
-
-列表获得焦点时，按字母或数字键选中下一个显示名称以该字符开头的服务，再按一次跳到下一个，到末尾后从头继续，与 Windows 的服务管理器相同。中文名称按拼音首字母匹配，如按 W 可定位到“网络连接”。
-
-### 修改启动类型
-
-服务页可修改服务的启动类型。Windows 拒绝更改应用包服务的启动类型时，可确认将设置写入注册表；受 Windows 启动保护的服务除外。需要重启时，列表会标注。
-
-### 筛选服务
-
-服务页的筛选位于列表**状态**列的表头：单击表头右端的 ⌄，可选择**全部**、**正在运行**或**已停止**。筛选生效时，该按钮显示为强调色的漏斗图标；单击表头的其余部分，仍按该列排序。
-
-所选服务因筛选或搜索不再显示时，页面栏的启动、停止与重新启动按钮不可用。该服务再次显示时仍为选中状态。
-
-## 启动页
-
-启动页列出注册表 Run 项、启动文件夹中的项目、当前账户安装的应用包启动任务，以及带登录或开机触发器的非系统计划任务。页面可见时每 10 秒刷新，切回页面后重新读取。
+The **Start**, **Stop**, and **Restart** buttons for the selected service are located in the [Page bar](README.md#page-bar). To see which services are hosted by a `svchost.exe` process, check the Processes page; see [Apps](processes.md#apps).
 
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="../images/guide/startup-dark.png">
-<img src="../images/guide/startup-light.png" alt="启动页：列出 OneDrive、Snipaste、Steam 等启动项的发布者、启用开关、位置与命令，文件已不存在的一项带有标注，底部显示已启用 5 项，共 7 项">
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/services-en-dark.png">
+<img src="../../docs/images/guide/services-en-light.png" alt="Services page: lists each service's display name, service name, PID, status, startup type, and description, with Start, Stop, and Restart buttons on the right of the page bar and a footer showing 12 running out of 15 services">
 </picture>
 
-同一应用的多个启动任务分别显示。名称优先采用程序描述或应用包的本地化名称，脚本宿主任务保留任务名；原始项目名或任务路径仍可搜索，并显示在名称的悬停提示中。启动页会标出已失效的项目。检查计划任务的程序文件时，Argus 会去除路径外层的成对引号；程序只写文件名时，先在**起始于**指定的目录中查找。
+### Changing Startup Type
 
-单击开关或使用右键菜单，可启用或禁用启动项与计划任务。传统启动项和应用包启动任务与系统任务管理器共用状态，计划任务与任务计划程序共用状态。
+The Services page lets you change a service's **Startup type** (**Automatic**, **Automatic (Delayed Start)**, **Manual**, or **Disabled**). When Windows denies changing the startup type of a packaged app service, you can confirm writing the change directly to the registry, except for services protected by Windows launch protection. Services requiring a reboot are labeled in the list.
 
-所有项目均可在标准权限下枚举，当前用户的启动项与普通计划任务可在标准权限下更改；“所有用户”的启动项，以及高权限、其他账户或 SYSTEM 的计划任务需要管理员权限。计划任务能否更改由任务自身的权限设置决定，部分任务以管理员身份运行时同样被拒绝。应用不允许手动更改或暂时无法读取状态时，开关被禁用，并说明原因。
+### Filtering Services
 
-启用应用包启动任务后，下次登录时即可启动。系统任务管理器若仍显示旧状态，可重新打开核对。
+The filter for the Services page sits in the **Status** column header: click ⌄ at the right edge of the header to select **All**, **Running**, or **Stopped**. When a filter is active, the button turns into an accent-colored funnel icon; clicking the rest of the header still sorts by that column.
 
-启动页的筛选位于列表**位置**列的表头：单击表头右端的 ⌄，可选择**全部**、**注册表**、**启动文件夹**、**应用包**或**计划任务**，不区分用户范围。筛选生效时，该按钮显示为强调色的漏斗图标；单击表头的其余部分，仍按该列排序。
+If the selected service is hidden by a filter or search, the Start, Stop, and Restart buttons in the page bar become disabled. When the service becomes visible again, it remains selected.
 
-## 列宽
+## Startup Page
 
-服务页与启动页的各列按内容取宽度，最后一列延伸至表格右侧，不留空白：服务页为**描述**，启动页为**命令**。
+The Startup page lists registry Run entries, items in the Startup folder, packaged app startup tasks installed for the current account, and non-system scheduled tasks with logon or boot triggers. While visible, the page refreshes every 10 seconds and reloads when you switch back to it.
 
-**PID**、**状态**、**启动类型**、**位置**等列按内容收紧。**名称**、**服务名称**与**发布者**按完整列表中多数项目所需的宽度显示，少数过长的内容以省略号截断，悬停可查看全文。列宽按载入的完整列表计算，搜索与筛选不改变列宽。
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="../../docs/images/guide/startup-en-dark.png">
+<img src="../../docs/images/guide/startup-en-light.png" alt="Startup page: lists startup items such as OneDrive, Snipaste, and Steam with publisher, enabled switch, location, and command; an item whose file no longer exists is flagged, and the footer shows 5 enabled out of 7 items">
+</picture>
 
-窗口变窄时，名称等文本列先收窄，使最后一列保留约三分之一的表格宽度。窗口足够宽、最后一列已能完整显示时，文本列加宽至完整显示全部内容。各列收窄到最小宽度仍放不下时，表格底部显示横向滚动条，与进程页相同；连接页的表格同样如此。
+Multiple startup tasks from the same app are listed separately. Names prefer the program description or the packaged app's localized name, while script-host tasks keep their task name; the raw entry name or task path remains searchable and appears in the name tooltip. Missing or broken items are flagged.
 
-拖动列边界可调整该列宽度，最后一列随之伸缩：拉窄的列让出的宽度归最后一列；加宽时，由最后一列和其他文本列让出宽度，直到它们都到最小宽度，表格不会因此横向滚动。
+Click the toggle switch or use the context menu to enable or disable startup items and scheduled tasks. Classic startup items and packaged app startup tasks share their state with Windows Task Manager, and scheduled tasks share their state with Task Scheduler.
 
-调整后的宽度在重启后保留；窗口变窄到放不下时，调整过的列也按比例让出宽度。双击列边界，该列恢复按内容取宽度。
+All items can be enumerated with standard permissions. Current-user startup items and standard scheduled tasks can be toggled with standard permissions; "All users" startup items and elevated, other-account, or SYSTEM scheduled tasks require administrator permissions. Whether a scheduled task can be modified depends on its own security permissions, so some tasks remain denied even when running as administrator. When an app forbids manual changes or its state cannot be read temporarily, the switch is disabled with an explanation.
 
-## 删除服务与启动项
+After enabling a packaged app startup task, it will run on the next sign-in. If Windows Task Manager still shows the old state, reopen Task Manager to verify.
 
-服务页与启动页的右键菜单提供**删除**，在确认框中确认后执行。
+The filter for the Startup page sits in the **Location** column header: click ⌄ at the right edge of the header to select **All**, **Registry**, **Startup folder**, **App package**, or **Scheduled task** (regardless of user scope). When a filter is active, the button turns into an accent-colored funnel icon; clicking the rest of the header still sorts by that column.
+
+## Column Widths
+
+Columns on the Services and Startup pages size to their content, while the last column stretches to fill the right edge of the table with no empty gap: **Description** on Services and **Command** on Startup.
+
+Columns such as **PID**, **Status**, **Startup type**, and **Location** stay compact to fit their content. **Name**, **Service name**, and **Publisher** size to fit most items in the full list, truncating unusually long outliers with an ellipsis (hover to view the full text). Widths are calculated from the full loaded list, so searching and filtering do not shift column widths.
+
+As the window narrows, text columns such as Name shrink first so the last column keeps roughly one-third of the table width. When the window is wide enough that the last column fits completely, text columns expand to show their full content.
+
+Drag a column divider to resize that column; the last column adjusts in tandem. Narrowing a column gives space to the last column; widening a column takes space from the last column and other text columns down to their minimum widths, so the table never scrolls horizontally.
+
+Manual column widths are saved across restarts. If the window narrows too far to fit, manually resized columns also shrink proportionally. Double-click a column divider to restore content-based sizing for that column.
+
+## Deleting Services and Startup Items
+
+The context menu on both the Services and Startup pages includes **Delete**, which runs after confirmation in a dialog.
 
 > [!CAUTION]
-> 删除前确认服务的用途：删除服务会从系统中删除该服务及其配置，服务的程序文件保留。
+> Verify a service's purpose before deleting it: deleting a service removes the service and its configuration from Windows, while leaving its executable file on disk.
 
-删除的范围与条件如下：
+Deletion behavior and requirements are as follows:
 
-- **服务**：服务尚未停止，或程序位于 Windows 文件夹、可能属于 Windows 时，确认框另有提示。尚未停止或仍被其他程序使用的服务先标记为删除，由 Windows 在其停止并释放后移除。Argus 自己的特权服务只能在设置中卸载。
-- **启动项**：注册表中的项删除对应的值，启动文件夹中的文件移到回收站，并一并清除其启用状态记录。计划任务从任务计划程序中移除，所指向的程序均保留。应用包启动任务属于其应用，只能禁用。
+- **Services**: If the service is still running, or if its executable lives in the Windows directory and may belong to Windows, the confirmation dialog shows an extra warning. Services that are still running or open in another program are marked for deletion and removed by Windows once stopped and released. Argus's own privileged service can only be uninstalled from Settings.
+- **Startup items**: Registry items delete the corresponding value, Startup folder files are moved to the Recycle Bin along with their enabled-state record, and scheduled tasks are removed from Task Scheduler; the target executables are left untouched. Packaged app startup tasks belong to their app and can only be disabled.
 
-删除服务需要特权服务或以管理员身份运行 Argus；删除“所有用户”的启动项，以及高权限、其他账户或 SYSTEM 的计划任务需要以管理员身份运行 Argus；部分计划任务的权限设置不允许管理员删除。
+Deleting a service requires the privileged service or running Argus as administrator. Deleting "All users" startup items or elevated, other-account, or SYSTEM scheduled tasks requires running Argus as administrator; some scheduled tasks restrict deletion even for administrators.
 
-删除失败时，通知说明原因，如没有权限、已不存在或特权服务版本不兼容；`argus.log` 记录失败的步骤与错误码。
+If deletion fails, a notification explains why (such as insufficient permissions, item no longer exists, or incompatible privileged service version), and `argus.log` records the failing step and error code.

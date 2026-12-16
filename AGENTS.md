@@ -1,110 +1,109 @@
 # AGENTS.md
 
-给在本仓库工作的 AI 代理看的规则与经验。面向人的说明在 `README.md` 和 `docs/`（索引：`docs/README.md`），这里不重复。本文件只放处处适用的规则；改动下列目录中的文件之前，先读该目录的 AGENTS.md：
+Rules and lessons for AI agents working in this repository. Explanations for people live in `README.md` and `docs/` (index: `docs/README.md`) and are not repeated here. This file holds only the rules that apply everywhere; before changing files in the directories below, read that directory's AGENTS.md:
 
-- `crates/argus-core/AGENTS.md`：采集层
-- `crates/argus-app/AGENTS.md`：以普通权限启动程序、加速代理预设
-- `src-gpui/AGENTS.md`：原生宿主、窗口与界面
-- `vendor/AGENTS.md`：vendored GPUI 的补丁与升级
-- `tools/window-probe/AGENTS.md`：测试实例的启动方式、步骤文件、模拟快照、测量场景与性能测量
-- `scripts/AGENTS.md`：脚本的写法与发布脚本的验证
-- `changelog/AGENTS.md`：更新日志的内容、译文与格式；发布或整理更新日志前必读
-- `.github/AGENTS.md`：工作流的触发方式、action 版本与发布标签
-- `packaging/AGENTS.md`：安装程序的文案与测试
-- `docs/AGENTS.md`：文档的组织、写法与英文版 `docs-en/` 的同步规则
-- `website/AGENTS.md`：官网设计与浏览器复核
+- `crates/argus-core/AGENTS.md`: collection layer
+- `crates/argus-app/AGENTS.md`: launching programs with standard permissions
+- `src-gpui/AGENTS.md`: native host, windows, and UI
+- `vendor/AGENTS.md`: patches to and upgrades of vendored GPUI
+- `tools/window-probe/AGENTS.md`: how to start test instances, step files, mock snapshots, measurement scenarios, and performance measurement
+- `scripts/AGENTS.md`: how to write scripts
+- `changelog/AGENTS.md`: changelog content and format; read before touching the changelog
+- `.github/AGENTS.md`: how workflows are triggered and action versions
+- `packaging/AGENTS.md`: installer text and tests
+- `docs/AGENTS.md`: documentation organization and writing
 
-## 项目
+## Project
 
-Argus 是 Windows 任务管理器：Rust 采集层 `argus-core`（NT 原生接口，不用 WMI）+ GPUI Kit 原生界面与宿主。目标是流畅、美观、现代、信息丰富；卡顿和性能回退按缺陷处理。进度见 `docs/roadmap.md`。
+Argus is a Windows task manager: a Rust collection layer `argus-core` (NT native APIs, no WMI) plus a native GPUI Kit UI and host. The goal is a smooth, good-looking, modern, information-rich tool; stutter and performance regressions count as defects. Progress is tracked in `docs/roadmap.md`.
 
-## 硬性约束
+Argus makes no network connections: no update checks, no telemetry, no downloads. Do not add any code path that contacts the network; see `PRIVACY.md`.
 
-- 新增需要管理员权限、内核驱动或特权服务的能力，**先征得用户同意**。硬件数据只经现有的特权服务与 PawnIO 固定模块读取，拿不到的记入路线图，不要绕路去拿。
-- 开始前先看 `git status` 和 `git diff`：以当前工作区为准，识别其他人或其他代理尚未提交的改动。不要悄悄覆盖别人未提交的改动；需要替换时先把原改动另存为补丁，并在回复里说明。构建在自己没有碰过的符号上失败，通常是别人的改动正写到一半，稍后重试或改在独立的工作树里构建。
-- 按问题选择证据：功能缺陷优先用现有复现、日志或相关测试验证关键假设，性能结论须有测量依据，窗口视觉问题用窗口捕获核对实际画面（见 `docs/design/window.md`）。文档、注释和静态文字修改按下文范围核对。
-- 不要在开发机上自己提权。需要管理员环境的代码（特权服务、任务管理器替换）先在普通权限下用等价实验验证关键假设（例如令牌行为可以对受限令牌的关联令牌、低完整性进程做同样的操作），再到一次性的环境里实测：nightly 工作流的运行器（管理员、UAC 关闭）和实验虚拟机（`scripts/lab-vm.mjs`）里的管理员操作、安装程序与系统设置改动无需另行征得同意。在回复里说明哪些部分仍未经实测、需要在什么环境下检查。
-- 破坏性变更（不再读取旧的数据格式、移除兼容代码、删除功能）每次都要先征得用户同意，并说明收益与维护负担；一次同意只对那一项有效。默认保持已有的数据与行为可用。读取或迁移 0.5 及之后版本写下的设置与数据的代码是升级兼容，不要当作遗留代码清理。
-- 推送、打标签和发布要等用户明确要求。版本号只通过 `pnpm release` 修改，不要手改 `Cargo.toml`、`Cargo.lock`、`package.json`、`resources/app.json` 里的版本；只在用户要求发布时运行它，推送 `v*` 标签就是正式发布。
-- 更新签名公钥在 `resources/app.json` 的 `updater.pubkey`。不要生成新密钥替换它（已安装的版本只认旧公钥，用户会收不到更新），不要取消签名对版本号的校验；私钥只在 GitHub Secrets 和维护者本机，不要读取或要求用户提供。后量子公钥 `updater.pqPubkeys` 与 `pqRequired` 同样只由维护者按 `docs/development/release.md#后量子签名` 的阶段改动；测试与模拟只在一次性的工作树或临时克隆里换用临时密钥，不提交。
-- 不要在开发机上运行打包出来的安装程序：它会覆盖已安装 Argus 的卸载项和快捷方式（见 `packaging/AGENTS.md`）。
+## Hard constraints
 
-## 不要打扰正在使用的桌面
+- **Get the user's agreement first** before adding any capability that needs administrator permission, a kernel driver, or the privileged service. Hardware data is read only through the existing privileged service and the fixed PawnIO modules; record anything that cannot be obtained in the roadmap instead of working around it. PawnIO itself is installed manually by the user; Argus never downloads or installs it.
+- Check `git status` and `git diff` before starting: treat the current working tree as the truth and identify uncommitted changes made by other people or other agents. Never silently overwrite someone else's uncommitted changes; when a replacement is needed, save the original changes as a patch first and say so in your reply. If the build fails on a symbol you have not touched, someone else's change is usually half-written; retry later or build in a separate worktree.
+- Choose evidence to fit the problem: for functional defects, verify the key hypothesis with an existing reproduction, a log, or a relevant test; performance conclusions need measurements; for window visual issues, check the actual picture with a window capture (see `docs/design/window.md`). Documentation, comments, and static text changes are checked as described below.
+- Do not elevate privileges on the development machine yourself. For code that needs an administrator environment (the privileged service, Task Manager replacement), first verify the key hypothesis under standard permissions with an equivalent experiment (for example, token behavior can be exercised on the linked token of a restricted token, or on a low-integrity process), then test for real in a disposable environment such as the lab VM (`scripts/lab-vm.mjs`), where administrator operations, installers, and system setting changes need no further consent. State in your reply which parts remain untested and in which environment they need checking.
+- Breaking changes (no longer reading an old data format, removing compatibility code, deleting a feature) always need the user's agreement first, with the benefit and the maintenance burden explained; one agreement covers only that one item. By default, keep existing data and behavior working. Code that reads or migrates settings and data written by version 0.5 and later is upgrade compatibility, not legacy code to clean up.
+- Pushing, tagging, and releasing wait for an explicit request from the user.
+- Do not run a packaged installer on the development machine: it would overwrite the uninstall entry and shortcuts of an installed Argus (see `packaging/AGENTS.md`).
 
-开发机通常有人在同时使用。
+## Do not disturb the desktop in use
 
-- 不要把窗口调到前台、抢焦点，也不要截取整个桌面或用桌面复制录屏，那会拍到与项目无关的内容。要看 Argus，只抓它自己的窗口（Windows.Graphics.Capture 的窗口捕获，被挡住也能录）。
-- 启动测试实例用现成的脚本（`scripts/ui-shots.mjs`、`ui-steps.mjs`、`ui-smoke.mjs`、`perf-native.mjs` 等）：它们使用独立标识 `--test --identifier dev.argus.taskmanager.test.<标签>`，隐藏启动后不激活地显示在最底层，全程监视前台，并在结束时删除该标识在 `%APPDATA%` 和 `%LOCALAPPDATA%` 下的目录。不换标识的实例与已安装的 Argus 共用单实例锁和设置：安装版正在运行时会转交给它，没在运行时会读写真实的设置。需要自己写启动代码时照 `tools/window-probe/AGENTS.md` 办理。
-- 再次启动、快捷键、托盘和任务管理器替换都会请求激活窗口，不要在正在使用的桌面上自动触发这些路径；需要验证系统焦点时在独立桌面上进行（同见 `tools/window-probe/AGENTS.md`）。
-- 偶尔弹出一个窗口或对话框可以接受，接连弹出不行。可能显示界面的操作（外壳处理程序、文件关联、浏览器）先单独试一次，确认安静后再重复，次数尽量少，并清理临时注册的条目。
-- 不要改机器上真实的系统设置（启动项、服务等）。需要测试这些功能时用临时条目，测完清理。
-- 保留开发者自行启动的开发实例（`start.bat` 启动的 `target\native-dev\runs\...\argus.exe` 及其 Node 监视进程）。允许直接修改监视范围内的源文件，由开发脚本自动重建、重启并重新显示窗口，无需再次征求确认。一次改动涉及多个文件、中途无法编译或画面只完成一半时，动手前运行 `node scripts/dev-hold.mjs on <原因>` 暂停自动重建，改完并自查后运行 `node scripts/dev-hold.mjs off`，开发者就不会看到中间状态；暂停默认 20 分钟后自动结束，收尾前确认已解除。
-- 自己启动的实例用完就关；测试控制仅使用隔离标识。
+The development machine is usually in use by someone at the same time.
 
-## 构建与界面核对
+- Do not bring windows to the foreground or steal focus, and do not capture the whole desktop or record it by desktop duplication, which would capture content unrelated to the project. To look at Argus, capture only its own window (Windows.Graphics.Capture window capture, which works even when the window is covered).
+- Start test instances with the existing scripts (`scripts/ui-shots.mjs`, `ui-steps.mjs`, `ui-smoke.mjs`, `perf-native.mjs`, and so on): they use an isolated identifier `--test --identifier dev.argus.taskmanager.test.<tag>`, start hidden, show non-activated at the bottom of the Z-order, watch the foreground throughout, and delete that identifier's directories under `%APPDATA%` and `%LOCALAPPDATA%` when they finish. An instance that does not change the identifier shares the single-instance lock and settings with an installed Argus: when the installed one is running, the launch is forwarded to it; when it is not, the real settings are read and written. When you need to write launch code yourself, follow `tools/window-probe/AGENTS.md`.
+- Relaunching, shortcuts, the tray, and Task Manager replacement all request window activation; do not trigger these paths automatically on a desktop in use. Verify system focus on a separate desktop (see also `tools/window-probe/AGENTS.md`).
+- An occasional window or dialog popping up is acceptable; a burst of them is not. Try operations that may show UI (shell handlers, file associations, browsers) once on their own, confirm they are quiet before repeating them, keep the repetitions few, and clean up any temporarily registered entries.
+- Do not change real system settings on the machine (startup items, services, and so on). Use temporary entries to test those features and clean up afterward.
+- Leave development instances that the developer started themselves (`target\native-dev\runs\...\argus.exe` launched by `start.bat`, and its Node watcher process) alone. You may edit source files within the watched range directly; the dev script rebuilds, restarts, and shows the window again automatically, with no need to ask again. When a change spans several files, cannot compile midway, or leaves the picture half finished, run `node scripts/dev-hold.mjs on <reason>` before you start to pause automatic rebuilds, and run `node scripts/dev-hold.mjs off` after finishing and self-checking so the developer never sees the intermediate state; a hold ends automatically after 20 minutes by default, so confirm it is released before wrapping up.
+- Close instances you started yourself when done; use test controls only with isolated identifiers.
 
-- 核对界面用开发构建（`cargo build -p argus --bin argus`，改一处约 1 分钟）。需要发布构建的行为、又不需要最终数值时用快速构建（`node scripts/build.mjs --quick`，约 2 分钟）：开发过程中的性能对照、带符号的调用栈采样，以及交给用户在其他机器上试用的程序（开发构建换一台机器无法运行）。发布构建重编约 8–10 分钟，只用于性能测量和交付前的最终确认；从全新的工作树构建时用 `node scripts/build.mjs`，它先构建要嵌入的辅助程序。各配置与耗时见 `docs/development/build.md`。
-- 截图、录制和检查用 `node scripts/ui-shots.mjs <标签> <步骤文件>`；改动界面后用 `node scripts/ui-steps.mjs [名称…]` 运行受影响的步骤文件，不应改变画面的改动用 `node scripts/compare-shots.mjs` 对照改动前后的截图。用法见 `docs/development/gpui/verification.md`，判读结果（含 panic 的退出码与位置）见 `tools/window-probe/AGENTS.md`。
-- `start.bat check`（即 `pnpm check`）是完整检查入口，按下节决定是否运行；包含的步骤与其他命令见 `docs/development/README.md`。在部分代理沙箱里 cmd 不会在当前目录查找批处理文件，用绝对路径运行 `start.bat`。
-- 改链接器、工具链或 `RUSTFLAGS` 会让整个依赖缓存失效，不要随手试。增删或升级依赖后运行 `node scripts/notices.mjs` 并提交 `THIRD-PARTY-NOTICES.txt`，CI 会检查它是否最新。
+## Builds and UI checks
 
-## 验证范围与频率
+- Check the UI with a development build (`cargo build -p argus --bin argus`, about 1 minute per change). When you need release-build behavior but not final numbers, use a quick build (`node scripts/build.mjs --quick`, about 2 minutes): performance comparisons during development, symbolized call-stack sampling, and programs handed to the user to try on another machine (a development build cannot run on a different machine). A release rebuild takes about 8–10 minutes and is used only for performance measurement and final confirmation before delivery; when building from a fresh worktree, use `node scripts/build.mjs`, which first builds the helper programs to embed. For the profiles and their timings, see `docs/development/build.md`.
+- Take screenshots, recordings, and checks with `node scripts/ui-shots.mjs <tag> <steps-file>`; after changing the UI, run the affected step files with `node scripts/ui-steps.mjs [name…]`, and for changes that must not alter the picture, compare before and after screenshots with `node scripts/compare-shots.mjs`. Usage is in `docs/development/gpui/verification.md`; interpreting results (including panic exit codes and locations) is in `tools/window-probe/AGENTS.md`.
+- `start.bat check` (that is, `pnpm check`) is the full-check entry; run it according to the next section. The steps it includes and other commands are in `docs/development/README.md`. In some agent sandboxes cmd does not look for batch files in the current directory; run `start.bat` by absolute path.
+- Changing the linker, toolchain, or `RUSTFLAGS` invalidates the whole dependency cache; do not try it casually. After adding, removing, or upgrading dependencies, run `node scripts/notices.mjs` and commit `THIRD-PARTY-NOTICES.txt`; CI checks that it is up to date.
 
-按改动的实际影响选择最小且充分的验证，同一批改动收敛后集中执行一次。
+## Verification scope and frequency
 
-| 改动 | 默认验证范围 |
+Choose the smallest sufficient verification according to the actual impact of the change, and run it once after a batch of changes has settled.
+
+| Change | Default verification scope |
 |---|---|
-| 文档、`AGENTS.md`、注释 | 核对差异、事实和本次新增或修改的链接；无需构建、代码测试或截图 |
-| `locales/` 文案、资源配置 | 对应文件的格式与结构检查；涉及翻译键或占位符时运行 `pnpm i18n`；影响排版时只看相关界面 |
-| 局部 Rust 逻辑 | 相关 crate 的格式检查，按需选择编译检查、Clippy 或开发构建，并运行受影响逻辑的相关测试 |
-| 静态界面样式、布局、数字格式 | 复用或生成开发构建，核对受影响的画面与边界；按实际逻辑变更补相关测试 |
-| Node 脚本 | 对应脚本的语法检查与相关测试文件；发布脚本另遵循 `scripts/AGENTS.md` 的隔离验证要求 |
-| 官网 | 遵循 `website/AGENTS.md`，只验证受影响的页面和交互 |
+| Documentation, `AGENTS.md`, comments | Check the diff, the facts, and the links added or changed this time; no build, code tests, or screenshots needed |
+| `locales/` text, resource configuration | Format and structure checks for the affected files; run `pnpm i18n` when translation keys or placeholders are involved; look only at the affected UI when layout is affected |
+| Local Rust logic | Format check for the relevant crate; choose a compile check, Clippy, or a development build as needed, and run the tests for the affected logic |
+| Static UI styling, layout, number formatting | Reuse or produce a development build and check the affected pictures and edge cases; add tests for any real logic change |
+| Node scripts | Syntax check for the script and the relevant test files |
 
-- `pnpm verify <自己改动的文件…>` 按上表运行能自动运行的检查（Rust 测试按 CI 的英文环境，界面改动连同受影响的步骤文件），`--plan` 只列出不运行。不给文件时取整个工作区的改动，共用工作区里会连带别人未提交的改动。规则在 `scripts/lib/verify.mjs`：新增步骤文件或页面模块时在那里登记对应关系（脚本测试会拒绝没有来源的步骤文件）。
-- 已有检查覆盖当前相关代码、依赖和配置时复用结果；后续只改文档、注释或提交信息时不重跑代码检查。检查失败或新增改动时，只补跑受影响的项目；扩大范围须有具体的回归风险。
-- 编译检查、Clippy、开发构建按验证目的选择，避免为同一结论依次全部运行。优先复用已有构建、测试和探针，新增测试应覆盖实际缺陷或回归风险。
-- 完整检查用于用户明确要求全检、正式发布前，或公共接口、数据格式、依赖、构建链等广泛变更且局部验证难以覆盖的情况。本地提交、普通分支推送和任务收尾本身不触发全检。
-- 验证通过后即可收尾。回复简要说明实际完成的验证及与本次改动直接相关的遗漏。
+- `pnpm verify <the files you changed…>` runs the checks that can run automatically according to the table above (Rust tests use CI's English environment; UI changes include the affected step files); `--plan` only lists them without running. Without files it takes the whole working tree's changes, which in a shared working tree also picks up other people's uncommitted changes. The rules are in `scripts/lib/verify.mjs`: when you add a step file or a page module, register the mapping there (script tests reject step files with no source).
+- Reuse results when existing checks already cover the relevant code, dependencies, and configuration; do not rerun code checks when later changes touch only documentation, comments, or commit messages. When a check fails or new changes arrive, rerun only the affected items; widening the scope needs a concrete regression risk.
+- Choose among compile checks, Clippy, and development builds by the purpose of the verification; avoid running all of them in sequence for the same conclusion. Prefer reusing existing builds, tests, and probes; new tests should cover real defects or regression risks.
+- Use the full check when the user explicitly asks for one, before a formal release, or for broad changes to public interfaces, data formats, dependencies, or the build chain that local verification cannot cover. A local commit, an ordinary branch push, and wrapping up a task do not by themselves trigger a full check.
+- Once verification passes, wrap up. Briefly state in your reply the verification actually done and any omissions directly related to this change.
 
-## 提交
+## Commits
 
-规范与流程见 `docs/development/release.md`，这里只列容易做错的地方。发布、整理更新日志和改动工作流另见 `changelog/AGENTS.md` 与 `.github/AGENTS.md`。
+Only the easy mistakes are listed here. For the changelog and workflow changes, see also `changelog/AGENTS.md` and `.github/AGENTS.md`.
 
-- 完成与改动范围相符的验证后可直接提交到当前分支，不必先征得用户同意。
-- 提交信息用 Conventional Commits，格式与 type 见 `docs/development/release.md`；scope 按模块用 core、service、host、ui，跨模块时省略。提交前用 `pnpm commitlint --message "<首行>"` 自查，它检查格式与 type，不检查 scope。
-- 按改动的实际性质选 type，不要一律写 feat 或 chore：type 决定下一个版本号和发布说明。修复卡顿或视觉瑕疵是 fix，纯性能改进是 perf，只改文档是 docs。一次改动跨几类时按类拆成几个提交。
-- 首行写用户能看懂的变化，它会原样进入 `changelog/zh-CN.md` 和 GitHub Release；正文补充原因、影响与必要的实现细节。常规检查、测试或构建通过等结果不写入提交信息；性能验证只保留简短结论或关键对照数据，不罗列测试过程、原始资料存放位置或代理工作说明。
-- 不兼容的改动（设置或历史数据格式、特权服务 IPC 协议、删除功能或快捷键、命令行参数）在冒号前加 `!`，并写 `BREAKING CHANGE:` 页脚。
-- 环境不支持交互式 `git add -p`。同一文件里的改动要拆进不同提交、或文件里有别人未提交的改动时，用 `node scripts/stage-part.mjs <文件>` 列出各块，再以 `node scripts/stage-part.mjs <文件> <块号,…> [--leave <文字>]` 只暂存其中几块；它不改动工作区。提交前用 `git diff --cached` 核对暂存的内容：别人可能在同一文件里刚加了改动。
-- 数据格式与协议的版本号（历史文件、观察文件、特权服务 IPC 协议等）自上一个发布标签以来最多变更一次，开发构建写下的旧布局文件只由开发脚本清除，不写进应用代码。改动这些格式或协议前，按 `crates/argus-core/AGENTS.md` 的“格式与协议的版本号”一节办理。
+- After verification matching the scope of the change, you may commit directly to the current branch without asking the user first.
+- Use Conventional Commits; by module, the scope is core, service, host, or ui, and is omitted for cross-module changes. Check before committing with `pnpm commitlint --message "<first line>"`, which checks the format and type but not the scope.
+- Pick the type according to the real nature of the change; do not write feat or chore every time. Fixing stutter or a visual flaw is fix, a pure performance improvement is perf, and a documentation-only change is docs. When one change spans several kinds, split it into one commit per kind.
+- Write the first line as a change a user can understand; it may go verbatim into `changelog/en-US.md`. The body adds the reason, the impact, and necessary implementation details. Do not write routine results such as checks, tests, or builds passing into the commit message; for performance verification keep only a short conclusion or the key comparison figures, not a list of the test process, where the raw data is stored, or notes about the agent's work.
+- Incompatible changes (settings or history data formats, the privileged service IPC protocol, removing a feature or shortcut, command-line arguments) get a `!` before the colon and a `BREAKING CHANGE:` footer.
+- The environment does not support interactive `git add -p`. When changes in one file must be split across commits, or the file holds someone else's uncommitted changes, list the hunks with `node scripts/stage-part.mjs <file>`, then stage only some of them with `node scripts/stage-part.mjs <file> <hunk numbers,…> [--leave <text>]`; it does not modify the working tree. Check the staged content with `git diff --cached` before committing: someone else may have just added changes in the same file.
+- Version numbers of data formats and protocols (history files, watch files, the privileged service IPC protocol, and so on) change at most once since the previous release tag; old-layout files written by development builds are cleared only by the dev script and are not handled in application code. Before changing these formats or protocols, follow the "Format and protocol version numbers" section of `crates/argus-core/AGENTS.md`.
 
-## 日志与隐私
+## Logs and privacy
 
-- 日志（`%LOCALAPPDATA%\<标识>\logs\diagnostics\argus.log`）会附在公开的缺陷报告里：不要写入进程命令行、凭据、URL 参数、账户名、文件内容或未经筛选的异常原文。可以记录什么、路径与限频的写法见 `crates/argus-core/AGENTS.md` 的“诊断日志”一节。
-- 提交进仓库的内容（文档、AGENTS.md、注释、模拟数据）不描述开发者自己的机器与使用习惯：不写用户名、用户目录、装了哪些软件、后台在运行什么、真实的序列号、MAC 与 IP 地址。验证环境的硬件规格（处理器与显卡型号、逻辑处理器数、刷新率）可以写。模拟数据用虚构值（Contoso、文档保留网段、本地管理的 MAC 地址）。
+- The log (`%LOCALAPPDATA%\<identifier>\logs\diagnostics\argus.log`) is attached to public bug reports: do not write process command lines, credentials, URL parameters, account names, file contents, or unfiltered raw exception text into it. What may be logged, and how to write paths and rate limits, is in the "Diagnostic logs" section of `crates/argus-core/AGENTS.md`.
+- Content committed to the repository (documentation, AGENTS.md, comments, mock data) must not describe the developer's own machine or habits: no user names, user directories, installed software, what runs in the background, real serial numbers, MAC addresses, or IP addresses. Hardware specifications of verification environments (processor and graphics card models, logical processor count, refresh rate) may be written. Mock data uses fictional values (Contoso, documentation-reserved address ranges, locally administered MAC addresses).
 
-## 性能测量
+## Performance measurement
 
-修改帧调度、动画、绘制路径、缓存或采样频率等影响持续开销的逻辑时，用窗口探针测量实际呈现帧率、CPU、GPU 与内存，前后对照用 `node scripts/perf-ab.mjs`。静态布局、字体、数值格式与文案变更默认只核对相关画面，出现性能回归迹象时再测量。测量前先读 `docs/development/performance.md`（条件、方法与判读）和 `tools/window-probe/AGENTS.md` 的“性能测量”一节。
+When changing logic that affects sustained cost, such as frame scheduling, animation, drawing paths, caching, or sampling frequency, measure the actual presented frame rate, CPU, GPU, and memory with the window probe, and compare before and after with `node scripts/perf-ab.mjs`. For static layout, fonts, number formatting, and text changes, check only the relevant pictures by default, and measure when signs of a performance regression appear. Before measuring, read `docs/development/performance.md` (conditions, methods, and interpretation) and the "Performance measurement" section of `tools/window-probe/AGENTS.md`.
 
-## 约定
+## Conventions
 
-- 与用户的交流（回复、进度说明、报告）使用用户所用的语言。代码注释用英文。
-- 用户可见的文字（界面、托盘、返回给界面的错误、SCM 显示名称）不写进代码，写进 `locales/`：先写简体中文源文案，再在其他语言的同一位置补齐译文（`node scripts/locale-keys.mjs add <文案文件>` 一次写入全部语言并运行检查）；界面用 `theme::label` 读取静态文案，带占位符的文案用 `argus_core::tr!`。用法、复数、术语表见 `docs/development/i18n.md`。日志、panic 和注释不翻译。
-- 中文界面文案、README 和使用指南用书面语：不用“你”等第二人称，不用口语（“由你决定”“几乎瞬间”“连不上”“这个”），用“单击”“可”“仅”“暂无”这类说法；同一概念的措辞与设置页保持一致。
-- Rust 测试不要断言具体文案，也不要调用 `set_locale`（测试并行、语言是进程级的）。CI 在英文 Windows 上运行，屏幕为 1024×768：本地用 `ARGUS_LOCALE=en-US cargo test --workspace` 模拟，测试不要请求更大的真实窗口。
-- 改了行为（快捷键、设置项、默认值、模块职责）要同步对应中文文档（`docs/`），规则见 `docs/AGENTS.md`。英文文档 `docs-en/` 在发版前集中同步，日常改动不自动同步。
-- 改设置或界面偏好的默认值不写迁移：`settings.json` 只保存与默认值不同的项（分组内同样，分组的结构体要 `#[serde(default)]`），界面偏好只在选择时写入，从未改动的用户直接换用新默认值。已保存的值也须随升级改变时（重新设计后旧选择失去意义；新版开始恢复旧版只写不读的键），在 `crates/argus-view-logic/src/prefs.rs` 的 `MIGRATIONS` 末尾追加一步，每个配置只执行一次；值的格式或含义改变时在读取处转换旧值。`Settings::migrate` 每次加载都运行，只放幂等的修正。
-- 新功能的逻辑放进自己的模块并带测试；参数一多就收进结构体，文件在膨胀之前拆分，避免模块之间过度耦合。各 crate 顶层模块之间不新增依赖环（脚本测试会拒绝）：出现环时按 `docs/development/README.md` 的“模块依赖环”一节解开其中一个方向的引用，不要把环写进基线。
-- 从管理员权限的进程以普通权限启动程序，只经 `argus_app::tasks`（原因与排查见 `crates/argus-app/AGENTS.md`）。
+- Communicate with the user (replies, progress notes, reports) in the language the user uses. Code comments are in English.
+- User-visible text (UI, tray, errors returned to the UI, SCM display names) is not written in code but in `locales/`: read static text with `theme::label` in the UI, and use `argus_core::tr!` for text with placeholders. Logs, panics, and comments are in English.
+- Write UI text, the README, and the user guide in formal written English: no colloquialisms; keep wording for the same concept consistent with the Settings page.
+- Rust tests must not assert specific user-facing text and must not call `set_locale` (tests run in parallel and the language is process-wide). CI runs on English Windows with a 1024×768 screen: simulate it locally with `ARGUS_LOCALE=en-US cargo test --workspace`, and do not have tests request a larger real window.
+- When behavior changes (shortcuts, settings, defaults, module responsibilities), update the matching documentation in `docs/`; the rules are in `docs/AGENTS.md`.
+- Do not write a migration when changing the default of a setting or UI preference: `settings.json` stores only items that differ from the default (likewise within groups; group structs need `#[serde(default)]`), and UI preferences are written only when chosen, so users who never changed them simply get the new default. When a saved value must also change on upgrade (an old choice loses meaning after a redesign; a new version starts reading a key the old version only wrote), append one step at the end of `MIGRATIONS` in `crates/argus-view-logic/src/prefs.rs`, which runs once per profile; when the format or meaning of a value changes, convert the old value where it is read. `Settings::migrate` runs on every load and holds only idempotent corrections.
+- Put the logic of a new feature in its own module and add tests; when parameters multiply, collect them in a struct, and split files before they bloat, to avoid excessive coupling between modules. Do not add dependency cycles between the top-level modules of each crate (script tests reject them): when a cycle appears, break one direction of the reference as described in the "Module Dependency Cycles" section of `docs/development/README.md`, and do not write the cycle into the baseline.
+- Launch programs with standard permissions from a process running as administrator only through `argus_app::tasks` (reasons and troubleshooting are in `crates/argus-app/AGENTS.md`).
 
-## 环境与工具
+## Environment and tools
 
-- 项目用 MSVC 工具链构建；开发机的默认工具链是 GNU，仓库目录上设了 `rustup override`（`stable-x86_64-pc-windows-msvc`）。不要改用户的全局默认工具链，也不要删掉这个 override。仓库目录之外的工作树没有这个 override，在那里用 `cargo +stable-x86_64-pc-windows-msvc`。需要与主工作区隔开的构建或改动，用 `node scripts/worktree.mjs add <名称>` 在 `target/worktrees/` 下建工作树（沿用 override，`remove` 负责清理）。
-- `target/` 只放构建产物与测试输出：`start.bat clean all` 即 `cargo clean`，会清空它。无法重新生成的资料不放在那里：进行中的设计稿及其工具放 `design.local/<主题>/`，结束的调查、测量原始数据和交付物放 `archives.local/<日期>/`，并在该目录的 `README.txt` 里记一行。两处都已被 `*.local` 忽略，不进 Git。
-- Cargo 按文件时间判断是否需要重编：用保留原时间的复制来还原文件，会让按另一份内容编出的产物看起来仍是最新的。还原后更新文件时间，或用写入的方式还原。
-- Windows PowerShell 5.1：传给原生程序的参数里的双引号会被剥掉（把 JS 写进文件再传路径）；没有 BOM 的 .ps1 按 ANSI 读取，含中文的 .ps1 要存成 UTF-8 with BOM。
-- 改源文件用编辑工具。文件很大时先搜索出行号，用读取工具的偏移与行数只读相关的一段，再编辑那一段；不要写 node 或 shell 脚本按锚点替换：这是过往失败命令中最常见的一类（引号或 heredoc 不配对、锚点与文件里的空白不一致），失败时还可能只替换了一部分。只有跨许多文件的机械替换才用脚本，并让每个锚点必须恰好匹配一次，否则不写入任何文件。
-- 在 Git Bash 里用 `node -e "…"`、`sed` 或 heredoc 写入含反引号、`$` 或反斜杠的文本时，它们会被 shell 当成命令替换、变量或转义，悄悄改坏写入的 Rust 注释、路径和文档；长 heredoc 也可能被工具层截断。这类脚本先用文件工具写成文件再运行。Git Bash 的 `/c/…` 路径传给 node 会被当成 `D:\c\…`，传给 node 的路径写成 `C:/…`。不要运行 `python -`，它会一直等待标准输入。
-- Git Bash 会把以 `/` 开头的参数改写成路径（NSIS 的 `/S`、`taskkill` 的 `/PID` 等因此失效）：运行这类 Windows 程序用 PowerShell 的 `Start-Process`，或者设 `MSYS_NO_PATHCONV=1`。
+- The project is built with the MSVC toolchain; the development machine's default toolchain is GNU, and a `rustup override` (`stable-x86_64-pc-windows-msvc`) is set on the repository directory. Do not change the user's global default toolchain and do not remove this override. Worktrees outside the repository directory do not have the override; use `cargo +stable-x86_64-pc-windows-msvc` there. For builds or changes that need to be separated from the main working tree, create a worktree under `target/worktrees/` with `node scripts/worktree.mjs add <name>` (it keeps the override; `remove` cleans up).
+- `target/` holds only build outputs and test output: `start.bat clean all` is `cargo clean` and empties it. Do not keep anything there that cannot be regenerated: put in-progress design drafts and their tools in `design.local/<topic>/`, and finished investigations, raw measurement data, and deliverables in `archives.local/<date>/` with a line in that directory's `README.txt`. Both are ignored through `*.local` and stay out of Git.
+- Cargo decides whether to rebuild by file time: restoring a file with a copy that preserves its original time makes artifacts built from other content look up to date. After restoring, update the file time, or restore by writing the content.
+- Windows PowerShell 5.1: double quotes in arguments passed to native programs are stripped (write the JS into a file and pass the path); a .ps1 without a BOM is read as ANSI, so a .ps1 containing non-ASCII text must be saved as UTF-8 with BOM.
+- Edit source files with the editing tool. For a very large file, search for line numbers first, read only the relevant section using the read tool's offset and line count, and then edit that section; do not write node or shell scripts that replace text by anchors, which is the most common kind of failed command in the past (unpaired quotes or heredocs, anchors that do not match the whitespace in the file), and a failure can also replace only part of the text. Use a script only for mechanical replacements across many files, and require that every anchor matches exactly once, otherwise write no file.
+- In Git Bash, writing text that contains backticks, `$`, or backslashes with `node -e "…"`, `sed`, or a heredoc makes the shell treat them as command substitution, variables, or escapes and silently corrupts the Rust comments, paths, and documents being written; a long heredoc may also be truncated by the tool layer. Write such scripts to a file with the file tool first and then run it. A Git Bash `/c/…` path passed to node is read as `D:\c\…`; write paths passed to node as `C:/…`. Do not run `python -`, which waits on standard input forever.
+- Git Bash rewrites arguments that start with `/` into paths (so NSIS's `/S`, `taskkill`'s `/PID`, and the like stop working): run such Windows programs with PowerShell's `Start-Process`, or set `MSYS_NO_PATHCONV=1`.

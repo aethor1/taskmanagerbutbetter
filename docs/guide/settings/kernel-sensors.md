@@ -1,126 +1,65 @@
-# 内核传感器
+# Kernel sensors
 
-本页说明设置页**权限**分组中的**内核传感器**开关：首次启动引导、PawnIO 驱动的准备与升级、故障处理、传感器读数、读数缺失时的提示、关闭与卸载，以及 Comet Lake 核显的读数。
+This page describes the **Kernel sensors** switch in the **Permissions** section on the Settings page: the welcome guide step, installing the PawnIO driver manually, troubleshooting, sensor readings, turning off and uninstalling, and Comet Lake integrated graphics readings.
 
-内核传感器仅在 x64 系统上提供；ARM64 系统隐藏该引导步骤与设置项。
+Kernel sensors are available on x64 systems only; ARM64 systems hide both this onboarding step and the setting.
 
-## 首次启动引导
+## Welcome guide
 
-首次启动引导在配置特权服务后提供**内核传感器**步骤。可单击**配置特权服务**返回上一步，或单击**下一步**跳过。引导和设置页共享进度与错误信息，引导可从[关于](../README.md#关于)页重新打开。
+The welcome guide offers a **Kernel sensors** step right after setting up the privileged service. Click **Set up service** to return to the previous step, or click **Next** to skip. The welcome guide and Settings page share progress and error messages, and the guide can be reopened from the [About](../README.md#about) page.
 
-## 开关与驱动准备
+## Installing PawnIO
 
-> [!IMPORTANT]
-> 开启开关前，先安装或更新并启动 Argus 特权服务。安装或启动 PawnIO 需要管理员授权，界面本身保持原有权限。
-
-**权限**分组提供**内核传感器**开关，默认关闭。开启后，Argus 自动检查 PawnIO：
-
-- 缺少或版本低于 2.2.0 时，下载并安装官方版本。
-- 已安装且符合要求时，启动驱动。
-- 已经运行的较新版本直接复用。
-
-Argus 仅在手动开启时请求安装或管理员授权，并核验官方安装包的 SHA-256 与 Windows 签名。取消、校验失败或驱动被系统策略阻止时，显示原因并保持关闭。准备期间可切换页面查看进度。
-
-安装程序要求重启时，重启 Windows 后再次开启。也可从 **PawnIO 官网**进入手动安装。
-
-升级中断时，其他依赖 PawnIO 的软件也可能暂时失去传感器读数。Argus 会在本机保存安装未完成的提醒。下次正常启动并显示主窗口时，单击提醒中的**查看**可定位到**内核传感器**。再次开启成功后提醒消失。单击**不再提醒**可保留关闭状态并清除提醒。启动和显示提醒均不会自动安装驱动或请求管理员授权。
-
-PawnIO 已正常运行且版本符合要求时，Argus 核验设备后直接复用。标准权限下，设备版本由已更新的特权服务提供，此时驱动存储目录的写入权限不影响开启。安装、升级或启动驱动仍要求文件及父目录权限安全，出现相关提示时须由管理员检查对应目录；Argus 保持系统目录权限原样。
-
-Argus 同时核对服务与设备状态，全部检查通过后才保存开启状态。
-
-## 旧版 PawnIO 的升级
+Argus does not download or install PawnIO. Install the signed PawnIO driver yourself from the [PawnIO project](https://pawnio.eu/) (version 2.2.0 or later), using the installer you have obtained and verified yourself. Argus ships the collection modules it needs, so once the driver is installed and running they work without any further download.
 
 > [!IMPORTANT]
-> 升级前，退出使用 PawnIO 的其他硬件监控程序。
+> Install or update and start the Argus privileged service before turning the switch on. Installing PawnIO requires administrator permission; the Argus interface keeps its existing permissions. Close other hardware monitoring programs that use PawnIO before upgrading or reinstalling the driver.
 
-官方 2.0 旧版使用不同的安装方式。Argus 识别已知的官方签名驱动文件，确认默认安装位置与卸载信息后，先校验新旧安装包，再通过旧版官方卸载程序移除旧版、安装新版。
+## Switch
 
-旧服务未移除或安装程序要求重启时，重启 Windows 后再次开启。安装信息不一致时，Argus 停止自动迁移；可通过 Windows 的应用管理卸载旧版，再从 PawnIO 官网安装新版。
+The **Permissions** section provides the **Kernel sensors** switch, off by default. When turned on, Argus checks for PawnIO:
 
-## 驱动与设备的故障处理
+- If PawnIO is installed and running with a compatible version, Argus reuses it directly after verifying the device.
+- If PawnIO is missing or older than 2.2.0, Argus displays the reason and leaves the switch off; install or update PawnIO manually and turn the switch on again.
 
-开启失败时，请根据 Argus 的提示区分设备状态、安装记录和驱动存储中的文件问题。
+Under standard permissions, the updated privileged service supplies the device version, so write permissions on the driver storage directory do not block enabling the switch. Loading the driver still requires secure permissions on the files and parent directories; if a permission notice appears, an administrator must inspect those directories. Argus leaves system directory permissions unchanged.
 
-### 设备状态与安装记录
+Argus verifies both the service and device state before saving the enabled setting. If system policy blocks the driver, Argus displays the reason and leaves the switch off.
 
-PawnIO 服务或设备的状态异常时，按以下方式处理：
+## Troubleshooting the driver and device
 
-- 设备在 Windows 中被禁用时，先在设备管理器中启用，再重试。
-- 设备配置标记为待重启时，先重启 Windows，再次开启开关。
-- 设备已被删除（如在设备管理器中卸载了该设备）而驱动仍在时，驱动无法加载，内核传感器显示驱动不可用。关闭后重新开启开关，Argus 会以官方 2.2.0 安装程序先卸载再安装 PawnIO，恢复该设备；已安装的版本高于 2.2.0 时不降级，须从 PawnIO 官网重新安装。
-- 服务登记的驱动文件缺失且驱动已停止时，开启开关会尝试用官方安装程序修复。若仍提示文件缺失，请核对提示中的路径和安全软件的隔离记录。
-- Windows 无法加载驱动（设备管理器代码 39）时，在**设备管理器**中打开 PawnIO 的属性，查看**常规**中的设备状态和**事件**中的失败原因。驱动文件已恢复时，可退出使用 PawnIO 的软件，禁用后重新启用该设备。仅当 Argus 明确提示驱动包缺少 `PawnIO.sys` 时，按下文移除受损的包。
-- 安装记录冲突时，先退出使用 PawnIO 的监控程序。在 Windows 的**设置 → 应用 → 已安装的应用**中卸载 PawnIO，再从官网安装。若已登记更高版本，请使用相同或更新版本的官方安装程序。卸载失败时，保留诊断日志和安装程序的错误码。
+When the PawnIO device is in an abnormal state, resolve it as follows:
 
-### 驱动存储中的 PawnIO 包缺少文件
+- If the device is disabled in Windows, enable it in Device Manager first, then retry.
+- If the device configuration is marked pending restart, restart Windows and turn the switch on again.
+- If the device was deleted (for example, uninstalled in Device Manager) while the driver remains installed, the driver cannot load and Kernel sensors reports the driver as unavailable. Uninstall PawnIO through Windows Apps settings and install it again manually.
+- If an older PawnIO version (before 2.0) is installed, uninstall it through Windows Apps settings and install the current version.
 
-官方安装程序卸载 PawnIO 时可能保留 Windows 驱动存储中的包。包内缺少 `PawnIO.sys` 时，重复安装后仍可能无法加载驱动。
+## Sensor readings
 
-移除共享驱动包会中断依赖 PawnIO 的其他软件的传感器读数。请先退出这些软件，准备好 PawnIO 官方安装程序。以下操作需要管理员权限。
+On the Performance page's CPU view, the **Internal sensors** card groups readings under Power and limits, Voltage and current, Clocks, and Temperatures, while the **Per-core readings** card displays each physical core's temperature, effective clock, power, VID, and average active time.
 
-1. 在**设备管理器**中打开 PawnIO 的属性，在**详细信息**中选择 **Inf 名称**，记下当前设备使用的 `oem数字.inf`。
-2. 以管理员身份打开 Windows PowerShell，列出 PawnIO 驱动包。
+Platform-specific readings and labels:
 
-   ```powershell
-   Get-WindowsDriver -Online |
-       Where-Object { (Split-Path -Leaf $_.OriginalFileName) -eq 'pawnio.inf' } |
-       Format-List Driver, OriginalFileName, Version
-   ```
+- On Ryzen 7000/9000, SVI3 core supply voltage and VID are labeled separately.
+- On Intel, PL1/PL2, thermal headroom, Ring clock, and limit status are reported, with active status separated from hardware history.
+- Windows idle states and AMD SMU residency percentages are labeled separately.
+- Supported motherboards also display fan channel speeds along with matched power rails, motherboard, and VRM temperatures.
 
-3. 找到 `Driver` 与设备的 Inf 名称相同、`OriginalFileName` 指向 `pawnio.inf` 的记录。无法确定对应关系时，停止操作并保留诊断日志。
-4. 确认移除该包后，将下方的 `<Inf名称>` 替换为本机核对过的文件名并执行。若 Windows 要求重启，请先重启。
+For supported hardware, see [Consumer hardware compatibility](../hardware-data.md#consumer-hardware-compatibility).
 
-   ```powershell
-   pnputil.exe /delete-driver <Inf名称> /uninstall
-   ```
+## Turning off and uninstalling
 
-5. 在 Argus 的**设置 → 权限**中重新开启**内核传感器**。下载失败时，可从官网安装 PawnIO 后重试。
+Turning the switch off stops Argus from requesting kernel readings while built-in Windows collection continues; the service releases the module after 65 seconds without reads.
 
-如仍有故障，请保留命令输出和最新诊断日志。请勿手动删除驱动存储中的文件、服务或卸载注册表项。
+Turning off the switch or uninstalling Argus does not uninstall the shared PawnIO driver. It can be uninstalled separately through Windows Apps settings.
 
-## 传感器读数
+## Comet Lake integrated graphics
 
-性能页的 CPU 视图在**内部传感器**卡片中按功耗、电压、频率、温度分组显示读数，在**每核读数**卡片中提供每个物理核心的温度、有效频率、功耗、VID 与活跃比例。
+Temperature, clock, VID, GT/media activity, and limit status for Comet Lake S/H integrated graphics are controlled by this same switch, with readings shown on the corresponding GPU page where VID indicates requested voltage. The GPU page shows kernel sensor status and explains when sensors are disabled or fail to read.
 
-各平台的读数与标注：
+Core clock and shared logic clock show raw values directly, including valid 0 MHz readings; minimum and maximum operating frequencies represent capability bounds and are listed separately. Shared memory clock is derived from controller configuration using the nominal reference, with DDR data rate at roughly twice that figure.
 
-- Ryzen 7000/9000 的 SVI3 供电电压与 VID 分开标注。
-- Intel 提供 PL1／PL2、温度余量、Ring 频率与限制状态，当前状态与硬件历史记录分开显示。
-- Windows 空闲状态与 AMD SMU 驻留比例分别标注。
-- 支持的主板还显示风扇通道转速，以及已匹配的电源轨、主板与供电温度。
+Integrated GPU RAPL power prefers valid PP1 energy deltas read directly by the service, falling back to Windows counters when unavailable, and is not duplicated on the CPU page.
 
-支持的硬件范围见[硬件数据](../hardware-data.md#消费级硬件兼容范围)。
-
-## 读数缺失时的提示
-
-仅由内核传感器提供的读数取不到时，各处注明原因，而不是只显示“—”。这类读数包括 CPU 温度、部分 Intel 核显的温度，以及 Windows 未提供能量计量时的 CPU 功耗。状态词如下：
-
-- **未开启**：开关处于关闭状态。
-- **不可用**：开关已开启，但特权服务未连接、驱动不可用、模块被拒绝或暂无读数。
-- **不支持**：处理器不受支持，不提供按钮。
-
-各处的显示：
-
-- 任务栏监控、桌面监控与读数卡片在数值处显示状态词；桌面监控的列表样式中，该读数的进度条显示为虚线空槽。读数卡片在三项数据下方说明原因，并提供**前往开启**，读取失败时为**前往修复**。
-- 性能页 CPU 视图的**温度**显示状态词，指针停留时说明原因，单击转到设置。页面下方的提示条说明开启后可读取的内容，可关闭；关闭后同一原因的提示不再显示，原因改变（如由未开启变为读取失败）时重新显示。
-- 组件页任务栏监控与桌面监控的**显示的读数**中，需内核传感器的读数旁标有本开关的图标，卡片顶部的提示条说明这些读数的显示方式。
-- 历史页未记录的内核传感器读数同样提供**前往开启**或**前往修复**。
-
-**前往开启**打开设置页**权限**分组并突出显示**内核传感器**卡片；特权服务未连接时，**前往修复**突出显示**特权服务**卡片。特权服务未安装时，**内核传感器**卡片提示先安装特权服务，并提供**安装并启用**。
-
-## 关闭与卸载
-
-关闭开关后，Argus 停止请求内核读数，Windows 自带采集继续工作；服务在 65 秒无读取后释放模块。
-
-关闭开关或卸载 Argus 不卸载共享的 PawnIO 驱动，可通过 Windows 的应用管理单独卸载。
-
-## Comet Lake 核显
-
-Comet Lake S/H 核显的温度、频率、VID、GT／媒体活动率及限制状态同样由此开关控制，读数显示在对应 GPU 页面，VID 表示请求电压。GPU 页面显示内核传感器状态，未启用或读取失败时提供说明。
-
-核心频率与共享逻辑频率直接显示数值，包括有效的 0 MHz；最低／最高工作频率是能力范围，另行列出。共享内存频率由控制器配置按标称参考换算，DDR 传输率约为其两倍。
-
-核显 RAPL 功耗优先使用服务直接读取的有效 PP1 能量差分，缺失时回退 Windows 计数器，不在 CPU 页面重复显示。
-
-安装新版应用时会刷新已安装的特权服务，未安装服务的系统仍需先完成安装。
+Installing a newer version of Argus refreshes an already installed privileged service; systems without the service still need to install it first.

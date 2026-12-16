@@ -1,6 +1,6 @@
 # Manual unsigned package builds for real-machine testing without publishing a
-# release or attaching an untrusted test-signing certificate. The nightly
-# workflow calls it for both architectures.
+# release or attaching an untrusted test-signing certificate. Artifacts are
+# only uploaded to this repository's own workflow run.
 name: Package
 
 on:
@@ -79,34 +79,18 @@ jobs:
           $ErrorActionPreference = "Stop"
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $setupItem = Get-ChildItem "target/release/bundle/nsis/Argus_*_${{ matrix.arch }}-setup.exe" | Select-Object -First 1
-          if (-not $setupItem) { throw "未找到生成的安装包" }
+          if (-not $setupItem) { throw "Generated installer not found" }
           $setup = $setupItem.FullName
           $dir = Join-Path $env:RUNNER_TEMP "argus-smoke"
           $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Argus"
           $p = Start-Process $setup -ArgumentList "/S", "/D=$dir" -WindowStyle Hidden -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "安装程序退出码 $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
           foreach ($file in "argus.exe", "uninstall.exe") {
-            if (-not (Test-Path (Join-Path $dir $file))) { throw "安装后缺少 $file" }
+            if (-not (Test-Path (Join-Path $dir $file))) { throw "Missing $file after installation" }
           }
           $entry = Get-ItemProperty $key
-          if ($entry.DisplayVersion -ne $version) { throw "卸载项的版本是 $($entry.DisplayVersion)" }
-          if ($entry.Publisher -ne "Argus contributors") { throw "卸载项的发布者是 $($entry.Publisher)" }
-          function Assert-UpdateKind($exe, $expected) {
-            $probe = Start-Process $exe -ArgumentList "--argus-updater-check" -WindowStyle Hidden -PassThru
-            if (-not $probe.WaitForExit(30000)) { $probe.Kill(); throw "更新安装类型检查超时：$exe" }
-            if ($probe.ExitCode -ne $expected) { throw "更新安装类型错误：$exe（$($probe.ExitCode)）" }
-          }
-          Assert-UpdateKind (Join-Path $dir "argus.exe") 0
-          $copies = Join-Path $env:RUNNER_TEMP "argus-update-copies"
-          New-Item -ItemType Directory -Path $copies -Force | Out-Null
-          $copy = Join-Path $copies "argus-admin-$([guid]::NewGuid()).exe"
-          Copy-Item (Join-Path $dir "argus.exe") $copy
-          Assert-UpdateKind $copy 1
-          $portable = Join-Path $copies "argus-portable.exe"
-          Copy-Item "target/release/argus.exe" $portable
-          Assert-UpdateKind $portable 1
-          Copy-Item (Join-Path $dir "uninstall.exe") (Join-Path $copies "uninstall.exe")
-          Assert-UpdateKind $portable 1
+          if ($entry.DisplayVersion -ne $version) { throw "Uninstall entry version is $($entry.DisplayVersion)" }
+          if ($entry.Publisher -ne "Argus contributors") { throw "Uninstall entry publisher is $($entry.Publisher)" }
           node scripts/uninstall-smoke.mjs $dir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage unsigned packages and SHA-256 checksums

@@ -1,20 +1,20 @@
-# 规则
+# Rules
 
-规则在程序启动时自动设置优先级或效率模式。本页说明设置页**规则**分组中规则的新建、组成、匹配方式与执行结果。
+Rules automatically set process priority or Efficiency mode when a program starts. This page describes how to create rules in the **Rules** section on the Settings page, what each rule contains, how matching works, and how execution results are reported.
 
-在分组顶部输入程序名（例如 `chrome.exe`）并单击**添加**，即可新建规则；也可在进程列表中右键单击进程，选择**添加规则**，按该进程的优先级和效率模式创建规则。
+Enter a program name at the top of the section (for example, `chrome.exe`) and click **Add** to create a rule. You can also right-click a process in the process list and choose **Add rule** to create one prefilled with that process's priority and Efficiency mode.
 
-每条规则包括：
+Each rule includes:
 
-- **程序名**：不区分大小写，同名的多个进程都会套用。程序正在运行时，规则前面显示它的图标。
-- **优先级**：不改变，或实时、高、高于正常、正常、低于正常、低之一。
-- **效率模式**：不改变、开启或关闭。
-- **启用开关**：决定是否应用该规则。停用时保存规则配置。
+- **Program name**: Case-insensitive; applies to all processes with the same executable name. While the program is running, its icon appears beside the rule.
+- **Priority**: Keep priority, or one of Realtime, High, Above normal, Normal, Below normal, or Low.
+- **Efficiency mode**: Keep efficiency mode, On, or Off.
+- **Enable switch**: Controls whether the rule is applied. Disabling a rule keeps its configuration saved.
 
-规则保存后先应用于匹配的现有进程，之后在程序启动时再次应用。规则由后台线程处理，Argus 隐藏在托盘时也会执行；慢请求期间保留最新进程列表。
+Saved rules apply immediately to matching running processes, and apply again whenever the program starts later. Rules run on a background thread and keep working while Argus is hidden in the tray; during slow requests, Argus retains the latest process list.
 
-规则按可执行文件名匹配。多个应用共用同一宿主程序，或不同安装路径存在同名程序时，会提示本条规则的作用范围。
+Rules match by executable filename. When multiple applications share the same host executable or different install paths contain an executable with the same name, Argus notes the broader scope of the rule.
 
-每条规则下方显示已应用、权限不足和执行失败的进程数；保存规则或权限来源改变时重新计数。安装、停止或重启特权服务后，已有进程会重新检查。
+Beneath each rule, Argus reports how many processes succeeded, were denied access, or failed to apply; counts reset when rules are saved or when the permission source changes. Existing processes are rechecked after the privileged service is installed, stopped, or restarted.
 
-请求发出后丢失回复时，不自动重复操作；可检查服务状态后重新保存规则来重试。
+If a reply is lost after a request is sent, Argus does not repeat the operation automatically; check the service status and save the rules again to retry.

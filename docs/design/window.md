@@ -1,159 +1,155 @@
-# 窗口外观
+# Window appearance
 
-窗口使用 GPUI Kit 的 `TitleBar` 和 Windows 原生窗口管理。本页说明窗口的材质、标题栏、尺寸、绘制节拍、层级与浮层的设计取舍及实测依据。
+The window uses GPUI Kit's `TitleBar` and native Windows window management. This page explains the design trade-offs and measured evidence behind window materials, title bar, sizing, render cadence, z-order, and overlays.
 
-## 材质与背景
+## Material and backdrop
 
-Windows 11 22H2（内部版本 22621）及以上默认使用 Mica；Windows 11 21H2、Windows 10 或系统版本读取失败时，使用不透明背景。云母能力的判定与渲染器使用的 `DWMWA_SYSTEMBACKDROP_TYPE` 保持相同的版本边界，避免在背景接口不可用时留下透明表面。窗口主题与界面色板同步，颜色定义见[主题配置](../../resources/theme.json)。
+Windows 11 22H2 (build 22621) and later use Mica by default; Windows 11 21H2, Windows 10, or systems where OS version detection fails use an opaque background. Mica capability detection shares the exact same version boundary as the renderer's `DWMWA_SYSTEMBACKDROP_TYPE` so no transparent surface is left when the backdrop API is unavailable. Window theme stays synchronized with the UI palette; color definitions are in [Theme configuration](../../resources/theme.json).
 
-Windows 启动参数 `--opaque-window` 选用绑定到 HWND 的不透明交换链，由 Argus 绘制主题底色。支持云母背景的系统默认保留该材质。两种窗口均在显示前将曲线填充与底色混合。
+The Windows launch flag `--opaque-window` selects an opaque HWND-bound swap chain where Argus draws the theme background itself. Systems supporting Mica retain it by default. Both window modes blend chart fills over their background before display.
 
-## 图形设备与硬件加速
+## Graphics device and hardware acceleration
 
-图形设备异常后的恢复先复制窗口列表，释放列表锁后再同步通知界面重建渲染资源并重绘，允许恢复期间创建或关闭窗口。诊断日志记录设备丢失错误码、恢复开始、替代设备创建与窗口恢复完成，便于定位中断阶段。
+Recovery after a graphics device error copies the window list, releases the list lock, and then synchronously notifies windows to rebuild rendering resources and repaint, allowing windows to be created or closed during recovery. Diagnostic logs record the device-lost error code, recovery start, replacement device creation, and per-window recovery completion so any stalled phase can be pinpointed.
 
-**硬件加速**与**渲染 GPU** 设置决定渲染设备建在哪个适配器上。开启**硬件加速**且**渲染 GPU** 为“自动”时，按系统的适配器顺序选择第一个可用的 GPU。关闭**硬件加速**时，选择带软件标记的适配器（Microsoft 基本呈现驱动程序，即 WARP），由 CPU 执行同一套 Direct3D 11 绘制；该适配器不可用时，仍按系统顺序选择。
+**Hardware acceleration** and **Rendering GPU** determine which adapter hosts the rendering device. With **Hardware acceleration** on and **Rendering GPU** set to "Automatic", the first available GPU in system adapter order is chosen. With **Hardware acceleration** off, the software-flagged adapter (Microsoft Basic Render Driver, i.e., WARP) is chosen so the CPU executes the same Direct3D 11 pipeline; if that adapter is unavailable, selection falls back to system order.
 
-指定某块显卡时，通过 `D3DKMTOpenAdapterFromLuid` 读取内核记录的适配器类型与 PCI 地址，不唤醒处于 D3 低功耗状态的独立显卡。匹配优先按 PCI 地址加设备编号，更换插槽或接口后按唯一的设备编号，不可用时回退到系统顺序。
+When a specific GPU is selected, `D3DKMTOpenAdapterFromLuid` reads the kernel-recorded adapter type and PCI address without waking a discrete GPU sleeping in D3. Matching prefers PCI address plus device ID, falls back to a unique device ID if the card moved slots or ports, and falls back to system order if unavailable.
 
-检测到 [NVIDIA Smooth Motion 对 Direct3D 生效](../architecture/core/hardware.md#显卡)时，宿主先在[独立进程中测试呈现](../architecture/host.md#采样调度)。测试通过后，主窗口与托盘浮窗使用实色背景和 HWND 交换链，保留 NVIDIA 硬件加速。驱动自行决定是否插帧。
+Settings are read before creating windows. When toggling **Hardware acceleration** or **Rendering GPU** at runtime, the frame clock thread detects that the current device no longer matches the requested setting and runs the same recovery flow to switch devices, rebuilding rendering resources and repainting both the main window and tray popup. Because the previous device is still valid, the two post-device-loss waits are skipped.
 
-宿主通过 `register_windows_graphics_filter` 按适配器 LUID 限制本次可用的 NVIDIA 设备。自动选择、指定显卡、运行中切换与设备恢复都在创建设备前检查。测试失败或窗口已选用透明合成模式时，仍按系统顺序尝试其他厂商的显卡，最后使用 WARP。
+Visible composited windows keep their previous device's composition target and last frame (`Retired`) until the new device commits its first frame, preventing blank flashes during the switch. Pending visual-tree binding (`swapchain_bind_pending`) is tracked separately from `Retired` old resources: if the window is minimized or hidden before the first present completes, old device textures and swap chains are freed immediately, and the first frame after restoring still binds the new swap chain without leaving a blank window. Already hidden or minimized windows and `--opaque-window` windows free old device resources upfront.
 
-设置在创建窗口前读取。运行中切换**硬件加速**或**渲染 GPU** 时，帧时钟线程发现当前设备与设置请求不符，即按上述恢复流程换用新设备，主窗口与托盘浮窗一并重建渲染资源并重绘。原设备仍然有效，因此省去设备丢失后的两段等待。
+Software rendering devices also use chart compositing layers; see [Compositing under software rendering](charts.md#compositing-under-software-rendering). Startup diagnostic logs record `hardware_acceleration` and `graphics_adapter`, and adapter entries include `software`.
 
-可见的合成窗口保留原设备的合成目标与最后一帧（`Retired`），待新设备提交第一帧后再换到新的交换链，切换期间不出现空白画面。待绑定到视觉树的状态（`swapchain_bind_pending`）与 `Retired` 旧资源分离记录：若在首次呈现完成前最小化或隐藏窗口，旧设备纹理与交换链立即释放，恢复显示后的首帧仍按待绑定标记挂载新交换链，不会留下空白窗口。原先已隐藏或最小化的窗口、`--opaque-window` 的窗口直接先释放原设备的资源。
+## Fallback to another device on window creation failure
 
-软件渲染设备同样使用曲线合成图层，见[软件渲染时的合成](charts.md#软件渲染时的合成)。诊断日志的启动记录包含 `hardware_acceleration` 与 `graphics_adapter`，适配器记录包含 `software`。
+If the renderer fails to initialize on the current device when creating a window, the window opens on another device instead of exiting the app. On hybrid-GPU laptops whose display is wired to the integrated GPU, the system may still list a render-only discrete GPU first, and certain drivers have removed the device immediately after creation (`DXGI_ERROR_DEVICE_REMOVED`). On device removal, Argus recreates the device on the same GPU model and retries once. If it still fails, that adapter is excluded for the rest of the run and Argus tries the next GPU in system order and then WARP.
 
-## 创建窗口失败时改用其他设备
+Subsequent device creations (including recovery after device loss) skip excluded adapters. Once the window opens, the frame clock thread runs the device-loss recovery flow to unify all windows onto the same device. The same physical GPU may appear under multiple LUIDs (for example when rendering for a virtual display), and each listing is excluded independently.
 
-创建窗口时，若渲染器无法在当前设备上建立，窗口改用其他设备打开，不再退出程序。混合显卡笔记本的屏幕可能接在核显上，系统却把只负责渲染的独显排在第一位；曾有驱动在设备刚创建后即将其移除（DXGI_ERROR_DEVICE_REMOVED）。设备被移除时，在同一型号的显卡上重建设备，再试一次。仍然失败时，本次运行排除该适配器，依次改用系统顺序中的下一块显卡和 WARP。
+Diagnostic logs record the failing step (swap chain, render target, pipelines, DirectComposition, etc.), HRESULT, device-removal reason, adapter ID, and attached output count, along with retries, exclusions, and replacement devices. Adapter selection logs also include the attached output count (0 indicates a render-only discrete GPU). Development test instances can simulate this failure with `ARGUS_GPUI_TEST_FAIL_RENDERER=hardware` (step file `renderer-fallback.json`).
 
-之后创建的设备（含设备丢失后的恢复）都避开已排除的适配器。窗口打开后，帧时钟线程按设备丢失的恢复流程，把所有窗口统一到同一设备上。同一块显卡可能以不同 LUID 列出多次（例如为虚拟显示器渲染时），每个列出项各排除一次。
+## Title bar and page bar
 
-诊断日志记录失败的步骤（交换链、渲染目标、各绘制管线、DirectComposition 等）、HRESULT、设备的移除原因、适配器编号与所接显示器的数量。重试、排除与替代设备也各有记录。适配器的选定记录同样包含所接显示器的数量，为零即只负责渲染的独显。开发构建的测试实例可用 `ARGUS_GPUI_TEST_FAIL_RENDERER=hardware` 模拟这种失败（步骤文件 `renderer-fallback.json`）。
+Controls are separated by scope:
 
-## 标题栏与页面栏
+- **Title bar**: holds only the brand mark, current page search box, and window caption buttons.
+- **Page bar**: holds page controls, the **Find window’s process** button, and the **More actions** menu.
+- **Status bar**: places pause and refresh rate next to the refresh status display, and shows update notices via the version badge.
 
-按钮按作用范围分开放置：
+Separating them prevents buttons clustered in the title bar from fragmenting the drag region or forcing controls and the search box to wrap when the window narrows.
 
-- **标题栏**：只放标识、当前页面的搜索框和窗口按钮。
-- **页面栏**：放页面控件、**拾取窗口定位进程**按钮与**更多操作**菜单。
-- **状态栏**：暂停与刷新频率放在显示刷新状态的位置，更新提示由版本徽章显示。页面一栏放不下带名称的标记与刷新状态时，状态栏只保留它们的图标，内边距与间距同时收窄；是否放得下按文字宽度计算，不随上一帧的排版变化。
+### Title bar and caption buttons
 
-分开放置的原因是：按钮集中在标题栏时，拖动区域会被切成碎片，窗口变窄时控件和搜索框还要分行。
+The title bar is 48 px tall. The search box takes 30% of window width, clamped between the placeholder text width and 480 px, leaving more drag area as the window narrows.
 
-### 标题栏与窗口按钮
+Caption buttons are drawn at Windows system caption dimensions—46×32 px each—flush with the top-right corner (`frontend/caption.rs`). From left to right they are **Always on top**, **Minimize**, **Maximize** (**Restore** when maximized), and **Close**.
 
-标题栏高 48 px。搜索框占窗口宽度的 30%，限于占位文字宽度与 480 px 之间；窗口越窄，留出的拖动区域越多。
+The last three register as native window control areas (`WindowControlArea::Min`, `Max`, `Close`) so Windows performs native hit testing and **Maximize** preserves Snap Layouts. **Always on top** is a regular client-area control.
 
-窗口按钮按 Windows 系统标题栏按钮的尺寸绘制，每个 46×32 px，贴住窗口右上角（`frontend/caption.rs`）。从左到右依次为**置顶显示**、**最小化**、**最大化**（最大化后为**还原**）与**关闭**。
+When the client area is narrower than 280 logical pixels, the title bar hides the pin button and icon and shows the short title **Argus**. Always on top moves into the page bar's **More actions** menu. Minimize, Maximize, and Close retain their 46 px width.
 
-后三个按钮注册为原生按钮区域（`WindowControlArea::Min`、`Max`、`Close`），由系统按自身的按钮命中，因此最大化按钮保留贴靠布局。**置顶显示**是客户区的普通控件。
+The 16 px strip beneath the caption buttons and the rest of the title bar register as a drag region (`WindowControlArea::Drag`), with double-click to maximize.
 
-按钮下方余下的 16 px 与标题栏的其余部分注册为拖动区域（`WindowControlArea::Drag`），双击最大化。
+### Page bar compact levels
 
-### 页面栏的紧凑级别
+The page bar sits to the right of tabs in top navigation, and at the top of the page in side navigation. Top navigation stays on a single horizontally scrollable row when window height is below 280 logical pixels; side navigation scrolls vertically when height is insufficient.
 
-页面栏在顶部导航时位于标签右侧，侧边导航时位于页面顶部。进程页使用紧凑页面栏时，顶部导航保持单行并可水平滚动。侧边导航高度不足时可垂直滚动。
+As the window narrows, the side navigation temporarily narrows without changing its saved width. When the side pane and at least 160 logical pixels of page content cannot fit together, navigation temporarily moves to the top; when width returns, navigation restores its saved position and width. At least 16 px of gap is kept between tabs or page title and controls, registered as a drag region.
 
-窗口变窄时，侧栏会临时收窄，保存宽度不变。侧栏与至少 160 个逻辑像素的页面区域无法同时显示时，导航临时移到顶部。窗口恢复宽度后，导航返回保存的位置和宽度。标签或页面名称与控件之间至少保留 16 px 空白，并注册为拖动区域。
+When space runs short, the page bar steps through these compact levels in order:
 
-空间不足时，页面栏依次进入以下紧凑级别：
+1. Top navigation tabs show icons only.
+2. If still tight, page controls move to a second row.
+3. Only as a last resort do tabs wrap.
 
-1. 顶部导航的标签只显示图标。
-2. 仍放不下时，页面控件移到下一行。
-3. 最后才让标签换行。
+Compact levels are chosen from actual available space in the page bar (`fit_toolbar`) rather than fixed window widths, so pages with more controls collapse to icons earlier.
 
-紧凑级别按页面栏的实际空间判断（`fit_toolbar`），不按固定的窗口宽度，因此控件较多的页面更早收为图标。
+Tabs morph between text and icons: width follows a 250 ms easing curve while text fades out first and icons fade in afterward. During the morph, tabs do not wrap, overflow clips before the drag region, and page controls stay in place.
 
-标签在文字与图标之间形变：宽度按 250 ms 的缓动曲线变化，文字按时间先淡出，图标随后淡入。形变期间标签不换行，放不下的部分在拖动区之前裁去，页面控件留在原位。
+## Window sizing and restoration
 
-## 窗口尺寸与恢复
+Default launch size is 1000×680 and minimum client size across all pages is 309×312 in logical pixels, both defined in [Application configuration](../../resources/app.json). Windows adds window borders when computing minimum tracking size. At both 125% and 200% display scaling, the window shrinks down to Windows Task Manager's minimum outer height (~328 logical pixels). In measurements, left and right borders totaled 26 physical pixels, yielding minimum outer widths of 329.6 and 322 logical pixels—both fitting inside a 384-logical-pixel snap region.
 
-默认启动尺寸为 1000×680，所有页面的最小客户区为 640×480，单位为逻辑像素。两者都来自[应用配置](../../resources/app.json)。Windows 计算最小跟踪尺寸时会加上窗口边框。
+When saved window bounds exist, the saved size is restored. If the primary monitor's work area (excluding the taskbar) is smaller than the minimum size, the minimum size clamps to the work area. On hidden startup, the platform layer calibrates the initial client area by DPI while preserving current desktop focus. Dragging, resizing, system buttons, and hit testing are handled by the native framework.
 
-最小宽度取常见贴靠区域中最窄的一档：1920×1080 屏幕在 150% 显示缩放下的半屏，以及在 100% 显示缩放下的三分之一屏，宽度都是 640 个逻辑像素。再窄的窗口只能显示几行内容。界面缩放不改变最小尺寸，最小窗口在 150% 界面缩放下的布局空间为 427×320，此时侧栏收窄，侧边导航下的性能页收起设备列表，页面栏进入上文的紧凑级别。
+When restoring window bounds or maximized state, native size notifications can arrive synchronously inside a UI update. Those notifications are coalesced until the update finishes, at which point the latest client size and scale factor are read to re-lay out and paint the full window; normal drag resizing still updates synchronously.
 
-已有窗口位置记录时，沿用上次保存的尺寸。主显示器的可用区域（不含任务栏）小于最小尺寸时，最小尺寸以可用区域为限。隐藏启动时，平台层按 DPI 校准初始客户区，并保留当前桌面焦点。拖动、缩放、系统按钮和命中测试由原生框架处理。
+On cold launch through the Task Manager replacement entry point, the main window is created hidden and then restored to its saved position. Restoring a maximized window uses non-activating minimize and restore; on restore, the drawing buffer updates to the actual client area (reusing the existing buffer if dimensions match) so layout and paint bounds stay aligned.
 
-恢复窗口位置或最大化状态时，原生尺寸通知可能在界面更新内同步到达。此时保留并合并通知，待更新结束后读取最新的客户区尺寸和缩放比例，重新布局并绘制完整窗口；正常拖动缩放仍同步更新。
+## Activation and always on top
 
-从任务管理器替换入口冷启动时，主窗口先隐藏创建，再恢复保存的位置。恢复最大化通过不激活的最小化与还原完成；还原时按实际客户区更新绘图缓冲区，尺寸相同时复用已有缓冲区，确保布局与绘制范围一致。
+When opening Task Manager via Ctrl+Shift+Esc or the taskbar menu, the replacement launcher hands foreground activation rights to the Argus process holding the main window once the UI is ready. Cold launches and waking an existing window follow the same flow. Readiness checks when enabling replacement remain silent.
 
-## 激活与置顶
+On explicit window activation, if an independent topmost window covers the main window's center and occludes at least one-third of its area, Argus temporarily enters the topmost band and moves to the front. Detection reads window properties only without sending synchronous messages, so it still works even if the occluding window is hung.
 
-通过 Ctrl+Shift+Esc 或任务栏菜单打开任务管理器时，替换启动器在界面就绪后，将前台激活权交给实际持有主窗口的 Argus 进程。冷启动和唤回已有窗口使用同一流程。启用替换时的就绪检查保持静默。
+Upon losing activation or hiding, Argus returns to the normal band; when switching to another normal window, Argus places itself behind the newly activated window to preserve z-order. An Argus window that was already pinned on top stays pinned. Small tooltips and popups owned by the main window keep their own z-order.
 
-主动激活窗口时，如有独立的置顶窗口覆盖主窗口中心，且遮挡面积达到三分之一，Argus 临时进入置顶层并移至前方。检测只读取窗口属性，不向对方发送同步消息；对方停止处理消息时仍可执行。
+**Always on top** places the main window in the topmost band (`activation::keep_on_top`), and the `alwaysOnTop` preference applies after window creation. Enabling it ends any active temporary promotion, after which losing activation or hiding no longer reverts to the normal band; turning it off returns the window to the normal band and temporary promotion on activation resumes normally.
 
-失去激活或隐藏后，Argus 恢复普通层级；切换到其他普通窗口时，将 Argus 放到新激活窗口之后，保留该窗口的前后顺序。原本已经置顶的 Argus 窗口保持原有状态。小型提示和主窗口自身拥有的弹窗保持原有层级。
+Test instances save the preference without changing window z-order, because pinning a bottom-most test window would cover the active desktop.
 
-**置顶显示**把主窗口放入置顶层（`activation::keep_on_top`），偏好 `alwaysOnTop` 在窗口创建后应用。它同时结束正在进行的临时置顶，之后失去激活或隐藏都不再恢复普通层级；关闭后窗口回到普通层级，激活时的临时置顶照常生效。
+While dragging the page bar's **Find window’s process** crosshair, the main window temporarily drops to the bottom without releasing mouse capture or focus so occluded windows are exposed. The target highlight frame is drawn in an independent click-through layered window (`UpdateLayeredWindow`) without sending paint messages to the target window, working across DirectX swap chains and elevated windows. On release or cancel, the highlight window is destroyed immediately and the main window's z-order is restored according to whether **Always on top** was enabled beforehand.
 
-测试实例只保存该偏好，不改变窗口层级：置于最底层的测试窗口一旦置顶，会盖住正在使用的桌面。
+## Frame clock and rendering
 
-拖动页面栏的**拾取窗口定位进程**准星期间，主窗口在不释放鼠标捕获与焦点的前提下暂退至底层，以露出被遮挡的窗口。目标窗口的高亮框使用独立的鼠标穿透分层窗口（`UpdateLayeredWindow`）绘制，不向目标窗口发送绘制消息，因此对 DirectX 交换链与高权限窗口均有效。松开或取消后立即销毁高亮窗口，并按拾取前是否开启**置顶显示**恢复主窗口层级。
+Native window messages drive sampling cadence and chart scheduling. Continuous rendering pauses when minimized or hidden to the system tray, and a fresh snapshot is requested upon restore.
 
-## 帧时钟与绘制
+On the next vblank, the frame clock invalidates only windows that requested a new frame: those with dirty views, running animations, or unpresented output. Chart animations below native refresh rate (such as **Balanced** mode) count down display periods on the clock thread via `FrameDemand::request_after_vblanks` to skip intermediate vblanks, while any newly arriving immediate request can advance to the very next period.
 
-原生窗口消息驱动采样节拍和曲线调度。最小化或隐藏到托盘时暂停持续绘制，恢复时请求新快照。
+Visible windows whose content has not changed no longer receive `WM_PAINT` on every refresh; the frame clock thread sleeps and checks device state only once per second. A window currently painting still gets invalidated if a vblank passes mid-paint, so frames taking longer than one refresh start the next frame immediately upon completion.
 
-帧时钟在下一次垂直同步时，只使请求了新帧的窗口失效：有视图待重绘、动画正在播放，或有尚未呈现的画面。低于显示器原生刷新率的曲线动画（如**均衡**模式）通过 `FrameDemand::request_after_vblanks` 在时钟线程按周期倒计时跳过中间垂直同步，新到达的即时请求可随时提前到下一周期。
+### Painting hidden windows
 
-内容不变的可见窗口不再随每次刷新收到 `WM_PAINT`，帧时钟线程随之休眠，仅每秒检查一次设备状态。正在绘制的窗口在绘制期间经过垂直同步时仍会失效，因此超过一次刷新的帧结束后立即开始下一帧。
+When a hidden window receives `WM_PAINT`, it only validates via `BeginPaint` / `EndPaint` without painting, deferring painting until the window is shown.
 
-### 隐藏窗口的绘制
+Restoring opacity after a window fade-out leaves a dirty region on the hidden window. `ValidateRect` returns success on a hidden window without clearing that region, causing Windows to keep generating `WM_PAINT` whenever the message queue is idle and preventing the UI thread from sleeping.
 
-已隐藏的窗口收到 `WM_PAINT` 时，只用 `BeginPaint` / `EndPaint` 确认，不绘制画面，显示时再绘制。
+In a release-build test instance on an i5-13500HX with a 5-second background interval, closing to the tray previously kept the UI thread burning ~0.84 cores continuously, while minimizing was unaffected. After switching to `BeginPaint` / `EndPaint`, tray and minimized process CPU time matched at ~10 ms/s, no frames are submitted while hidden, and memory released after the hidden-memory timer is no longer re-allocated.
 
-窗口淡出后恢复不透明度，会给已隐藏的窗口留下待绘区域。`ValidateRect` 对隐藏窗口返回成功，但不清除该区域，系统在消息队列空闲时反复生成 `WM_PAINT`，界面线程无法休眠。
+### Painting during resize
 
-在 i5-13500HX、发行构建、后台采样间隔 5 秒的测试实例中，经关闭按钮隐藏到托盘后，界面线程曾因此持续占用约 0.84 个核心，最小化不受影响。改用上述确认方式后，托盘与最小化的进程 CPU 时间同为每秒约 10 ms，隐藏期间不提交画面，隐藏满设定时长后归还的内存也不再被重新占用。
+When the window resizes, the platform layer draws and presents a frame inside `WM_NCCALCSIZE` for the incoming client size before Windows applies the new size.
 
-### 改变尺寸时的绘制
+DWM displays the new size on the very next composition after `WM_NCCALCSIZE` returns, whereas `WM_SIZE` does not arrive until `SetWindowPos` completes—4–13 ms later in cross-process resize measurements. Waiting for `WM_SIZE` to paint leaves the new size displaying old content for two to three refreshes, exposing blank background strips with caption buttons stranded at their old positions.
 
-窗口改变尺寸时，平台层在 `WM_NCCALCSIZE` 中按即将生效的客户区绘制并提交一帧，之后系统才应用新尺寸。
+Across 32 resizes on the **Performance** page on a 165 Hz display, the duration showing stale content at the new size dropped from 10.0 ms average (18.7 ms max) to 2.3 ms in release builds (20 resizes had zero stale frames), and from 12.3 ms to 1.6 ms in development builds (24 resizes had zero stale frames). Remaining occurrences showed a single stale refresh.
 
-DWM 在该消息返回后的下一次合成即显示新尺寸，而 `WM_SIZE` 要到 `SetWindowPos` 结束时才到达；在跨进程缩放的测量中，`WM_SIZE` 晚 4–13 ms。等到 `WM_SIZE` 再绘制，新尺寸会配着旧内容显示两到三次刷新：露出的边条是窗口底色，标题栏按钮停在原处。
+That remaining single refresh comes from DWM occasionally displaying the committed frame one composition after the new size. Waiting for the GPU before returning does not reduce it; waiting for the next compositor clock or presenting with sync interval 0 instead causes new content to appear one refresh before the new size, leaving total mismatches no lower.
 
-在 165 Hz 显示器的**性能**页上各缩放 32 次，测量新尺寸显示旧内容的时间：发行构建由平均 10.0 ms（最长 18.7 ms）降至 2.3 ms，20 次没有旧画面；开发构建由 12.3 ms 降至 1.6 ms，24 次没有旧画面。其余各次的旧画面为一次刷新。
+## Overlays and shadows
 
-剩余的一次刷新来自 DWM：它有时比新尺寸晚一次合成才显示已提交的帧。在返回前等待 GPU 完成，不能减少这种情况。等待下一次合成时钟或改用同步间隔 0 提交，会让新内容先于新尺寸显示一次刷新，两类合计不比现在少。
+Menus, dropdowns, tooltips, and notifications differentiate elevation via background and border with drop shadows disabled; dialogs use a backdrop scrim and shadow. Plain and wrapped tooltips share `widgets::tooltip_text`, which overrides the component library's default shadow.
 
-## 浮层与投影
+Certain NVIDIA display setups exhibit a bright halo when rendering overlay drop shadows over translucent pages, which disabling shadows avoids. The halo was observed on an RTX 4080 SUPER at 4K, 150% scaling, HDR off, and disappeared whenever a screenshot tool was active.
 
-菜单、下拉列表、悬浮提示与通知通过背景和边框区分层级，统一关闭投影；对话框使用遮罩和投影。普通及换行提示共用 `widgets::tooltip_text`，在此覆盖组件库的默认阴影。
+Menus and submenus vanish immediately on close. Dropdowns open by clipping outward from their anchor edge (167 ms, decelerate) without fading in, and close by clipping back toward the anchor edge (83 ms, linear) without fading out. During a fade-out, the entire overlay is translucent and brightens as a whole in the same environments, appearing as a white flash on close.
 
-部分 NVIDIA 显示环境在半透明页面上绘制浮层投影时会出现亮色光晕，关闭投影可避开该现象。光晕在 RTX 4080 SUPER、4K、150% 缩放、HDR 关闭时观察到，启动截图工具后消失。
+## Dialog backdrop
 
-菜单与子菜单关闭时直接消失。下拉列表打开时以裁剪从控件一侧展开（167 ms，减速），不做淡入；关闭时朝弹出的一侧裁剪收起（83 ms，匀速），不做淡出。淡出期间整块浮层是半透明的，在同样的环境里会整块变亮，表现为关闭瞬间的闪白。
+On Mica windows, the dialog backdrop linearly animates its dimness over 167 ms. The Windows renderer draws the page and dialog into separate premultiplied-alpha surfaces with a solid scrim layer between them. DirectComposition updates the scrim's opacity per display frame while the UI thread simultaneously measures popups, lays out release notes, or refreshes the process table. Title bar buttons and the dialog panel render above the scrim while page cards keep their own opacity.
 
-## 对话框遮罩
+From the first panel opening until the last panel closes, the window keeps the same layer stack. On close, the panel and scrim begin fading together, with the panel removed after 100 ms; once the scrim finishes fading to full transparency, the window returns to normal rendering.
 
-云母窗口的遮罩在 167 ms 内线性改变暗度。Windows 渲染器把页面和对话框绘入各自的预乘 Alpha 表面，在中间放置一层纯色遮罩。DirectComposition 按显示帧更新遮罩的不透明度，界面线程可同时测量弹窗、排版更新日志或刷新进程表。标题栏按钮和面板绘制在遮罩上方，页面卡片保留自己的透明度。
+Panel scale timing is documented in [Native frontend](../architecture/frontend.md#dialogs-and-input), and layered rendering in [Windows renderer patches](../../vendor/gpui-pre-windows/ARGUS-PATCHES.md).
 
-从首个面板打开到最后一个面板关闭，窗口沿用同一组图层。关闭时面板与遮罩同时开始淡出，面板在 100 ms 后移除。遮罩完成剩余渐变、完全透明后，窗口恢复常规绘制。
+Nested panels share one scrim. Closing an upper panel leaves the underlying panel at its existing dimness. Reversing mid-fade continues from that frame's current dimness at the same rate. Opaque windows draw the fade directly over the page. Mica windows lacking layered compositing use a fixed scrim and restore brightness when the last panel disappears. With **Interface animations** off, panels and the scrim appear and disappear immediately.
 
-面板的缩放时序见[原生界面](../architecture/frontend.md#对话框与输入)，分层实现见 [Windows 渲染补丁](../../vendor/gpui-pre-windows/ARGUS-PATCHES.md)。
+Caption buttons remain interactive while the scrim is active: their icons keep full brightness while button backgrounds dim along with the title bar.
 
-嵌套面板共用遮罩。关闭上层面板时，留在底下的面板保持原有暗度。渐变中途反向时，合成器从切换那一帧的暗度继续，以原来的速度改变亮度。实色窗口直接在页面上绘制渐变。云母窗口缺少分层合成时使用固定遮罩，最后一个面板消失时恢复亮度。关闭**界面动画**后，面板和遮罩立即出现和消失。
+In dark theme, regular cards overlay 3.5% white (`layer` in theme config) onto Mica, while chart plot areas use an opaque background. v0.6.0 drew both the scrim and cards into the same surface. On an NVIDIA GeForce RTX 4080 SUPER, v0.6.0 reproduced a white flash on both the default swap chain and `ARGUS_GPUI_COMPOSED_PRESENT=1` composed bitmaps, while opaque windows restored card brightness normally.
 
-遮罩期间窗口按钮仍可操作：图标保持原有亮度，按钮底色与标题栏一同变暗。
+Locked-exposure external camera recordings captured cards on the **Processes** page and **Performance** disk view briefly brightening above their resting state, whereas window captures showed luminance recovering monotonically. Repeatedly closing **Run new task** on the **About** page on the same monitor flashed cards in v0.6.0; a fixed scrim eliminated the flash, and the layered scrim brightened smoothly with no flash. When verifying, watch both card interiors and adjacent blank Mica regions.
 
-深色主题的普通卡片在云母上叠加 3.5% 白色（主题配置中的 `layer`），曲线绘图区使用实色底。v0.6.0 在同一表面绘制遮罩与卡片。在 NVIDIA GeForce RTX 4080 SUPER 上，v0.6.0 使用默认交换链或 `ARGUS_GPUI_COMPOSED_PRESENT=1` 合成位图时都能复现闪白，实色窗口中卡片正常恢复亮度。
+## Regional ClearType proposal
 
-锁定曝光的外拍记录到**进程**页与**性能**页磁盘视图的卡片短暂亮过静止画面，窗口捕获中的灰度则单调恢复。在同一显示器的**关于**页反复关闭**运行新任务**时，v0.6.0 的卡片闪白；固定遮罩消除了闪白，分层遮罩平滑渐亮且未见闪白。复核时，同时观察卡片内部与相邻的空白云母区域。
+On default Mica windows, reading areas use translucent backgrounds with calibrated grayscale text, while opaque-window mode can use RGB subpixel anti-aliasing per system settings; see [Native frontend](../architecture/frontend.md#scaling-and-typography) for the current implementation. A proposal for regional RGB text on Mica windows was prototyped and is currently deferred.
 
-## 按区域使用 ClearType 的方案
+The alternative caches both RGB and grayscale coverage for the same glyph in the shared renderer. When drawing text, if the same render surface already has a fully opaque background covering the visible glyphs and text aligns to device pixels, RGB is used; text over Mica, near rounded corners, fading, or scaling uses grayscale. Replaying caches re-evaluates based on current background, clip, and transform.
 
-默认云母窗口的阅读区使用半透明底色和校准后的灰阶文字，整窗实色模式可按系统设置使用 RGB 子像素抗锯齿，当前实现见[原生界面](../architecture/frontend.md#缩放与排版)。在云母窗口中按区域使用 RGB 的方案已有原型，目前暂缓。
+The prototype expanded RGB coverage by placing opaque theme backgrounds behind the process table, performance details, history list, and settings cards. Doing so also blocked Mica across those areas, conflicting with the goal of preserving backdrop depth, so the proposal was deferred. If revisited later, it should start with menus and popups that already have opaque backgrounds while keeping main reading areas translucent.
 
-备选方案在公共渲染器内为同一字形缓存 RGB 和灰阶覆盖率。绘字时，若同一绘制表面已有完全不透明的底色覆盖可见字形，且文字与设备像素对齐，则采用 RGB；透出云母、涉及圆角边缘、淡入或缩放的文字采用灰阶。重放缓存时，根据当时的背景、裁剪和变换重新判断。
+## Visual verification
 
-原型通过给进程表、性能详情、历史列表和设置卡片铺设主题实色，扩大了 RGB 的覆盖范围。这些区域也随之遮住了云母，与当前保留材质层次的外观要求冲突，因此方案暂缓。以后若重新评估，优先从已有实色底的菜单和弹窗入手，保持主要阅读区的材质。
-
-## 画面核对
-
-主题、DPI 和尺寸变化使用目标窗口捕获验证，方法见[性能测量](../development/performance.md)。浮层投影的光晕与对话框遮罩闪白的观察条件，见[浮层与投影](#浮层与投影)与[对话框遮罩](#对话框遮罩)。
+Theme, DPI, and resize changes are verified with target-window capture; see [Performance measurement](../development/performance.md). Observation conditions for overlay shadow halos and dialog scrim flashes are noted in [Overlays and shadows](#overlays-and-shadows) and [Dialog backdrop](#dialog-backdrop).

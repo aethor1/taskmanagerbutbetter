@@ -1,207 +1,206 @@
-# 性能测量
+# Performance Measurement
 
-本页说明性能测量的条件与方法：窗口探针与对照脚本的用法，以及 quick 构建与发行构建的实测差异。交互耗时对照、资源与压力测试、帧跟踪的字段与界面对照场景分别在子页面中说明。
+This page explains the conditions and methodology for performance measurements: using the window probe and A/B comparison scripts, and the measured differences between `quick` builds and release builds. VM interaction comparisons, resource and stress tests, frame-trace fields, and UI comparison scenarios are covered in subpages.
 
-## 测量条件
+## Measurement Conditions
 
-测量使用发行构建、独立应用标识与相同的数据源，记录窗口客户区的物理尺寸、DPI、刷新间隔、曲线模式、设备、主题和实际呈现帧率。CPU 与 GPU 的比较须保持相同的实际画面和节拍，并以窗口捕获测得的实际 FPS 为准。
+Measurements use release builds, isolated application identifiers, and identical data sources, recording the client area's physical size, DPI, refresh interval, chart animation mode, selected device, theme, and actual presentation FPS. CPU and GPU comparisons must keep the rendered frame and cadence identical, using the actual FPS measured by window capture as ground truth.
 
-### 跨机器与驱动的比较
+### Cross-Machine and Driver Comparisons
 
-跨机器或驱动比较时，另外记录 Windows 构建、显示驱动版本与活动的 HAGS（硬件加速 GPU 计划）状态。活动状态通过设备能力查询或重启后的 DxDiag 核验；图形设置中保存的配置需重启后生效。
+When comparing across machines or drivers, also record the Windows build, display driver version, and active HAGS (Hardware-Accelerated GPU Scheduling) state. Verify active state through device capability queries or DxDiag after a reboot; settings saved in Graphics Settings take effect only after restarting.
 
-GPU 频率、最忙引擎占用和实际 FPS 一并记录，调度模式的变更单独做同机对照。D3D11 与 D3D12 的工作可能出现在不同的引擎上，统计时覆盖目标进程的全部 GPU 引擎。
+Record GPU clock, busiest-engine utilization, and actual FPS together, and run scheduling-mode changes as standalone same-machine A/B tests. D3D11 and D3D12 work may execute on different engines, so aggregation covers all GPU engines used by the target process.
 
-### 窗口探针
+### Window Probe
 
-`tools/window-probe` 通过 Job 跟踪测试进程，采样累计 CPU 时间、内存及 GPU 引擎时间。目标窗口的呈现间隔通过 Windows.Graphics.Capture 观察。DWM 的消耗包含整个桌面的合成工作，单独记录。
+`tools/window-probe` tracks the test process via a Windows Job object, sampling cumulative CPU time, memory, and GPU engine time. Target window presentation intervals are observed via Windows.Graphics.Capture. DWM cost reflects the entire desktop compositor and is recorded separately.
 
-应用以 `--hidden --test --identifier <独立标识>` 启动。探针用 `HWND_BOTTOM` 和 `NOACTIVATE` 显示窗口，并每 50 ms 监视一次前台。截图与帧统计均来自该窗口的捕获结果，隐藏状态的资源开销单独测量。
+The application launches with `--hidden --test --identifier <isolated-id>`. The probe shows the window with `HWND_BOTTOM` and `NOACTIVATE` and polls the foreground window every 50 ms. Screenshots and frame statistics come from capturing that window; hidden-state resource cost is measured separately.
 
-测试结束后退出实例。测量与界面检查脚本在确认探针退出后，清理该标识的数据目录。
+The instance exits when the test ends. Measurement and UI check scripts remove the isolated identifier's data directory after confirming the probe has exited.
 
-### 功耗限制与机器负载
+### Power Throttling and Machine Load
 
-以 `HWND_BOTTOM` 和 `NOACTIVATE` 显示的测试窗口不在前台，Windows 可能对其进程启用 EcoQoS（功耗限制），在混合架构处理器上把线程放到能效核并降低调度优先级。探针对自身启动的测试进程，通过 `SetProcessInformation` 的 `ProcessPowerThrottling` 显式关闭功耗限制，并读取确认；失败时拒绝本次测量。
+Because a test window shown with `HWND_BOTTOM` and `NOACTIVATE` is not in the foreground, Windows may apply EcoQoS (power throttling) to its process, moving threads onto efficiency cores and lowering scheduling priority on hybrid CPUs. The probe explicitly disables power throttling on its spawned test process via `SetProcessInformation` (`ProcessPowerThrottling`) and reads it back to confirm, aborting the run if this fails.
 
-机器繁忙（例如并行编译）时，界面线程上的耗时仍可能大幅变化，因此结果需要交替测量，并注明当时的负载。忙碌开发机上的进程占用结果需要多轮交替与稳定性判断。
+When the machine is busy (for example, during parallel compilation), UI thread durations can still fluctuate significantly; alternate measurements and note concurrent load. Process utilization numbers on a busy dev machine require multiple alternating rounds and stability checks.
 
-### 混合核心的调度
+### Hybrid-Core Scheduling
 
-需要约束混合核心的调度时，设置 `ARGUS_PROBE_PERFORMANCE_CORES=1`。探针从系统拓扑中选择最高效率等级的核心，仅改变测试进程的亲和性，回读后记录掩码。该选项限单处理器组，不改变机器设置。
+To pin hybrid-core scheduling, set `ARGUS_PROBE_PERFORMANCE_CORES=1`. The probe selects the highest efficiency-class cores from system topology, restricts affinity only for the test process, and reads back and logs the mask. This option is limited to a single processor group and does not alter machine settings.
 
-结果还记录整机的忙碌程度和可读取的逻辑处理器实际频率。对照须匹配频率、负载、实际帧率与调度条件，并补充默认调度下的结果；条件不匹配的样本分开报告。
+Results also record overall machine busyness and readable logical-processor effective clocks. Comparisons must match clock, load, actual FPS, and scheduling conditions, supplemented by default-scheduling results; samples with mismatched conditions are reported separately.
 
-### 按改动选择对照内容
+### Choosing What to Compare by Change Type
 
-渲染改动对照长帧、连续滚动期间的绘制次数，以及窗口可见和隐藏时的开销。仅涉及静态布局或文案的改动，检查受影响的界面即可。原始结果保存在 `target/native-validation`。
+Rendering changes compare long frames, draw counts during continuous scrolling, and visible vs. hidden resource costs. Static layout or copy changes only need visual verification of affected screens. Raw outputs are stored in `target/native-validation`.
 
-## 构建与运行
+## Building and Running
 
-`perf-native.mjs` 用窗口探针测量一个构建，`perf-ab.mjs` 交替运行两个构建并汇总差异。开发过程中的对照可以改用 `quick` 构建。
+`perf-native.mjs` measures a single build using the window probe, while `perf-ab.mjs` alternates two builds and summarizes the differences. In-development comparisons may use `quick` builds.
 
-### 测量一个构建
+### Measuring a Single Build
 
-探针的默认路径为 `target/release/argus-window-probe.exe`，先用以下命令构建：
+The default probe path is `target/release/argus-window-probe.exe`; build it first:
 
 ```powershell
 cargo build --release -p argus-window-probe --features capture
 ```
 
-运行 `node scripts/perf-native.mjs <标签> <EXE路径>`。`<标签>` 只含小写字母、数字和连字符；省略 `<EXE路径>` 时测量 `target/release/argus.exe`。脚本预热 25 秒后，依次测量进程页（曲线动画为流畅与关闭各一段）、CPU 总览、多核、静态设置页和隐藏状态。
+Run `node scripts/perf-native.mjs <tag> <exe-path>`. `<tag>` may contain only lowercase letters, digits, and hyphens; omitting `<exe-path>` measures `target/release/argus.exe`. After a 25-second warm-up, the script measures the Processes page (with chart animation Smooth and Off), CPU overview, logical-processor view, static Settings page, and hidden state in sequence.
 
-各项数值的来源如下：
+Sources of each metric:
 
-- **CPU**：汇总所属 Job 中的进程。
-- **GPU**：按物理适配器与引擎合并所属进程的运行时间，DWM 单独记录。
-- **内存**：同时记录私有提交量与工作集。
-- **呈现间隔**：由窗口捕获提供。
+- **CPU**: Summed across all processes in the Job.
+- **GPU**: Aggregated per physical adapter and engine across Job processes, with DWM recorded separately.
+- **Memory**: Records both private commit and working set.
+- **Presentation intervals**: Provided by window capture.
 
-隐藏状态由探针的 `close` 命令经关闭按钮进入托盘，包含窗口淡出，与实际使用的路径一致。
+Hidden state enters the system tray through the probe's `close` command via the close button, including window fade-out, matching real usage.
 
-对照前后两个构建时，在相同的窗口尺寸与曲线模式下交替测量；截图和构建单独安排，并核对各轮的实际帧率。
+When comparing before and after builds, alternate runs at the same window dimensions and chart animation mode; schedule screenshots and builds separately, and verify actual FPS on every round.
 
-### 测量参数
+### Measurement Arguments
 
-`perf-native.mjs` 的参数如下：
+Arguments for `perf-native.mjs`:
 
-| 参数 | 作用 | 默认值与限制 |
+| Argument | Purpose | Default and constraints |
 | --- | --- | --- |
-| `--seconds <秒>` | 每个阶段的时长 | 20，须大于 0；场景中阶段的 `seconds` 优先 |
-| `--warmup <秒>` | 开始测量前的预热时长 | 25，可为 0 |
-| `--phases <列表>` | 以逗号分隔的阶段，写法见表后的说明 | 见[测量一个构建](#测量一个构建) |
-| `--probe <路径>` | 探针的路径 | `target/release/argus-window-probe.exe` |
-| `--identifier <标识>` | 测试实例的应用标识 | `dev.argus.taskmanager.test.<标签>` |
-| `--scenario <JSON路径>` | 按场景文件中的阶段测量，见[场景文件](#场景文件) | 指定后不再读取 `--phases` |
-| `--fixture <JSON路径>` | 使用固定快照，见[固定快照](#固定快照) | 无 |
-| `--stream-fixture` | 平移时间戳并逐秒推进样本 | 须与 `--fixture` 同用，快照须带时间戳 |
-| `--width`、`--height` | 客户区的物理尺寸，见[窗口与渲染的条件](#窗口与渲染的条件) | 1240×800，须为正整数 |
-| `--ui-scale` | 应用缩放百分比 | 100，取 80–150 的整数 |
-| `--opaque-window` | 以实色窗口启动测试实例 | 无 |
-| `--software-rendering` | 在测试实例的设置中关闭**硬件加速** | 无 |
-| `--no-capture` | 关闭持续的窗口捕获 | 无 |
-| `--capture-cycles <次数>` | 测量前反复启停捕获 | 0，取 0–100 的整数；不能与 `--no-capture` 同用 |
-| `--capture` | 每个可见阶段结束后保存窗口截图 | 无 |
-| `--background-interval <毫秒>` | 最小化和托盘时的采样间隔，见[托盘与内存](#托盘与内存) | 5000；只接受 500、1000、2000、5000、10000 与 30000 |
-| `--history` | 保留历史记录的写入 | 默认不写入 |
+| `--seconds <sec>` | Duration of each phase | 20, must be > 0; a phase's `seconds` in a scenario takes precedence |
+| `--warmup <sec>` | Warm-up duration before measurement | 25, may be 0 |
+| `--phases <list>` | Comma-separated phases; see format below | See [Measuring a Single Build](#measuring-a-single-build) |
+| `--probe <path>` | Path to the window probe | `target/release/argus-window-probe.exe` |
+| `--identifier <id>` | Application identifier for the test instance | `dev.argus.taskmanager.test.<tag>` |
+| `--scenario <json-path>` | Measure phases from a scenario file; see [Scenario Files](#scenario-files) | Overrides `--phases` when specified |
+| `--fixture <json-path>` | Use a fixed snapshot; see [Fixed Snapshots](#fixed-snapshots) | None |
+| `--stream-fixture` | Shift timestamps and advance samples once per second | Requires `--fixture` with timestamped snapshot |
+| `--width`, `--height` | Physical client-area dimensions; see [Window and Rendering Conditions](#window-and-rendering-conditions) | 1240×800, positive integers |
+| `--ui-scale` | Application UI scale percentage | 100, integer 80–150 |
+| `--opaque-window` | Launch the test instance with an opaque solid-color window | None |
+| `--software-rendering` | Disable **Hardware acceleration** in the test instance's settings | None |
+| `--no-capture` | Disable continuous window capture | None |
+| `--capture-cycles <count>` | Repeatedly start and stop capture before measuring | 0, integer 0–100; cannot combine with `--no-capture` |
+| `--capture` | Save a window screenshot at the end of each visible phase | None |
+| `--background-interval <ms>` | Sampling interval when minimized or in tray; see [Tray and Memory](#tray-and-memory) | 5000; accepts 500, 1000, 2000, 5000, 10000, or 30000 |
+| `--history` | Keep history recording enabled | Disabled by default |
 
-`--phases` 的每一项写作 `页面:曲线模式`，如 `processes:fluid`。页面另有三个特殊值：`logical` 测量 CPU 的多核视图，`minimized` 测量最小化状态，`hidden` 测量托盘。曲线模式为 `fluid`、`balanced`、`pixel` 或 `off`，对应曲线动画的**流畅**、**均衡**、**省电**与**关闭**。
+Each entry in `--phases` is written `page:motion`, such as `processes:fluid`. Three special page values exist: `logical` measures the CPU logical-processor view, `minimized` measures the minimized state, and `hidden` measures the system tray. Chart modes are `fluid`, `balanced`, `pixel`, or `off`, corresponding to **Smooth**, **Balanced**, **Power saving**, and **Off**.
 
-### 窗口与渲染的条件
+### Window and Rendering Conditions
 
-`--width`、`--height` 设置客户区的物理尺寸，`--ui-scale` 设置应用的缩放百分比，有效比例还包含 Windows DPI。物理尺寸的换算允许小于 0.01 像素的浮点舍入误差。
+`--width` and `--height` set physical client-area dimensions, and `--ui-scale` sets the app scale percentage; the effective scale factor also includes Windows DPI. Physical size conversion allows floating-point rounding under 0.01 pixels.
 
-窗口探针可为独立测试窗口设置大于当前桌面的客户区，用于复查高分辨率布局和缓存开销。此时记录实际的客户区尺寸、缩放和显示器刷新率；在实体屏上观察时，使用对应分辨率的测试机。
+The window probe can give an isolated test window a client area larger than the current desktop to inspect high-resolution layouts and cache costs. Record the actual client size, scale, and display refresh rate; for physical-panel observations, use a test machine with a matching resolution.
 
-`--software-rendering` 在测试实例的设置中关闭**硬件加速**，窗口由 WARP 在 CPU 上绘制。结果的 `instrumentation.softwareRendering` 记录该条件。与默认模式对照时，使用同一发行程序、窗口尺寸与曲线模式，并核对两者的实际呈现帧率。
+`--software-rendering` disables **Hardware acceleration** in the test instance's settings so the window renders on CPU via WARP. Results record this in `instrumentation.softwareRendering`. When comparing against default rendering, use the same release binary, window size, and chart mode, and compare actual presentation FPS.
 
-`--no-capture` 关闭持续的窗口捕获，用于对照捕获引起的合成路径与 GPU 频率变化。该模式下帧率和帧间隔字段为 `null`，资源计数仍正常记录。捕获与无捕获的结果分别报告。
+`--no-capture` disables continuous window capture to isolate composition-path and GPU-clock effects of capture itself. In this mode, FPS and frame-interval fields are `null` while resource counters continue recording normally. Report captured and uncaptured results separately.
 
-探针的 WinRT 多线程环境贯穿整个进程，退出时先停止捕获、注销回调，再关闭测试窗口。`--capture-cycles 50` 可在测量前反复启停捕获，检查捕获对象的清理与重建；正式 A/B 不启用该选项。
+The probe's WinRT multithreaded apartment spans the process lifetime; on exit, it stops capture and unregisters callbacks before closing the test window. `--capture-cycles 50` repeatedly starts and stops capture before measuring to verify cleanup and recreation; do not enable it for formal A/B runs.
 
-### 托盘与内存
+### Tray and Memory
 
-托盘对照可用 `--background-interval 5000` 指定最小化和托盘时的采样间隔（毫秒），用 `--history` 保留历史记录的写入。结果记录这两项条件；默认间隔为 5 秒，测试实例默认关闭历史记录。
+Tray comparisons can pass `--background-interval 5000` to set the minimized/tray sampling interval (ms) and `--history` to keep history recording enabled. Results record both settings; the default interval is 5 seconds, and test instances disable history by default.
 
-比较内存时，分别报告私有提交量和私有工作集，并留出隐藏后的回收等待时间与恢复显示阶段。
+When comparing memory, report both private commit and private working set, and include both a post-hide reclamation wait and a restore phase.
 
-探针在启动隔离进程前，为整个作业设置 2 GiB 的提交上限；结果分别记录专用工作集、进程私有提交和作业提交峰值。
+Before spawning the isolated process, the probe sets a 2 GiB commit limit on the entire Job; results separately record private working set, process private commit, and peak Job commit.
 
-### 测量场景
+### Measurement Scenarios
 
-`tools/window-probe/scenarios` 提供七个预设场景文件。以下四个场景配合 `--fixture tools/window-probe/fixtures/desktop.json --stream-fixture` 使用：
+`tools/window-probe/scenarios` provides seven preset scenario files. The following four pair with `--fixture tools/window-probe/fixtures/desktop.json --stream-fixture`:
 
-- `process-scroll.json`：在进程页的应用视图与列表视图中，用滚轮连续上下滚动并在半程推进采样。
-- `sampling.json`：在进程页、CPU 总览和多核视图中，每秒推进一次采样。
-- `stationary-pages.json`：在进程页、性能页各设备、历史页、服务页与设置页停留，每秒推进一次采样。
-- `high-speed-scroll.json`：在进程页两种视图与注入 240 行合成数据的服务页高速纵向滚动，并在历史页横向平移曲线与纵向滚动进程表。
+- `process-scroll.json`: Continuously scrolls up and down via mouse wheel in Apps and List views on the Processes page while advancing samples mid-phase.
+- `sampling.json`: Advances samples once per second on the Processes page, CPU overview, and logical-processor view.
+- `stationary-pages.json`: Idles on the Processes page, each Performance device, History, Services, and Settings while advancing samples once per second.
+- `high-speed-scroll.json`: High-speed vertical scrolling in both Processes views and a Services page injected with 240 synthetic rows, plus horizontal chart panning and vertical process-table scrolling on the History page.
 
-以下三个场景使用实时采样，不传 `--fixture`：
+The following three scenarios use live sampling without `--fixture`:
 
-- `live-history-glide.json`：配合 `--history` 保留历史写入，依次测量进程页流畅曲线、服务页高速滚动，以及历史页在 5 分钟范围下跟随采样的曲线平移。
-- `tray-monitors.json`：将隐藏后释放内存设为 1 分钟，对照前台、最小化、进入托盘、等待内存回收与恢复显示，再组合启停**桌面监控**与**任务栏监控**测量前台与托盘开销。
-- `page-churn.json`：将隐藏后释放内存设为 1 分钟，执行三轮跨页面、设备、视图、列表滚动、列配置对话框、深浅主题、组件预览及两个监控的切换与短时隐藏，最后测量静置与托盘回收后的内存。
+- `live-history-glide.json`: Paired with `--history` to retain history writes; sequentially measures Smooth charts on Processes, high-speed Services scrolling, and live-tracking 5-minute chart gliding on History.
+- `tray-monitors.json`: Sets hidden memory reclamation to 1 minute, compares foreground, minimized, tray, reclamation wait, and restore, then measures foreground and tray costs across combinations of **Desktop monitor** and **Taskbar monitor**.
+- `page-churn.json`: Sets hidden memory reclamation to 1 minute, runs three rounds cycling through pages, devices, views, list scrolling, the Choose columns dialog, light/dark themes, Components previews, and both monitors with brief hides, then measures idle and post-reclamation tray memory.
 
-窗口缩放与长时驻留场景由 `chart-memory.mjs` 生成，用法见[曲线尺寸与图集](performance/scenarios.md#曲线尺寸与图集)。
+Window-resize and long-soak scenarios are generated by `chart-memory.mjs`; see [Chart dimensions and atlases](performance/scenarios.md#chart-dimensions-and-atlases).
 
-#### 场景文件
+#### Scenario Files
 
-`--scenario <JSON路径>` 读取一个阶段数组，结果保留完整的场景。每个阶段包含名称 `name` 与测试控制对象 `state`，并可使用以下字段：
+`--scenario <json-path>` reads an array of phases and preserves the full scenario in results. Each phase includes a `name` and a test-control `state` object, and may also specify:
 
-| 字段 | 作用 |
+| Field | Purpose |
 | --- | --- |
-| `seconds` | 覆盖该阶段的时长 |
-| `hidden: true` | 测量托盘 |
-| `minimized: true` | 测量最小化 |
-| `repeat` | 在计时期间重复的操作数组 |
-| `hover` | 在布局稳定后单次设置指针，再开始测量 |
+| `seconds` | Override the duration of this phase |
+| `hidden: true` | Measure the system tray state |
+| `minimized: true` | Measure the minimized state |
+| `repeat` | Array of actions repeated throughout the timed window |
+| `hover` | Set pointer position once after layout settles before timing starts |
 
-相邻的同类阶段保持隐藏或最小化的状态，便于对照归还内存前后。每段在窗口报告实际布局后静置 2.5 秒，核对物理尺寸，再记录起始标记。结束时先记录原生结束标记，等结束布局返回后再切换阶段。两次布局回执的耗时均在采样区间之外。
+Adjacent phases of the same kind stay hidden or minimized so memory before and after reclamation can be compared. After the window reports its actual layout, each phase waits 2.5 seconds, verifies physical dimensions, and records the start mark. At the end, it records the native end mark first and waits for the closing layout receipt before transitioning; both layout receipts fall outside the sampling window.
 
 > [!IMPORTANT]
-> `repeat` 中不得发送激活窗口的操作。
+> Never send window-activating actions inside `repeat`.
 
-`repeat` 的每项可包含 `app` 测试控制、`probe` 探针命令与 `waitMs` 等待时间，用于滚动、切页和缩放。包含 `inspectLayout` 的操作会等待本次标签的布局结果，再开始下一项；等待结果的时间计入阶段时长。最后一项等待覆盖阶段截止时间时，阶段随该项结束。
+Each item in `repeat` may contain an `app` test control, a `probe` command, and a `waitMs` delay for scrolling, page switching, or resizing. Actions containing `inspectLayout` wait for that label's layout receipt before starting the next item, and wait time counts toward the phase duration. If the final item's wait crosses the phase deadline, the phase ends with that item.
 
-`hover` 便于观察静止的悬停，例如 `hover: { hoverChart: "vital-cpu" }`；`hoverAt` 可指定图表内的归一化位置。
+`hover` is useful for steady hover states, such as `hover: { hoverChart: "vital-cpu" }`; `hoverAt` can specify a normalized coordinate inside the chart.
 
-#### 固定快照
+#### Fixed Snapshots
 
-`--fixture <JSON路径>` 指定固定快照，结果记录数据文件的摘要。测量连续曲线时，固定快照也需显式推进采样或动画时间；静态画面单独作为静态场景测量。
+`--fixture <json-path>` loads a fixed snapshot and records its file digest in results. When measuring continuous curves, fixed snapshots still require explicitly advancing sample or animation time; static frames are measured as dedicated static scenarios.
 
-`--stream-fixture` 配合 `--fixture`，将整组时间戳平移到回放开始的时刻，并在预热期间每秒推进一次样本。正式测量可用场景的 `repeat` 指定采样频率。
+`--stream-fixture` pairs with `--fixture` to shift the entire timestamp series to playback start and advance one sample per second during warm-up. Timed phases can control sample cadence via `repeat`.
 
-### 对照两个构建
+### Comparing Two Builds
 
-`perf-ab.mjs` 按[测量一个构建](#测量一个构建)中的方法交替运行两个构建，并汇总差异：
+`perf-ab.mjs` alternates two builds using the method in [Measuring a Single Build](#measuring-a-single-build) and summarizes the deltas:
 
 ```powershell
-node scripts/perf-ab.mjs <标签> <基准EXE> <新EXE> [--pairs N] -- <perf-native 的参数>
+node scripts/perf-ab.mjs <tag> <base-exe> <new-exe> [--pairs N] -- <perf-native args>
 ```
 
-每一对先后测量两侧，先测的一侧逐对轮换，默认 3 对。测量默认限制在性能核上，同 `ARGUS_PROBE_PERFORMANCE_CORES`。`perf-ab.mjs` 自身的参数如下：
+Each pair runs both sides sequentially, alternating which side runs first, for 3 pairs by default. Measurements default to performance-core pinning (`ARGUS_PROBE_PERFORMANCE_CORES`). Arguments specific to `perf-ab.mjs`:
 
-| 参数 | 作用 |
+| Argument | Purpose |
 | --- | --- |
-| `--pairs N` | 测量的对数，默认 3 |
-| `--default-scheduling` | 改用默认调度 |
-| `--base-env`、`--new-env` | 以 `名称=值` 为基准或新的一侧设置环境变量 |
+| `--pairs N` | Number of pairs to measure (default 3) |
+| `--default-scheduling` | Use default OS scheduling instead of performance-core pinning |
+| `--base-env`, `--new-env` | Set `NAME=VALUE` environment variables for the baseline or new side |
 
-两侧可以是同一个程序，用于对照 `ARGUS_TABLE_ROWS=component` 这类开关。各次运行写入 `target/native-validation/<标签>-b<序号>` 与 `-n<序号>`，汇总在 `target/native-validation/<标签>/summary.json`。
+Both sides may point to the same executable to compare feature flags such as `ARGUS_TABLE_ROWS=component`. Individual runs write to `target/native-validation/<tag>-b<n>` and `-n<n>`, with the summary in `target/native-validation/<tag>/summary.json`.
 
-汇总按阶段列出两侧的中位数、每对相对差（新／基准 − 1）的中位数与范围，以及各对的方向是否一致。比较的数值如下：
+The summary reports per-phase medians for both sides, median and range of per-pair relative deltas (`new / base − 1`), and whether all pairs agree on direction. Metrics compared:
 
-- 每个呈现帧与每秒的进程 CPU 周期数
-- 进程与界面线程的 CPU 时间
-- 最忙 GPU 引擎占用
-- 阶段结束时的私有提交量与私有工作集
-- 阶段结束时的 GPU 本地与非本地内存用量（按测试作业中的进程汇总各适配器的读数，缺测时显示为 `-`）
-- 呈现帧率和帧间隔 P95
+- Process CPU cycles per presented frame and per second
+- Process and UI thread CPU time
+- Busiest GPU engine utilization
+- Private commit
+- Presentation FPS and P95 frame interval
 
-周期数取自探针标记中的进程周期计数；线程时间按调度节拍累计，分辨不出空闲界面的小开销。两侧帧率相差超过 10% 的一对不计入每帧数值，输出会注明。运行时设置 `ARGUS_GPUI_FRAME_TRACE=1` 时，另比较界面线程每次绘制耗时的中位数与 P90（取自 `frame-phases`，见[帧跟踪记录](performance/frame-trace.md#帧跟踪记录)）。
+Cycle counts come from process cycle counters in probe marks; thread times accumulate on scheduler ticks and cannot resolve small idle-UI costs. Pairs whose FPS differs by more than 10% are excluded from per-frame metrics and noted in the output. When `ARGUS_GPUI_FRAME_TRACE=1` is set, median and P90 UI-thread paint durations (from `frame-phases`; see [Frame Trace Records](performance/frame-trace.md#frame-trace-records)) are also compared.
 
-### 解读对照结果
+### Interpreting Comparison Results
 
-结论以各对一致为准，单独一对的差值不足为据。
+Conclusions require consistent direction across pairs; a single pair's delta is not sufficient evidence.
 
-机器上有其他负载时，每秒的 CPU 数值在各对之间可相差数十个百分点；绘制耗时的中位数受影响较小，但同样会变宽。先看范围和各对的方向是否一致，再看中位数。范围跨过零或远大于中位数时，增加对数，或等负载降低后重测。
+Under concurrent machine load, per-second CPU numbers can vary by tens of percentage points across pairs; median paint duration is less sensitive but still widens. Inspect the range and directional agreement first, then the median. If the range crosses zero or dwarfs the median, add more pairs or re-measure under lighter load.
 
-### 用 quick 构建对照
+### Comparing with Quick Builds
 
-开发过程中的对照可以用 `quick` 构建（`node scripts/build.mjs --quick`，见[构建与缓存](build.md)）代替发行构建。每轮改动后的重编由此从约 7.5 分钟缩短到约 1 分 40 秒。
+In-development comparisons can substitute `quick` builds (`node scripts/build.mjs --quick`; see [Build and Cache](build.md)) for release builds, cutting per-iteration rebuild time from about 7.5 minutes to about 1 minute 40 seconds.
 
-绝对数值、一成以内的差异和最终结论用发行构建测量，对照的两侧使用同一种配置的构建。
+Absolute baselines, differences under 10%, and final conclusions must still be measured with release builds, and both sides of a comparison must use the same build profile.
 
-### quick 构建与发行构建的差异
+### Differences Between Quick and Release Builds
 
-`quick` 构建可以判断一处改动的方向，以及明显差异的大致幅度。依据是两种构建在同一份源码上的对照，测量条件为 i5-13500HX 与 RTX 4060 Laptop，1240×800，固定快照，限性能核。
+`quick` builds reliably indicate the direction of a change and the approximate magnitude of clear differences. This is backed by same-source comparisons on an i5-13500HX with RTX 4060 Laptop at 1240×800 using a fixed snapshot pinned to performance cores.
 
-对照分两轮测量，各轮的条件如下：
+Comparison ran in two rounds:
 
-- **第一轮**：每组 3 对，系统另有 15%–40% 的负载，测量进程页滚动与逐秒采样。
-- **第二轮**：每组 5 对，系统另有 25%–100% 的负载，在更重的负载下重复进程页滚动的对照。
+- **Round 1**: 3 pairs per group under 15%–40% background system load, measuring Processes scrolling and per-second sampling.
+- **Round 2**: 5 pairs per group under 25%–100% background system load, repeating the Processes scrolling comparison under heavier load.
 
-对照结果如下：
+Measured results:
 
-- 同一处已知差异（表格的行由组件库绘制，相对 Argus 自行绘制）：两轮合计，绘制耗时的中位数在 `quick` 构建上增加 95%–105%，在发行构建上增加 87%–128%，两种构建上各对的方向全部一致。
-- 两种构建直接相比：进程页滚动时，两轮中绘制耗时的中位数相差都在一成以内，各对的方向不一；逐秒采样的进程页与性能页只在第一轮测量，`quick` 构建高 5%–19%，每秒周期数相差 7% 以内。
+- For a known difference (component-library table rows vs. Argus custom-drawn rows): across both rounds, median paint duration increased by 95%–105% on `quick` builds and 87%–128% on release builds, with 100% directional agreement across all pairs on both profiles.
+- Direct `quick` vs. release comparison: during Processes scrolling, median paint duration differed by under 10% across both rounds with mixed pair directions; during per-second sampling on Processes and Performance (round 1 only), `quick` was 5%–19% higher while cycles per second stayed within 7%.

@@ -1,113 +1,112 @@
-# 快速入门
+# Quick start
 
-本页带领新用户完成 Argus 的下载、安装与首次启动，再依次使用进程、性能与历史三个常用页面，最后让 Argus 在后台常驻。
+This guide walks through installing and launching Argus for the first time, followed by basic tasks on the Processes, Performance, and History pages and keeping Argus running in the background.
 
-## 1. 下载并安装
+## 1. Install
 
-安装版支持应用内更新，推荐大多数用户使用。按以下步骤安装：
+The installed version is recommended for most users. Build the installer matching your PC's architecture (see [Build and cache](../development/build.md)): `Argus_<version>_x64-setup.exe` for x64 PCs or `Argus_<version>_arm64-setup.exe` for ARM64 PCs. Then follow these steps to install:
 
-1. 打开[官网下载页](https://argustask.com/download/)，下载与电脑架构对应的安装程序：x64 电脑选 `Argus_<版本>_x64-setup.exe`，ARM64 电脑选 `Argus_<版本>_arm64-setup.exe`。
-2. 运行安装程序，在 Windows 的管理员授权提示中允许。
-3. 在安装页单击**立即安装**。
-4. 安装完成后，单击**启动 Argus**。
+1. Locate the installer you built.
+2. Run the installer and approve the Windows administrator prompt.
+3. Click **Install** on the setup page.
+4. Once installation completes, click **Launch Argus**.
 
-不安装也能使用：免安装版是单个程序文件，两种版本的区别见[安装与更新](install.md#选择版本)。
+Argus can also be used without installing: the portable version is a single executable. See [Choosing a version](install.md#choosing-a-version) for differences between the two editions.
 
-## 2. 完成首次启动的引导
+## 2. Complete the welcome guide
 
-第一次启动时，Argus 显示引导，依次设置以下内容：
+On first launch, Argus opens the welcome guide to configure the essentials:
 
-1. 界面语言与主题。
-2. 导航栏的位置、界面动画、曲线动画与刷新频率。
-3. 登录 Windows 时启动、关闭窗口时保留在托盘，以及显示或隐藏窗口的快捷键。
-4. 托盘图标的样式，以及是否开启任务栏监控与桌面监控。
-5. 自动检查更新、新版本通知、更新通道与下载线路。
-6. 可选的管理员运行、特权服务与内核传感器。
-7. 是否用 Argus 替换系统任务管理器。
-8. 常用操作的提示。
+1. Display language and theme.
+2. Navigation position, interface animations, chart animations, and refresh rate.
+3. Starting when signing in to Windows, keeping Argus in the system tray when closed, and the shortcut to show or hide the window.
+4. Tray icon style, plus whether to enable the taskbar monitor and desktop monitor.
+5. Optional running as administrator, privileged service, and kernel sensors.
+6. Whether to replace Windows Task Manager with Argus.
+7. Tips for common actions.
 
-每一步的修改立即保存。任何一步都可以单击**跳过**或按 Esc 结束引导，之后可在**关于**页重新打开。
+Changes on each step are saved immediately. Click **Skip** or press Esc on any step to finish the guide; it can be reopened anytime from the **About** page.
 
 > [!TIP]
-> 暂时不确定是否需要特权服务、内核传感器或替换任务管理器时，可先跳过，之后在**设置**中开启。
+> If you are not sure whether you need the privileged service, kernel sensors, or Task Manager replacement, skip those steps for now and turn them on later in **Settings**.
 
-## 3. 认识窗口
+## 3. Get to know the window
 
-窗口由上到下分为四个区域：
+The window is divided into four areas from top to bottom:
 
-| 区域 | 内容 |
+| Area | Contents |
 | --- | --- |
-| 标题栏 | 当前页面的搜索框，以及置顶显示、最小化、最大化与关闭按钮 |
-| 导航栏 | 各页面的标签；也可在设置中改到窗口左侧 |
-| 页面 | 当前页面的内容；页面栏放当前页面的控件与**更多操作**菜单 |
-| 状态栏 | 版本号、系统计数、刷新控件与权限标记 |
+| Title bar | Search box for the current page, plus always-on-top, minimize, maximize, and close buttons |
+| Navigation bar | Tabs for each page; can also be moved to the left side of the window in Settings |
+| Page area | Content of the active page; the page bar holds page-specific controls and the **More actions** menu |
+| Status bar | Version number, system counters, refresh controls, and permission indicator |
 
-按 Ctrl+1 至 Ctrl+9 切换到对应的页面，按 Ctrl+Tab 或 Ctrl+Shift+Tab 切换到下一个或上一个页面。各区域的说明见[窗口布局](../guide/README.md#窗口布局)。
+Press Ctrl+1 through Ctrl+9 to jump directly to a page, or press Ctrl+Tab and Ctrl+Shift+Tab to cycle forward and backward. See [Window layout](../guide/README.md#window-layout) for details on each area.
 
-## 4. 查看与结束进程
+## 4. Inspect and end processes
 
-进程页列出正在运行的程序及其资源占用。
+The Processes page lists running programs and their resource usage.
 
 > [!CAUTION]
-> 结束进程后，该程序中未保存的数据会丢失。按 Shift+Delete 结束进程时不再确认。
+> Ending a process causes any unsaved data in that program to be lost. Pressing Shift+Delete ends the process without asking for confirmation.
 
-按以下步骤找到并结束一个进程：
+Follow these steps to find and end a process:
 
-1. 按 Ctrl+1 打开**进程**页。
-2. 按 Ctrl+F，输入程序的名称进行搜索。
-3. 选中目标进程，按 Enter 查看它的详细信息。
-4. 按 Delete 或 Alt+E 结束进程，在确认框中确认。
+1. Press Ctrl+1 to open the **Processes** page.
+2. Press Ctrl+F and type the program's name to search.
+3. Select the target process and press Enter to view its details.
+4. Press Delete or Alt+E to end the process, then confirm in the dialog.
 
-在进程上单击右键，还可以设置优先级、开启效率模式，或添加在程序每次启动时套用的规则。
+Right-clicking a process also lets you change its priority, enable efficiency mode, or add a rule that applies automatically every time the program starts.
 
-## 5. 查看性能
+## 5. Check performance
 
-按 Ctrl+2 打开**性能**页，在左侧的设备列表中选择 CPU、内存、磁盘、网络或 GPU 等设备。在 CPU 图表上单击右键，可以在**整体视图**与**多核视图**之间切换。
+Press Ctrl+2 to open the **Performance** page, then select CPU, Memory, Disk, Network, or GPU from the device list on the left. Right-click the CPU chart to switch between **Overall utilization** and **Logical processors**.
 
-按住 Ctrl 时，进程页与性能页暂停刷新，曲线停在按下的瞬间，松开后恢复。
+Holding Ctrl pauses updates on the Processes and Performance pages, freezing the charts at that moment until you release the key.
 
-## 6. 回看历史
+## 6. Review history
 
-Argus 运行时每 5 秒记录一帧读数，默认保留 30 天。按以下步骤查看过去某一时刻的情况：
+While running, Argus records a frame of readings every 5 seconds and keeps 30 days by default. Follow these steps to inspect a past moment:
 
-1. 按 Ctrl+6 打开**历史**页。
-2. 单击导航条左侧的时间范围按钮，选择 5 分钟、3 小时、1 天、3 天或自定义范围。
-3. 单击曲线上的任一时刻，查看当时占用最高的进程。
+1. Press Ctrl+6 to open the **History** page.
+2. Click the time range button on the left side of the navigation bar to choose 5 minutes, 3 hours, 1 day, 3 days, or a custom range.
+3. Click any point on a chart to view the busiest processes at that moment.
 
-## 7. 在后台常驻
+## 7. Keep running in the background
 
-默认情况下，关闭窗口后 Argus 留在通知区域（托盘），采样、历史记录与规则继续运行。托盘图标默认为应用图标；在引导或**组件**页中改为**走势**、**占比**、**数字**或**奔跑**后，托盘图标实时显示 CPU 占用。按 Ctrl+Alt+Esc 可随时显示或隐藏窗口。
+By default, closing the window leaves Argus in the notification area (system tray) so sampling, history recording, and rules keep working. The tray icon defaults to the app icon; changing it to **Trend**, **Share**, **Number**, or **Runner** in the welcome guide or on the **Components** page displays live CPU usage in the tray. Press Ctrl+Alt+Esc anytime to show or hide the window.
 
-## 常见问题
+## Frequently asked questions
 
-以下是初次使用时常见的几个问题。
+Here are common questions when getting started with Argus.
 
 <details>
-<summary>为什么看不到 CPU 温度？</summary>
+<summary>Why is CPU temperature not shown?</summary>
 
-CPU 温度取自处理器的内部传感器，需要开启**设置 → 权限 → 内核传感器**，该功能依赖特权服务与 PawnIO 驱动。
+CPU temperature is read from the processor's internal sensors and requires enabling **Settings → Permissions → Kernel sensors**, which relies on the privileged service and the PawnIO driver.
 
 </details>
 
 <details>
-<summary>关闭窗口后，Argus 还在运行吗？</summary>
+<summary>Is Argus still running after closing the window?</summary>
 
-默认仍在运行，窗口隐藏到托盘。完全退出时，在托盘图标上单击右键打开快捷面板，再单击**退出 Argus**。关闭**关闭窗口时保留在托盘**后，关闭窗口即退出 Argus。
-
-</details>
-
-<details>
-<summary>如何恢复系统任务管理器？</summary>
-
-在**设置 → 权限**的**替换系统任务管理器**卡片中，单击**恢复 Windows 任务管理器**。只想临时使用时，单击**临时打开系统任务管理器**，替换设置保持不变。
+Yes, by default the window hides to the system tray. To exit completely, right-click the tray icon to open the quick panel and click **Exit Argus**. Turning off **Keep in the system tray when closed** makes closing the window exit Argus immediately.
 
 </details>
 
 <details>
-<summary>设置与历史记录保存在哪里？</summary>
+<summary>How do I restore Windows Task Manager?</summary>
 
-设置保存在 `%APPDATA%\dev.argus.taskmanager`，历史记录与诊断日志保存在 `%LOCALAPPDATA%\dev.argus.taskmanager`。安装版与免安装版共用这些数据，换用另一种版本后无需重新配置。
+In the **Replace Task Manager** card under **Settings → Permissions**, click **Restore Windows Task Manager**. To open it once without changing the replacement setting, click **Open Windows Task Manager once**.
 
 </details>
 
-使用中遇到其他问题，可在 [GitHub 讨论区](https://github.com/Ray-lea/Argus/discussions/categories/q-a)提问，或按[参与贡献](../../.github/CONTRIBUTING.md)中的说明报告缺陷。
+<details>
+<summary>Where are settings and history stored?</summary>
+
+Settings are stored in `%APPDATA%\dev.argus.taskmanager`, and history records and diagnostic logs are stored in `%LOCALAPPDATA%\dev.argus.taskmanager`. Both the installed and portable versions share this data, so switching between them requires no reconfiguration.
+
+</details>
+
+To report a bug, follow the [Contributing guide](../../.github/CONTRIBUTING.md).

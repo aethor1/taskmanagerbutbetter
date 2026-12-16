@@ -1,96 +1,73 @@
-# 安装与更新
+# Installation
 
-本页说明 Argus 的系统要求、安装版与免安装版的区别，以及下载、安装、更新与卸载的方法和数据的保存位置。
+This page covers system requirements for Argus, the differences between the installed and portable versions, how to install, update, and uninstall Argus, and where data is stored.
 
-## 系统要求
+## System requirements
 
-Argus 对系统与硬件的要求如下：
+Argus requires the following system and hardware environment:
 
-- 操作系统：Windows 10 22H2（内部版本 19045）及以上版本，包括 Windows 11；支持 x64 与 ARM64 架构。
-- 图形：支持 DirectX 11 的图形设备与驱动。
+- Operating system: Windows 10 22H2 (build 19045) or later, including Windows 11; supports both x64 and ARM64 architectures.
+- Graphics: DirectX 11–capable graphics device and driver.
 
-各系统版本的功能差异与权限要求见[系统兼容范围](../guide/hardware-data.md#系统兼容范围)。
+See [System compatibility](../guide/hardware-data.md#system-compatibility) for feature differences and permission requirements across Windows versions.
 
-## 选择版本
+## Choosing a version
 
-每个版本提供安装版与免安装版，各有 x64 与 ARM64 两种架构：
+Argus can be built from source in two forms, an installer and a portable executable, both for x64 and ARM64 (see [Build and cache](../development/build.md)):
 
-| 版本 | 文件 | 特点 |
+| Edition | Files | Highlights |
 | --- | --- | --- |
-| 安装版（推荐） | `Argus_<版本>_x64-setup.exe`、`Argus_<版本>_arm64-setup.exe` | 为所有用户安装到 Program Files，支持应用内更新 |
-| 免安装版 | `Argus_<版本>_x64.exe`、`Argus_<版本>_arm64.exe` | 单个程序文件，直接运行 |
+| Installed (recommended) | `Argus_<version>_x64-setup.exe`, `Argus_<version>_arm64-setup.exe` | Installs to Program Files for all users |
+| Portable | `Argus_<version>_x64.exe`, `Argus_<version>_arm64.exe` | Single executable that runs directly |
 
-两种版本共用设置与历史数据，从免安装版改用安装版后无需重新配置。与安装版相比，免安装版缺少以下功能：
+Both editions share the same settings and history data, so switching from the portable version to the installed version requires no reconfiguration. Compared with the installed version, the portable version lacks:
 
-- 应用内更新
-- 开始菜单快捷方式与卸载入口
-- 特权服务与任务管理器替换随版本自动更新
+- Start menu shortcut and uninstall entry
+- Automatic updates for the privileged service and Task Manager replacement when the installer is run again
 
 > [!WARNING]
-> 免安装版放在标准用户可写的文件夹中时，安装特权服务存在被替换提权的风险。需要特权服务时使用安装版，原因见[免安装版的风险](../guide/settings/permissions.md#免安装版的风险)。
+> Installing the privileged service when the portable executable is placed in a folder writable by standard users introduces a privilege-escalation risk via binary replacement. Use the installed version when you need the privileged service; see [Risks of the portable version](../guide/settings/permissions.md#risks-of-the-portable-version).
 
-## 下载与校验
+## Installing
 
-最新稳定版在[官网下载页](https://argustask.com/download/)下载，全部版本在 [GitHub Releases](https://github.com/Ray-lea/Argus/releases) 下载。每个版本附带 `SHA256SUMS.txt`，列出各发布文件的 SHA-256 校验值。
+Installing and upgrading require administrator approval. Follow these steps to install:
 
-按下载的是 x64 还是 ARM64 安装程序，在 PowerShell 中运行对应的命令计算 SHA-256，再与 `SHA256SUMS.txt` 中的值比较：
+1. Run the installer and approve the Windows administrator prompt.
+2. Confirm the install location on the setup page and click **Install**.
+3. Once installation completes, click **Launch Argus**, or open Argus later from the Start menu.
 
-```powershell tab="x64"
-Get-FileHash .\Argus_<版本>_x64-setup.exe -Algorithm SHA256
-```
+When an older version is already installed, the setup page shows the version upgrade path and changes the button to **Upgrade**, updating in place without uninstalling first. Installing an older version over a newer one is not supported directly; uninstall the newer version first.
 
-```powershell tab="ARM64"
-Get-FileHash .\Argus_<版本>_arm64-setup.exe -Algorithm SHA256
-```
+During a fresh install, if the chosen location is not on a local fixed drive or the folder permissions are unsafe, Setup explains why and lets you either install anyway or choose another folder.
 
-## 安装
+## Updating
 
-安装与升级需要管理员授权。按以下步骤安装：
+Argus never checks for or downloads updates by itself, because it makes no network connections. To update, build or obtain a new installer yourself and run it over the existing installation, or replace the portable executable.
 
-1. 运行安装程序，在 Windows 的管理员授权提示中允许。
-2. 在安装页确认安装位置，单击**立即安装**。
-3. 安装完成后，单击**启动 Argus**，或稍后从开始菜单打开。
+## Uninstalling
 
-已安装旧版本时，安装页显示将从哪个版本升级到哪个版本，按钮为**立即升级**，覆盖安装而不先卸载。已安装更新的版本时无法直接安装较旧的版本，需要先卸载。
-
-新安装时，若所选位置不在本机固定磁盘上，或所在文件夹的权限不安全，安装程序会说明原因，并提供仍然安装或更改位置两种选择。判定规则见[安装位置的权限](../development/release.md#安装位置的权限)。
-
-## 更新
-
-安装版通过应用内更新升级到新版本：
-
-- 自动检查在启动约 1 分钟后进行一次，此后每天一次，也可在**设置 → 更新**中手动检查。
-- 更新通道分为稳定版与测试版。下载线路为**自动**时，依次尝试 GitHub、Argus 官方镜像与加速代理。
-- 安装包与更新内容都经过签名校验，校验不通过的安装包不会安装。
-
-更新的设置与下载线路见[更新](../guide/settings/updates.md)，从 0.x 版本升级时的数据处理见[旧版升级与数据](../guide/settings/updates.md#旧版升级与数据)。
-
-免安装版不能应用内更新，需要从官网或 GitHub 下载新版本，替换原来的程序文件。
-
-## 卸载
-
-安装版通过 Windows 的应用列表卸载。卸载程序的确认页可以选择同时删除应用数据。
+Uninstall the installed version through the Windows apps list. The uninstaller's confirmation page offers an option to also delete application data.
 
 > [!CAUTION]
-> 删除应用数据后无法恢复。需要保留历史记录时，先备份历史文件夹。
+> Deleted application data cannot be recovered. Back up the history folder first if you want to keep your usage history.
 
-按以下步骤卸载：
+Follow these steps to uninstall:
 
-1. 在 Windows 11 的**设置 → 应用 → 已安装的应用**中，或 Windows 10 的**设置 → 应用 → 应用和功能**中，找到 Argus 并卸载。
-2. 在卸载程序的确认页选择是否同时删除应用数据，然后确认卸载。
+1. Open **Settings → Apps → Installed apps** on Windows 11 (or **Settings → Apps → Apps & features** on Windows 10), find Argus, and select Uninstall.
+2. On the uninstaller's confirmation page, choose whether to also delete application data, then confirm.
 
-安装了特权服务时，卸载程序还会询问是否一并卸载特权服务；一并卸载时，先恢复系统任务管理器。
+If the privileged service is installed, the uninstaller also asks whether to remove it; removing the service restores Windows Task Manager first.
 
-免安装版没有卸载入口，删除程序文件即可。设置与历史数据仍保留在下文所列的位置，可手动删除。
+The portable version has no uninstall entry — simply delete the executable. Settings and history data remain in the locations listed below and can be deleted manually.
 
-## 数据的位置
+## Data locations
 
-安装版与免安装版的数据保存在同一组文件夹中：
+Both the installed and portable versions store their data in the same folders:
 
-| 内容 | 位置 |
+| Data | Location |
 | --- | --- |
-| 设置与界面偏好 | `%APPDATA%\dev.argus.taskmanager` |
-| 历史记录 | `%LOCALAPPDATA%\dev.argus.taskmanager\history`，可在设置中更改 |
-| 诊断日志 | `%LOCALAPPDATA%\dev.argus.taskmanager\logs\diagnostics` |
+| Settings and UI preferences | `%APPDATA%\dev.argus.taskmanager` |
+| History records | `%LOCALAPPDATA%\dev.argus.taskmanager\history` (changeable in Settings) |
+| Diagnostic logs | `%LOCALAPPDATA%\dev.argus.taskmanager\logs\diagnostics` |
 
-诊断日志可在**关于**页打开所在的文件夹，报告问题时附上相关的日志。
+You can open the diagnostic logs folder from the **About** page and attach the relevant logs when reporting an issue.
